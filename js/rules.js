@@ -68,9 +68,17 @@ export const COR_COLOR = { urg: 'red', chega: 'yellow', estavel: 'green', semcor
 const COLOR_COR = { red: 'urg', yellow: 'chega', green: 'estavel', black: 'parado', purple: 'wait' };
 /** a cor que vale pra uma tarefa das listas: a do bloco ligado (tarefa-mãe) ou a dela */
 export function colorOfTask(s, t) { if (t?.link) { const b = findBlock(s, t.link); if (b) return b.color || ''; } return t?.color || ''; }
+/** v10.2 (pedido do dono): está aguardando? A própria tarefa (AGUARDANDO, alguém, dependência) OU qualquer "pai" dela: passo de subtarefa aguardando também aguarda */
+export function waiting(s, t) {
+  for (let x = t, n = 0; x && n < 12; n++) {
+    if (x.st === 'wait' || x.who || x.dep || x.area === 'wait') return true;
+    x = x.parent && (s.quests?.tasks || []).find((y) => y.id === x.parent);
+  }
+  return false;
+}
 /** em que lista (por cor) a tarefa mora */
 export function corOf(s, t) {
-  if (t.st === 'wait' || t.who || t.dep || t.area === 'wait') return 'wait';
+  if (waiting(s, t)) return 'wait';
   if (t.link && findBlock(s, t.link)?.st === 'wait') return 'wait';
   return COLOR_COR[colorOfTask(s, t)] || 'semcor';
 }
@@ -319,7 +327,7 @@ export function habitXpForDay(s, d) {
 // ───────────────────────── EVENTO DO DIA / OFERTA ─────────────────────────
 const HABIT_EVENT_NAMES = {
   noph: 'MONGE', selfcare: 'ESPELHO', treino: 'GLADIADOR', dieta: 'BANQUETE',
-  suplementos: 'ALQUIMISTA', sono: 'SONHADOR', casa: 'FAXINA',
+  suplementos: 'ALQUIMISTA', sono: 'SONHADOR', casa: 'FAXINA', bullet: 'ESCRIBA', leitura: 'LEITOR',
 };
 export function eventOfDay(s, d) {
   const c = cache(s);
@@ -481,6 +489,8 @@ export function dayStatus(s, d) {
 }
 
 // ───────────────────────── XP DE TAREFAS ─────────────────────────
+/** v10.2 (pedido do dono): o nome do bloco na tela, sem o "(NXP)" do XP fixo (o XP já aparece no lugar de sempre) */
+export const blockName = (b) => String(b?.title || '').replace(/\s*\(\s*\d+\s*XP\s*\)/i, '').trim();
 export const findBlock = (s, id) => allBlocks(s).find((b) => b.id === id);
 export function groupOf(s, t) {
   if (t.group) return t.group;
@@ -589,7 +599,7 @@ export function stats(s) {
   const maxDone = Math.max(0, ...Object.values(idx(s).doneByDay));
   const td = today();
   let noPoison = 0;
-  for (let i = 0; i < 30; i++) {
+  if (habitIds(s).includes('noph')) for (let i = 0; i < 30; i++) { // v10.2: sem o hábito NO PH (virou BULLET) não há veneno pra contar: a conquista INABALÁVEL não sai de graça
     const d = addDays(td, -i);
     if (d < (s.core?.startDate || td)) break;
     if (dayStatus(s, d).has('envenenado')) break;
@@ -1006,6 +1016,18 @@ export function lootRoll(s, t, d, closedBlock = false) {
   if (k < 26) return { kind: 'xp', xp: 40, label: '+40 XP' };
   const xp = [10, 15, 20][hash('xp' + t.id + d) % 3];
   return { kind: 'xp', xp, label: `+${xp} XP` };
+}
+
+/** v10.2 BAÚ NA PARADA: ao chegar num marco ⚔ (ou na METADE de um bloco grande) cai um baú SEMPRE pequeno (nunca jackpot:
+ *  prêmio pequeno e frequente anima; o grande e raro vira loteria). Sorteio fixo pela chave (desfazer e refazer dá o mesmo). */
+export const PARADA_MIN = 6; // bloco com menos tarefas que isso não tem "metade"
+export function paradaRoll(s, key, d) {
+  const k = hash('parada' + key + d) % 100;
+  const cheap = (s.loja?.taverna || []).filter((i) => i.xp <= 120 && !/ANT[IÍ]DOTO/i.test(i.name));
+  if (k < 6) return { kind: 'ticket', tickets: 1, xp: 0, label: '🎟 TICKET' };
+  if (k < 30 && cheap.length) { const it = cheap[hash('pit' + key + d) % cheap.length]; return { kind: 'item', xp: 0, itemId: it.id, label: 'VALE: ' + it.name }; }
+  if (k < 65) return { kind: 'xp', xp: 30, label: '+30 XP' };
+  return { kind: 'xp', xp: 20, label: '+20 XP' };
 }
 
 // ───────────────────────── v3: PREÇOS TRAVADOS (só mudam aqui, no código) ─────────────────────────
@@ -1435,9 +1457,10 @@ function pragaCalc(s, td) {
     list.push({ id, kind, text, days: Math.max(1, days), phase });
   };
   for (const t of openTasks(s)) {
-    if (!t.due || t.due >= td || t.st === 'wait' || t.who || t.dep || t.mother) continue;
+    if (!t.due || t.due >= td || waiting(s, t) || t.mother) continue;
     if (t.block && findBlock(s, t.block)?.color === 'black') continue;
-    add(t.id, 'task', String(t.text).replace(/\s*\(\d+\s*XP\)/i, ''), addDays(t.due, 1));
+    add(t.id, 'task', String(t.text).replace(/\s*\(\d+\s*XP\)/i, ''), addDays(t.due, 1), t.lambe ? 99 : 0); // v10.2: remarcada 4+ vezes (depois da v10.2) e atrasou = LAMBEHOMI na hora
+    if (t.lambe) list[list.length - 1].marcada = true;
   }
   for (const r of s.core?.rituals || []) {
     const st = ritualStatus(r, td);
@@ -1448,7 +1471,7 @@ function pragaCalc(s, td) {
   list.sort((a, b) => b.phase - a.phase || b.days - a.days);
   const phase = list[0].phase;
   const n4 = list.filter((x) => x.phase >= 4).length;
-  return { list, phase, worst: list[0], mult: 1, n4, noite: n4 >= noiteN(s) }; // v7.3b: sem −10%/−20% de XP: o castigo é a BRASINHA perder fase (escolha do dono: castigos não somam). A loja ainda tranca no LAMBEHOMI.
+  return { list, phase, worst: list[0], mult: 1, n4, noite: n4 >= noiteN(s) || list.some((x) => x.marcada) }; // v7.3b: sem −10%/−20% de XP: o castigo é a BRASINHA perder fase (escolha do dono: castigos não somam). A loja ainda tranca no LAMBEHOMI.
 }
 export const pragaOf = (s, id) => praga(s).list.find((x) => x.id === id) || null;
 
@@ -1465,6 +1488,18 @@ export function pragaDay(s, due, phase = 4) {
 /** v6.7: cenários assombrados que já existem (o dono gera no Higgsfield, #101). Nome da aba → assets/topo/<aba>-praga.webp */
 export const PRAGA_TOPOS = [];
 /** v6.7: onde a tarefa infectada está (pra mosca guiar): 'listas' (área) ou a janela do bloco */
+/** v10.2 (pedido do dono: "as moscas guiam pras coisas importantes: atrasadas e SEM PRAZO, mas não as que eu decidi que são sem prazo,
+ *  as que eu não mexi ou esqueci"): o que precisa de uma DECISÃO. Liberadas (a dependência acabou) + as 5 sem prazo mais antigas
+ *  (criadas há 14+ dias e que você nunca marcou como SEM DATA de propósito). Fora: aguardando, bloco PARADO, passos ↳. */
+export const ESQUECIDA_DIAS = 14;
+export function decidir(s, td = today()) {
+  const ok = (t) => !t.due && !waiting(s, t) && !t.mother && !(t.block && ['black', 'purple'].includes(findBlock(s, t.block)?.color)) && !(t.block && findBlock(s, t.block)?.st === 'wait');
+  const open = openTasks(s).filter(ok);
+  const lib = open.filter((t) => t.liberada).map((t) => ({ id: t.id, kind: 'decidir', why: 'liberada', text: String(t.text).replace(/\s*\(\d+\s*XP\)/i, '') }));
+  const esq = open.filter((t) => !t.liberada && !t.semData && !t.parent && !/^\s*(↳|>)/.test(t.text) && (t.created || td) <= addDays(td, -ESQUECIDA_DIAS))
+    .sort((a, b) => (a.created || '').localeCompare(b.created || '')).slice(0, 5).map((t) => ({ id: t.id, kind: 'decidir', why: 'esquecida', text: String(t.text).replace(/\s*\(\d+\s*XP\)/i, '') }));
+  return [...lib, ...esq];
+}
 export function pragaWhere(s, id) {
   const t = (s.quests?.tasks || []).find((x) => x.id === id);
   if (!t) return null;
@@ -1502,21 +1537,28 @@ export function brasinha(s, td = today()) {
  *  TREM FEI (prazo longe) › TREM CUSTOSO (vence hoje ou amanhã) › TREM TRAPAIADO (estourou, até `podre` dias) › LAMBEHOMI (apodreceu).
  *  Tarefa de BOSS segue a mesma escada com o selo 👹 (boss: true). moscas = quantas moscas a tarefa já atrai. */
 export function tremOf(s, t, td = today()) {
+  // v10.2 (pedido do dono: "no MEU DIA só aparece TREM CUSTOSO, o TREM FEI devia aparecer mais"): o TREM agora é pelas REMARCAÇÕES,
+  // igual às moscas: 0 = TREM FEI (o básico) · 1 ou 2 = TREM CUSTOSO · 3 = TREM TRAPAIADO · 4 ou mais = LAMBEHOMI à espreita
+  // (se ela passar do prazo, vem a PRAGA e ele rouba a BRASINHA). Atrasada continua subindo pela Praga (fases 1-3 TRAPAIADO, 4 LAMBEHOMI).
   if (!t || !isOpen(t)) return null;
   const b = t.block && findBlock(s, t.block), boss = !!(b && (s.quests?.bosses || []).some((x) => x.block === b.id));
-  const pg = pragaOf(s, t.id);
-  if (pg) return { k: 'praga', name: PRAGA_NAMES[pg.phase], phase: pg.phase, boss, moscas: pg.phase >= 4 ? 'aur' : 3, aureola: pg.phase >= 4 };
-  const cfg = moscaCfg(s), left = t.due ? diffDays(td, t.due) : null; // quantos dias faltam (negativo = atrasada, mas ainda fora da Praga)
-  if (left != null && left <= cfg.mosca2) return { k: 'custoso', name: 'TREM CUSTOSO', boss, moscas: 2 };
-  return { k: 'fei', name: 'TREM FEI', boss, moscas: left != null && left <= cfg.mosca1 ? 1 : 0 };
+  const pg = pragaOf(s, t.id), rs = t.rs || 0;
+  if (pg) return { k: 'praga', name: PRAGA_NAMES[pg.phase], phase: pg.phase, boss, moscas: pg.phase >= 4 ? 'aur' : 3, aureola: pg.phase >= 4, nivel: pg.phase >= 4 ? 4 : 3 };
+  if (t.lambe) return { k: 'lambe', name: 'LAMBEHOMI À ESPREITA', boss, moscas: 'aur', aureola: true, nivel: 4 };
+  if (rs >= 3) return { k: 'trapaiado', name: 'TREM TRAPAIADO', boss, moscas: 3, nivel: 3 };
+  if (rs >= 1) return { k: 'custoso', name: 'TREM CUSTOSO', boss, moscas: rs, nivel: 2 };
+  return { k: 'fei', name: 'TREM FEI', boss, moscas: 0, nivel: 1 };
 }
+/** v10.2: na 4ª remarcação a tarefa fica marcada pelo LAMBEHOMI: se ela atrasar, é PRAGA na hora (a BRASINHA corre risco) */
+export const LAMBE_RS = 4;
 /** v9: as moscas de uma tarefa pra tela: n (0, 1, 2, 3 ou 'aur') e a legenda. Tarefa sem prazo, feita ou esperando alguém não tem mosca. */
 export function moscasOf(s, t, td = today()) {
   // v9.5 (pedido do dono): as moscas contam quantas vezes a tarefa foi REMARCADA (1, 2, 3+). A pressa agora é a COR (sai do prazo).
   // A auréola do LAMBEHOMI continua: tarefa apodrecida (passou de `podre` dias de atraso).
-  if (!t || !isOpen(t) || t.st === 'wait' || t.who || t.dep) return { n: 0, title: '' };
+  if (!t || !isOpen(t) || waiting(s, t)) return { n: 0, title: '' };
   const pg = neuroOn(s, 'praga') ? pragaOf(s, t.id) : null;
   if (pg && pg.phase >= 4) return { n: 'aur', title: `🪰 LAMBEHOMI: apodreceu (${pg.days} dias de atraso). Onde tem mosca, tem coisa podre.` };
+  if (t.lambe) return { n: 'aur', title: `🪰 LAMBEHOMI À ESPREITA: remarcada ${t.rs} vezes. Se passar do prazo de novo, vem a PRAGA e ele rouba a BRASINHA.` };
   const n = Math.min(3, t.rs || 0);
   return n ? { n, title: `🪰 Remarcada ${t.rs} vez${t.rs > 1 ? 'es' : ''}: cada remarcação junta uma mosca${t.rs >= 3 ? ' (travou: pra empurrar de novo precisa de time box)' : ''}.` } : { n: 0, title: '' };
 }

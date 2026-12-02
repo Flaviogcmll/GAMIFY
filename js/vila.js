@@ -11,6 +11,8 @@ import { esc } from './util.js';
 import { fig, NOMES } from './elenco.js';
 import { voz } from './audio.js';
 import { vozDaAba } from './vozes.js';
+import { lembrete } from './ciencia.js';
+import { rara } from './bau.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const clean = (t) => String(t || '').replace(/\s*\(\d+\s*XP\)/i, '').replace(/^\s*(↳|>|⚔)\s*/, '').replace(/[⭐🛡💰]/g, '').trim();
@@ -38,17 +40,17 @@ export function bark(who, pose, text, force = false) {
   if (!S.core || (!force && Date.now() - last < 12000)) return;
   last = Date.now();
   let el = document.getElementById('vila-bark');
-  if (!el) { el = document.createElement('button'); el.id = 'vila-bark'; el.type = 'button'; document.body.appendChild(el); el.addEventListener('click', () => { voz(el.dataset.who); el.classList.remove('on'); }); }
-  el.dataset.who = who;
+  if (!el) { el = document.createElement('button'); el.id = 'vila-bark'; el.type = 'button'; document.body.appendChild(el); el.addEventListener('click', () => { voz(el.dataset.who); el.classList.remove('on'); if (el.dataset.go) { location.hash = '#regras'; setTimeout(() => document.getElementById('v-perks-ciencia')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 250); } }); } // v10.2: lembrete da CIÊNCIA leva até o capítulo
+  el.dataset.who = who; el.dataset.go = String(text).startsWith('📚') ? '1' : '';
   el.innerHTML = `${fig(who, pose, 'vb-art', '', false)}<span class="vb-say"><b>${esc(NOMES[who] || who.toUpperCase())}</b> ${esc(text)}</span>`;
-  el.title = 'Toque pra ouvir';
+  el.title = el.dataset.go ? 'Toque pra ler mais na CIÊNCIA' : 'Toque pra ouvir';
   el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
   clearTimeout(timer); timer = setTimeout(() => el.classList.remove('on'), 5200);
 }
 
 /** chamado no onFeedback (depois de cada ação): escolhe quem comenta */
 export function vilaReage(fb) {
-  if (!on() || !fb) return;
+  if (!on() || !fb || fb.parada) return; // v10.2: no BAÚ NA PARADA quem fala é o baú
   let k = null, txt = '';
   if (fb.boss) { k = 'boss'; txt = fb.boss.text; }
   else if (fb.closedBlock) { k = 'bloco'; txt = fb.closedBlock.title; }
@@ -60,6 +62,7 @@ export function vilaReage(fb) {
   } else if (fb.habit) { if (Math.random() > 0.5) return; k = 'habito'; }
   if (!k) return;
   const [who, pose, lines] = LINES[k];
+  if (Math.random() < 0.06) { const [rw, rp, rf] = rara(); setTimeout(() => bark(rw, rp, '✨ ' + rf, true), 650); return; } // v10.2: FALA RARA (quase nunca aparece)
   setTimeout(() => bark(who, pose, pick(lines(txt)), ['boss', 'bloco', 'sapo'].includes(k)), 650);
 }
 
@@ -68,6 +71,7 @@ const ABAS = ['survival', 'agenda', 'shop', 'conquistas', 'arquivo', 'regras'];
 export function vilaViva() {
   setInterval(() => {
     if (!on() || document.hidden || document.querySelector('.overlay') || Date.now() - last < 150000) return;
+    if (R.neuroOn(S, 'ciencia') && Math.random() < 0.4) { bark('primo', 2, lembrete()); return; } // v10.2: de vez em quando o PRIMO relembra uma da CIÊNCIA
     const v = vozDaAba(pick(ABAS)); if (v) bark(v.who, 1, v.text);
   }, 60000);
 }

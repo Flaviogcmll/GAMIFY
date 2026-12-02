@@ -15,7 +15,7 @@ const toMin = (h) => { const [a, b] = String(h).split(':'); return +a * 60 + (+b
 /** o que entra na imagem (o mesmo que o MEU DIA mostra) */
 export function diaResumo(d = today()) {
   const td = today(), hoje = d === td;
-  const tasks = R.openTasks(S).filter((t) => t.due && (hoje ? t.due <= d : t.due === d) && t.st !== 'wait' && !t.who);
+  const tasks = R.openTasks(S).filter((t) => t.due && (hoje ? t.due <= d : t.due === d) && !R.waiting(S, t));
   const rits = (S.core.rituals || []).filter((r) => { const n = R.ritualStatus(r, td).next; return n && (hoje ? n <= d : n === d); });
   const timed = [...tasks.filter(hourOf).map((t) => ({ h: hourOf(t), txt: clean(t.text), mk: markIcons(t), late: t.due < d, c: R.colorOfTask(S, t) })), ...rits.filter((r) => r.at).map((r) => ({ h: r.at, txt: '🔁 ' + r.name, mk: '', rit: true }))].sort((a, b) => toMin(a.h) - toMin(b.h));
   const loose = [...tasks.filter((t) => !hourOf(t)).map((t) => ({ txt: clean(t.text), mk: markIcons(t), late: t.due < d, c: R.colorOfTask(S, t) })), ...rits.filter((r) => !r.at).map((r) => ({ txt: '🔁 ' + r.name, mk: '', rit: true }))];

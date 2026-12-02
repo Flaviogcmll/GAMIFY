@@ -1,0 +1,43 @@
+// v10.2 (pedido do dono): A ENGRENAGEM. "Quero que o app seja uma máquina que eu configuro uma vez e boto pra rodar,
+// e ele fica me lembrando das coisas sem eu gastar energia do cérebro." Tudo o que o app faz SOZINHO num lugar só (PERKS),
+// cada peça com liga/desliga, dizendo QUANDO ela roda. E uma peça nova: de manhã, o app oferece mandar o MEU DIA pro WhatsApp.
+import { S } from './store.js';
+import * as R from './rules.js';
+import { esc, today } from './util.js';
+import { openModal, closeModal, modalOpen } from './ui.js';
+import { quem } from './elenco.js';
+
+const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } } };
+/** [chave, ícone, nome, quando roda, de onde vem o liga/desliga] · neuro = settings.neuro (vai junto no backup) · ls = só neste aparelho (true = desligado) */
+export const PECAS = [
+  ['entrevista', '☀', 'ENTREVISTA DO DIA', 'na 1ª vez que você abre o app no dia: hábitos de ontem e de hoje, atrasadas, a 1ª coisa do dia', 'ls:gamify-ui:brief-off'],
+  ['diaShare', '📸', 'MEU DIA NO WHATSAPP', 'de manhã (depois da entrevista), uma vez: "manda o MEU DIA pro grupo?"', 'neuro'],
+  ['avisos', '⏰', 'AVISO 10 MIN ANTES', 'tarefas e rituais com horário hoje: um plim 10 minutos antes', 'neuro'],
+  ['planAsk', '🌙', 'PLANEJAR AMANHÃ', 'à noite (3 h antes de dormir), uma vez: o que fica pra amanhã', 'ls:gamify-ui:plan-ask-off'],
+  ['organiza', '🗂', 'ORGANIZAÇÃO AUTOMÁTICA', 'domingo: REVISÃO DA SEMANA · mais de 5 urgentes: escolher quais descem · sem prazo há 3 dias: dar um dia', 'neuro'],
+  ['decidir', '🪰', 'MOSCAS DA DECISÃO', 'a mosca leva até a tarefa LIBERADA (dependência acabou) e às sem prazo esquecidas há 14+ dias', 'neuro'],
+  ['praga', '🐺', 'A PRAGA', 'atrasadas viram TREM TRAPAIADO e LAMBEHOMI, com moscas guiando até elas', 'neuro'],
+  ['vila', '🏡', 'A VILA FALA', 'os moradores comentam o que você faz (e às vezes uma fala rara)', 'neuro'],
+  ['ciencia', '📚', 'O PRIMO RELEMBRA', 'de vez em quando, uma da CIÊNCIA (como quebrar meta, Marco Aurélio, os estudos)', 'neuro'],
+];
+export function pecaOn(k) {
+  const p = PECAS.find((x) => x[0] === k); if (!p) return true;
+  return p[4].startsWith('ls:') ? ls.get(p[4].slice(3)) !== '1' : R.neuroOn(S, k);
+}
+export function engrenagemCard() {
+  return `<div class="card c12 engr" data-gk="engrenagem"><header><h2>⚙ A ENGRENAGEM</h2><span class="meta">configura uma vez, ela roda sozinha</span></header>
+    <p class="meta" style="margin:0 0 8px">Tudo o que o app lembra por você, sem você precisar lembrar. Desligou uma, ela para; o resto continua girando.</p>
+    <div class="engr-list">${PECAS.map(([k, ic, n, quando, src]) => `<label class="engr-p ${pecaOn(k) ? 'on' : ''}"><input type="checkbox" ${src.startsWith('ls:') ? `data-change="engr-ls" data-k="${src.slice(3)}"` : `data-change="neuro" data-k="${k}"`} ${pecaOn(k) ? 'checked' : ''}><span class="engr-i">${ic}</span><span><b>${esc(n)}</b><small>${esc(quando)}</small></span></label>`).join('')}</div></div>`;
+}
+
+/** 📸 de manhã: uma vez por dia, antes do meio-dia, oferece mandar o MEU DIA (o toque no botão é o que deixa o celular abrir o WhatsApp) */
+export function maybeDiaShare(tries = 0) {
+  if (!pecaOn('diaShare') || ls.get('gamify-ui:dia-share') === today() || new Date().getHours() >= 12) return;
+  if (modalOpen() || document.querySelector('.overlay')) { if (tries < 20) setTimeout(() => maybeDiaShare(tries + 1), 6000); return; }
+  const n = R.openTasks(S).filter((t) => t.due && t.due <= today() && !R.waiting(S, t)).length;
+  if (!n) return;
+  ls.set('gamify-ui:dia-share', today());
+  openModal(`<div class="dshare">${quem('primo', 2, `Bom dia, primo! Hoje tem ${n} coisa${n > 1 ? 's' : ''} no MEU DIA. Manda pro grupo pra ver sem abrir o app?`)}
+    <div class="actions"><button class="btn" data-close>AGORA NÃO</button><button class="btn pri" data-act="dia-png" data-d="${today()}">📸 MANDAR O MEU DIA</button></div></div>`);
+  document.querySelector('.dshare [data-act="dia-png"]')?.addEventListener('click', () => setTimeout(closeModal, 50));
+}

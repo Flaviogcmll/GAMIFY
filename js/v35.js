@@ -305,7 +305,7 @@ export function extend35(ACTIONS, render) {
   rerender = render;
   applyTheme();
   Object.assign(ACTIONS, {
-    'comp-poke': () => primoReact('carinho'),
+    'comp-poke': () => { if (R.neuroOn(S, 'ciencia') && Math.random() < 0.3) import('./ciencia.js').then((m) => import('./vila.js').then((v) => v.bark('primo', 2, m.lembrete(), true))); else primoReact('carinho'); }, // v10.2: às vezes, tocar no PRIMO = ele relembra uma da CIÊNCIA
     'primo-pet': () => pet(),
     'comp-talk': () => talk(),
     'chat-chip': (d) => { const m = document.querySelector('.modal'); if (m) sendChat(m, d.t); },

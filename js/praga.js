@@ -309,15 +309,17 @@ function guideTarget(x, route, ui) {
 export function pragaGuide() {
   document.querySelectorAll('.mosca-guia').forEach((x) => x.remove());
   document.querySelectorAll('[data-guia]').forEach((x) => x.removeAttribute('data-guia'));
-  const pg = R.praga(S);
-  if (!pg.list.length || pg.phase < 1) return;
+  const pg = R.praga(S), list = [...(pg.phase >= 1 ? pg.list : []), ...(R.neuroOn(S, 'decidir') ? R.decidir(S) : [])]; // v10.2: + o que precisa de decisão (liberadas e sem prazo esquecidas)
+  if (!list.length) return;
   const route = (location.hash || '#quests').slice(1), ui = window.__ui || {}, spots = new Map();
-  for (const x of pg.list) { const t = guideTarget(x, route, ui); if (!t) continue; if (!spots.has(t)) spots.set(t, []); spots.get(t).push(x); }
+  for (const x of list) { const t = guideTarget(x, route, ui); if (!t) continue; if (!spots.has(t)) spots.set(t, []); spots.get(t).push(x); }
   for (const [target, xs] of spots) {
     target.dataset.guia = '1';
     const w = xs[0], b = document.createElement('button');
     b.type = 'button'; b.className = 'mosca-guia'; b.dataset.act = 'praga-guide'; b.dataset.id = w.id; b.dataset.kind = w.kind;
-    b.title = `${xs.length > 1 ? `${xs.length} coisas atrasadas por aqui` : `"${w.text.slice(0, 50)}" virou ${R.PRAGA_NAMES[w.phase]}`}. Onde tem mosca, tem coisa podre. Toque pra ir até lá.`;
+    b.title = w.kind === 'decidir' ? `${xs.length > 1 ? `${xs.length} coisas esperando uma decisão por aqui` : `"${w.text.slice(0, 50)}" ${w.why === 'liberada' ? 'foi LIBERADA' : 'está sem prazo há tempo'}`}. Toque: a mosca leva até lá e você decide (prazo, sem data, aguardar ou largar).`
+      : `${xs.length > 1 ? `${xs.length} coisas atrasadas por aqui` : `"${w.text.slice(0, 50)}" virou ${R.PRAGA_NAMES[w.phase]}`}. Onde tem mosca, tem coisa podre. Toque pra ir até lá.`;
+    if (w.kind === 'decidir') b.classList.add('decidir');
     b.innerHTML = SPR.guia.map((f, i) => pxSvg(f, 2, `f${i}`)).join('') + (xs.length > 1 ? `<b class="mg-n">${xs.length}</b>` : '');
     if (getComputedStyle(target).position === 'static') target.style.position = 'relative';
     target.appendChild(b);
@@ -351,6 +353,7 @@ export function extendPraga2(ACTIONS, jump) {
         flyTrail(from, `[data-rit="${CSS.escape(d.id)}"]`); return;
       }
       jump(d.id); flyTrail(from, `li.task[data-id="${CSS.escape(d.id)}"]`);
+      if (d.kind === 'decidir') setTimeout(() => import('./organiza.js').then((m) => m.openDecidir(d.id)), 1100); // v10.2: chegou lá, decide
     },
     'praga-ghost': (d, e, el) => {
       el?.classList.add('gone'); setTimeout(() => el?.remove(), 400);

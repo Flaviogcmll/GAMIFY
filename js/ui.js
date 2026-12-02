@@ -110,6 +110,7 @@ const CHECK = { done: '✓', doing: '▶', wait: '…', sent: '✉', cancel: '�
 export function taskRow(t, opts = {}) {
   const p = R.parse(t.text);
   const cls = ['task', t.st, p.step ? 'step' : '', p.mini ? 'mini' : ''].filter(Boolean).join(' ');
+  let dep = 0; for (let y = t; y?.parent && dep < 8; dep++) y = S.quests.tasks.find((x) => x.id === y.parent); // v10.2: passo do passo: recuo pela profundidade
   const rounds = (t.rounds || []).length;
   // v9.3 (pedido do dono): o XP saiu da linha da tarefa (aparece na janela dela, ao tocar); nos blocos continua no cabeçalho
   const sub = opts.sub ? `<small>${esc(opts.sub)}</small>` : '';
@@ -118,7 +119,7 @@ export function taskRow(t, opts = {}) {
   // tarefa da lista que virou bloco em outra janela: mostra o NOME e a COR da janela onde o bloco está
   const lb = t.link ? R.findBlock(S, t.link) : null, lw = lb ? R.winOf(S, lb) : null;
   const wname = lb ? (lw ? lw.name : lb.group === 'bs' ? R.TAB_NAMES.boss : R.GROUPS[lb.group]?.short || '') : '';
-  const col = t.st === 'wait' ? 'purple' : t.color; // v5.16: AGUARDANDO = roxo (a mesma cor da lista)
+  const col = t.st === 'wait' || (t.parent && R.isOpen(t) && R.waiting(S, t)) ? 'purple' : t.color; // v10.2: passo de quem aguarda também fica roxo // v5.16: AGUARDANDO = roxo (a mesma cor da lista)
   const cat = lb ? (lb.group === 'bs' ? 'bs' : lw ? 'win' : lb.group) : ''; // v6.1: de qual janela a tarefa é (faixinha de cor no começo da linha)
   const pg = R.isOpen(t) ? R.pragaOf(S, t.id) : null; // v6.5: A PRAGA
   // v9.0 (pedido do dono): as moscas ficam NA LINHA, antes do prazo (no canto de cima elas pareciam soltas). O montinho do TREM saiu da linha
@@ -128,7 +129,7 @@ export function taskRow(t, opts = {}) {
   // v9.4: na TODAS (opts.lite) a linha mostra só texto, data, horário e moscas (pedido do dono)
   const lite = () => `${t.color === 'black' && R.isOpen(t) ? moscaMortaHtml() : moscasHtml(ms.n, ms.title)}${t.at || t.box?.at ? `<span class="chip box">${esc(t.at || t.box.at)}</span>` : ''}${dueChip(t.due, !R.isOpen(t))}`;
   const full = () => `${t.color === 'black' && R.isOpen(t) ? moscaMortaHtml() : moscasHtml(ms.n, ms.title)}${!t.link && opts.list && !p.step && R.isOpen(t) ? `<button class="icon-btn mini" data-act="to-breakdown" data-id="${t.id}" title="Mandar pra uma janela (BREAKDOWN, TRABALHO, GESTÃO…)" aria-label="Mandar pra uma janela">⤴</button>` : ''}${t.who || t.dep ? `<span class="chip wait" title="aguardando: ${esc(R.waitingOn(S, t).label)}">⏳ ${esc((t.who || '🔗').slice(0, 14))}</span>` : ''}${t.prio ? '<span class="chip prio" title="SAPO: sua prioridade (engole primeiro)">🐸</span>' : ''}${t.box && R.isOpen(t) ? `<span class="chip box" title="time box: ${esc(t.box.at || '')}${t.box.min ? ' por ' + t.box.min + ' min' : ''}">${esc(t.box.at || t.box.min + 'min')}</span>` : ''}${t.cycle ? `<span class="chip cyc" title="vai e volta">🔁${rounds ? ' ' + rounds : ''}</span>` : ''}${t.imgs?.length ? `<span class="chip" title="${t.imgs.length} imagem(ns): abra a tarefa pra ver">🖼${t.imgs.length > 1 ? ' ' + t.imgs.length : ''}</span>` : ''}${opts.list && (t.due === today() || t.due === addDays(today(), 1)) && R.isOpen(t) ? '' : dueChip(t.due, !R.isOpen(t))}`;
-  return `<li class="${cls}" data-id="${t.id}" ${col ? `data-color="${col}"` : ''} ${cat ? `data-cat="${cat}"` : ''} ${ms.n ? `data-moscas="${ms.n}"` : ''} ${pg ? `data-praga="${pg.phase}" title="🪰 ${R.PRAGA_NAMES[pg.phase]}: atrasada há ${pg.days} dia(s) · fase ${pg.phase} de 4"` : ''}>${pg ? quedaHtml(t.id, today()) : ''}<span class="handle" data-handle="task" data-id="${t.id}" title="Segure e arraste">⠿</span>
+  return `<li class="${cls}" data-id="${t.id}" ${dep > 1 ? `style="--dep:${dep}"` : ''} ${col ? `data-color="${col}"` : ''} ${cat ? `data-cat="${cat}"` : ''} ${ms.n ? `data-moscas="${ms.n}"` : ''} ${pg ? `data-praga="${pg.phase}" title="🪰 ${R.PRAGA_NAMES[pg.phase]}: atrasada há ${pg.days} dia(s) · fase ${pg.phase} de 4"` : ''}>${pg ? quedaHtml(t.id, today()) : ''}<span class="handle" data-handle="task" data-id="${t.id}" title="Segure e arraste">⠿</span>
     <button class="check" data-act="toggle" data-id="${t.id}" aria-label="Concluir ${esc(t.text)}">${CHECK[t.st] || ''}</button>
     <div class="txt" data-act="${opts.go ? 'jump' : 'edit-task'}" data-id="${t.id}" ${opts.go ? 'title="Toque pra ir até a tarefa"' : ''}>${t.link ? `<button class="lnk-dot" data-g="${lb?.group === 'bs' ? 'bs' : lw ? 'win' : lb?.group || 'bd'}" data-act="jump-block" data-id="${t.link}" title="Está na janela ${esc(wname || 'BREAKDOWN')}. Toque pra ir lá." aria-label="Ir pro bloco em ${esc(wname || 'BREAKDOWN')}"></button>` : ''}${esc(t.text.replace(/\s*\(\d+\s*XP\)/i, ''))}${sub}${sent}</div>
     <div class="info">${opts.lite ? lite() : full()}</div>

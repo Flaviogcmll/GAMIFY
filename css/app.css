@@ -2398,7 +2398,7 @@ article.block[data-color]:not([data-color=""]) > .bh > .stripe { width: 7px; }
 .side > .sitem:has(.fila-q) { min-height: 560px; }
 .fila-q .list { max-height: calc(100vh - 220px); min-height: 420px; }
 @media (max-width: 860px) { .fila-q .list { min-height: 0; max-height: 70vh; } }
-article.block.reviewed { outline: 3px solid var(--c-ok); outline-offset: 2px; } /* v10: REVISADO = só o contorno verde (por fora, sem esconder a cor do bloco) */
+article.block.reviewed { outline: 2px solid color-mix(in srgb, var(--c-ok) 45%, transparent); outline-offset: 2px; } /* v10.2: mais suave (pedido do dono). v10: REVISADO = só o contorno verde (por fora, sem esconder a cor do bloco) */
 /* v10: na entrevista, ONTEM e HOJE em destaque (pedido do dono: "pra não confundir") */
 .rv-dia { margin: 4px 0 8px; padding: 8px 12px; border-radius: var(--rad, 12px); font: 800 15px/1.2 var(--f-mono, monospace); letter-spacing: .5px; text-align: center; }
 .rv-dia.ontem { background: color-mix(in srgb, var(--c-espera) 18%, var(--panel)); border: 2px solid var(--c-espera); color: var(--ink); }
@@ -2474,3 +2474,48 @@ article.block.drop-after { box-shadow: 0 5px 0 var(--accent) !important; } /* v1
 .tl2 tr:hover td:not(.name) { filter: brightness(.96); }
 .tl-leg { margin: 0 0 6px; }
 @media (max-width: 600px) { .tl2 td.name, .tl2 th.name { min-width: 104px; max-width: 110px; font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tl2 th, .tl2 td { min-width: 24px; } }
+
+/* v10.2 CIÊNCIA (PERKS → 📚): cada item abre e mostra o porquê, onde está no app e a fonte */
+.cie-list { display: grid; gap: 6px; }
+details.cie { border: 1px solid var(--line); border-radius: var(--rad); padding: 8px 12px; background: var(--panel); }
+details.cie > summary { cursor: var(--cur-hand, pointer); list-style: none; }
+details.cie > summary::before { content: '▸ '; color: var(--c-premio); }
+details.cie[open] > summary::before { content: '▾ '; }
+details.cie p { margin: 6px 0 0; line-height: 1.45; }
+details.cie .cie-app { color: var(--c-calma); }
+details.cie .cie-src { color: var(--muted, var(--ink)); opacity: .75; font-size: 12px; }
+/* v10.2 🧩 QUEBRAR A META */
+form.qb .qb-m, form.qb .qb-p { gap: 6px; margin-bottom: 6px; flex-wrap: nowrap; }
+form.qb .qb-n { min-width: 34px; color: var(--c-premio); font-size: 13px; }
+form.qb .qb-d { width: auto; max-width: 150px; }
+form.qb .qb-h { width: auto; max-width: 110px; }
+form.qb .qb-soltas .chip { cursor: var(--cur-hand, pointer); }
+.qb-pronto { margin: 4px 0 8px; padding: 6px 10px; border-radius: var(--rad); background: color-mix(in srgb, var(--c-ok) 12%, var(--panel)); font-size: 13px; }
+@media (max-width: 600px) { form.qb .qb-m, form.qb .qb-p { flex-wrap: wrap; } form.qb .qb-m .grow, form.qb .qb-p .grow { flex-basis: calc(100% - 44px); } form.qb .qb-d { max-width: none; flex: 1; } }
+/* v10.2 🎁 BAÚ NA PARADA */
+.bau-parada { text-align: center; }
+.bau-parada h2 { margin: 6px 0 2px; }
+.bau-parada .bp-t { margin: 0; opacity: .8; }
+.bau-parada .bp-chest { font-size: 54px; line-height: 1; margin: 10px 0 4px; animation: bp-pula .9s ease-out 1; }
+.bau-parada .bp-prize { font-size: 18px; color: var(--c-premio); margin: 4px 0 10px; }
+.bau-parada .bp-who { display: flex; gap: 10px; align-items: flex-end; text-align: left; justify-content: center; }
+.bau-parada img.bp-art { max-height: 110px; width: auto; image-rendering: pixelated; animation: sprite-in .5s ease-out; }
+.bau-parada .bp-who .speech { max-width: 320px; margin: 0; }
+@keyframes bp-pula { 0% { transform: scale(.4) rotate(-12deg); } 60% { transform: scale(1.2) rotate(6deg); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .bau-parada .bp-chest, .bau-parada img.bp-art { animation: none; } }
+/* v10.2 DECIDIR (liberada ou sem prazo esquecida) */
+.decidir .dc-t { margin: 4px 0 8px; } .decidir .dc-t small { display: block; opacity: .7; }
+.mosca-guia.decidir { filter: hue-rotate(-30deg) saturate(.8); }
+/* v10.2 passo do passo: cada nível recua mais um pouco */
+.task.step[style*="--dep"] { padding-left: calc(22px + (var(--dep) - 1) * 18px); }
+/* v10.2 ⚙ A ENGRENAGEM */
+.engr-list { display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.engr-p { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--rad); background: var(--panel); opacity: .6; cursor: var(--cur-hand, pointer); }
+.engr-p.on { opacity: 1; border-color: color-mix(in srgb, var(--c-ok) 50%, var(--line)); }
+.engr-p .engr-i { font-size: 20px; line-height: 1; }
+.engr-p small { display: block; opacity: .75; margin-top: 2px; line-height: 1.35; }
+@media (max-width: 600px) { .engr-list { grid-template-columns: 1fr; } }
+/* v10.2 📝 LISTA RÁPIDA */
+.lista-itens { display: grid; gap: 4px; margin: 8px 0; max-height: 42vh; overflow: auto; }
+.lista-i { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: var(--rad); background: var(--panel); border: 1px solid var(--line); }
+.lista-i.ok { opacity: .6; text-decoration: line-through; }

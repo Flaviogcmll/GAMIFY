@@ -25,7 +25,7 @@ const dayName = (d) => (d === today() ? 'HOJE' : d === addDays(today(), 1) ? 'AM
 /** as tarefas abertas de um dia (com horário e sem), mais os rituais marcados pra ele */
 function dayItems(d) {
   const td = today(), hoje = d === td; // v9.0: HOJE também traz o que está atrasado (é do dia: precisa de um horário)
-  const tasks = R.openTasks(S).filter((t) => t.due && (hoje ? t.due <= d : t.due === d) && t.st !== 'wait' && !t.who && !t.mother);
+  const tasks = R.openTasks(S).filter((t) => t.due && (hoje ? t.due <= d : t.due === d) && !R.waiting(S, t) && !t.mother);
   const rits = (S.core.rituals || []).filter((r) => { const n = R.ritualStatus(r, td).next; return n && (hoje ? n <= d : n === d); });
   return { timed: tasks.filter(hourOf).sort((a, b) => toMin(hourOf(a)) - toMin(hourOf(b))), loose: tasks.filter((t) => !hourOf(t)), rits: rits.filter((r) => !r.at), ritsAt: rits.filter((r) => r.at) };
 }
@@ -35,7 +35,7 @@ function dayItems(d) {
  *  toque e depois toque na hora (celular) pra encaixar; arrastar de volta pra bagunça tira o horário. Os TREM do dia
  *  (FEI, CUSTOSO, TRAPAIADO) ficam ali, um por tarefa, cada um numa pose. */
 const seed = (str) => [...String(str)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
-const tremLevel = (t, td) => { const tr = R.tremOf(S, t, td); return !tr ? 0 : tr.k === 'praga' ? 3 : tr.k === 'custoso' ? 2 : tr.moscas ? 1 : 0; };
+const tremLevel = (t, td) => Math.min(3, R.tremOf(S, t, td)?.nivel || 0); // v10.2: FEI (0 remarcações) · CUSTOSO (1-2) · TRAPAIADO (3+ ou atrasada)
 let picked = null; // celular: a tarefa escolhida esperando a hora
 export function diaCard(ui, shut = false) {
   const td = today(), d = addDays(td, ui.agDay || 0), r = S.core.routine, plan = r?.plans?.[Math.min(r.active ?? 0, (r.plans?.length || 1) - 1)];
@@ -65,13 +65,13 @@ export function diaCard(ui, shut = false) {
   const nowHM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const prox = d === td ? [...timed.map((t) => ({ h: hourOf(t), txt: clean(t.text) })), ...ritsAt.map((r) => ({ h: r.at, txt: '🔁 ' + r.name }))].filter((x) => toMin(x.h) >= toMin(nowHM)).sort((a, b) => toMin(a.h) - toMin(b.h))[0] : null;
   const sapoD = [...timed, ...loose].find((t) => t.prio);
-  const top = `<div class="dia-top"><div class="dia-prog"><b>✓ ${feitasD}/${totD}</b><span class="dia-bar"><i style="width:${totD ? Math.round((feitasD / totD) * 100) : 0}%"></i></span></div>${prox ? `<span class="dia-prox">⏭ <b>${esc(prox.h)}</b> ${esc(prox.txt.slice(0, 40))}</span>` : ''}${sapoD ? `<span class="dia-sapo">🐸 ${esc(clean(sapoD.text).replace(/[⭐🛡💰]/g, '').slice(0, 36))}</span>` : ''}<button type="button" class="btn sm" data-act="dia-png" data-d="${d}" title="Gera uma imagem do dia pra mandar no WhatsApp (no PC, baixa o arquivo)">📸 COMPARTILHAR</button></div>`;
+  const top = `<div class="dia-top"><div class="dia-prog"><b>✓ ${feitasD}/${totD}</b><span class="dia-bar"><i style="width:${totD ? Math.round((feitasD / totD) * 100) : 0}%"></i></span></div>${prox ? `<span class="dia-prox">⏭ <b>${esc(prox.h)}</b> ${esc(prox.txt.slice(0, 40))}</span>` : ''}${sapoD ? `<span class="dia-sapo">🐸 ${esc(clean(sapoD.text).replace(/[⭐🛡💰]/g, '').slice(0, 36))}</span>` : ''}<button type="button" class="btn sm" data-act="listas" title="Lista rápida: mercado, mala, o que levar… e manda pro WhatsApp">📝 LISTA</button><button type="button" class="btn sm" data-act="dia-png" data-d="${d}" title="Gera uma imagem do dia pra mandar no WhatsApp (no PC, baixa o arquivo)">📸 COMPARTILHAR</button></div>`;
   const body = `${nav}${top}<div class="dia-wrap"><div class="dia-grid rot-look">${rows}</div>
     <aside class="dia-mess" data-dia-mess="1"><header><b>🧺 BAGUNÇA DO DIA</b><small class="meta">${loose.length + rits.length ? `${loose.length + rits.length} sem horário: arraste pra uma hora${picked ? ' · <b>agora toque na hora (ou em AMANHÃ / FEITA)</b>' : ''}` : 'tudo encaixado. Trem bão!'}</small></header>
       <form class="addline" data-form="dia-add" data-d="${d}" autocomplete="off"><input class="inp" name="text" placeholder="+ o que fazer ${dayName(d) === 'HOJE' ? 'hoje' : 'nesse dia'} (Enter: o app pergunta a cor)" aria-label="Nova tarefa nesse dia"></form>
       <div class="dia-zones"><span class="dia-zone" data-dia-zone="amanha" data-act="dia-zone" data-z="amanha" title="Solte aqui (ou toque, no celular) pra passar pro dia seguinte">→ ${d === td ? 'AMANHÃ' : 'DIA SEGUINTE'}</span><span class="dia-zone ok" data-dia-zone="feita" data-act="dia-zone" data-z="feita" title="Solte aqui pra marcar como feita">✓ FEITA</span></div>
       <div class="mess-pile">${mess}${ritsH}${loose.length || rits.length ? '' : '<p class="meta" style="margin:6px 0">Nada solto. Arraste uma tarefa da hora pra cá pra tirar o horário.</p>'}</div>
-      ${trens ? `<div class="dia-trens" title="Os TREM do dia: quanto mais perto do prazo, mais feio">${trens}</div><small class="meta dia-tr-n">${resumo}</small>` : ''}</aside></div>`;
+      ${trens ? `<div class="dia-trens" title="Os TREM do dia: quanto mais vezes remarcado, mais feio (FEI · CUSTOSO 1-2 · TRAPAIADO 3+)">${trens}</div><small class="meta dia-tr-n">${resumo}</small>` : ''}</aside></div>`;
   return vitrine({ k: 'c:agenda:meu-dia', v: 'meu-dia', title: `🗓 MEU DIA · ${dayName(d)} ${fmtDM(d)}`, sub: `${timed.length} com hora · ${loose.length} na bagunça${rits.length ? ` · ${rits.length} ritual(is)` : ''}`, topo: `assets/topo/rotina-${lightNow() === 'noite' ? 'noite' : 'dia'}.webp`, host: ['primo', 3, 'PRIMO com a lista do dia'], shut, body });
 }
 
@@ -259,6 +259,7 @@ export function extendPlanos(ACTIONS, FORMS) {
 const AVISO_MIN = 10, AV_KEY = 'gamify-ui:lembrei';
 let avisos = null;
 export function checkAvisos(now = new Date()) {
+  if (!R.neuroOn(S, 'avisos')) return; // v10.2: peça da ENGRENAGEM
   const td = today();
   if (!avisos || avisos.d !== td) { try { avisos = JSON.parse(ls.get(AV_KEY) || 'null'); } catch { avisos = null; } if (!avisos || avisos.d !== td) avisos = { d: td, ids: [] }; }
   const nowM = now.getHours() * 60 + now.getMinutes(), { timed, ritsAt } = dayItems(td);
