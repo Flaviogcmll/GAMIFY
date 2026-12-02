@@ -357,6 +357,14 @@ export function startup() {
   // que o Claude já fez ficam em APP_FEITOS, pelo código (id) de cada tarefa. Ao abrir, o app risca cada um UMA vez (sem XP:
   // quem fez foi a IA). Se o dono desmarcar, ele não marca de novo (os ids já vistos ficam em core.appFeitos).
   { const seen = (S.core.appFeitos ||= []); for (const id of APP_FEITOS) { if (seen.includes(id)) continue; seen.push(id); changedCore = true; const t = q.tasks.find((x) => x.id === id); if (t && R.isOpen(t)) { t.st = 'done'; t.doneAt = td; t.xp = 0; t.byClaude = true; changedQ = true; } } }
+  if (!S.core.migrations.includes('v10-habitos')) { // v10.2 (pedido do dono): NO PH → BULLET, SUPLEMENTOS → LEITURA (os suplementos entram no AUTOCUIDADO, que era o SELFCARE)
+    // ids novos pra BULLET e LEITURA: o histórico antigo (noph, suplementos) fica guardado e não mistura com o novo; o SELFCARE só muda de nome (mesmo id, mesmas conquistas)
+    const hs = S.core.habits || [], has = (id) => hs.some((h) => h.id === id);
+    S.core.habits = hs.map((h) => h.id === 'noph' && !has('bullet') ? { id: 'bullet', icon: '📓', name: 'BULLET' }
+      : h.id === 'suplementos' && !has('leitura') ? { id: 'leitura', icon: '📖', name: 'LEITURA' }
+      : h.id === 'selfcare' && /^SELF\s*CARE$/i.test(h.name) ? { ...h, name: 'AUTOCUIDADO' } : h);
+    S.core.migrations.push('v10-habitos'); changedCore = true; S._epoch = (S._epoch || 0) + 1;
+  }
   if (ensureBosses()) changedQ = true; // v9.9: bloco nos BOSSES sem boss (mandado pra lá antes) ganha o boss dele
   if (!S.core.migrations.includes('v9-tres-off')) { delete S.core.tres; S.core.migrations.push('v9-tres-off'); changedCore = true; } // v9.9: o AS 3 DO DIA saiu (pedido do dono: usar os marcadores que já existem)
   // (v9-subdue, a herança do prazo do bloco, foi desfeita na v9.3: ver v9-subdue-off acima)
@@ -475,9 +483,10 @@ function syncLists() {
     const c = R.autoCor(S, R.blockDue(S, b), td); if ((b.color || '') !== c) { b.color = c; changed = true; }
   }
   for (const t of S.quests.tasks) {
+    if (t.liberada && (t.due || !R.isOpen(t))) { delete t.liberada; changed = true; } // v10.2: já decidiu (ganhou prazo ou fechou)
     if (t.dep) {
       const d = byId.get(t.dep) || blk.get(t.dep); // v9.9: dependência pode ser um BLOCO (libera quando ele fecha)
-      if (!d || d.st === 'done' || d.st === 'cancel') { delete t.dep; if (!t.who && t.st === 'wait') t.st = ''; released.push({ id: t.id, text: t.text }); changed = true; }
+      if (!d || d.st === 'done' || d.st === 'cancel') { delete t.dep; if (!t.who && t.st === 'wait') t.st = ''; if (!t.due) t.liberada = td; released.push({ id: t.id, text: t.text }); changed = true; } // v10.2: liberou sem prazo = a mosca leva até ela pra decidir
     }
     // v9.5 (pedido do dono): a COR sai do PRAZO, sozinha (PARADO e AGUARDANDO são escolha sua e ficam)
     if (R.isOpen(t) && t.color !== 'black') { const c = R.autoCor(S, t.due, td); if ((t.color || '') !== c) { if (c) t.color = c; else delete t.color; changed = true; } }
@@ -499,6 +508,9 @@ export function normalizeText(text) {
 }
 
 export function addTask({ text, area = 'hoje', block = null, due = null, parent = null, after = null, color = null }) {
+  // v10.2: ">>" (ou "↳↳") = passo do último passo; ">>>" = passo do passo do passo… sem limite
+  const lv = /^\s*([>↳](?:\s*[>↳])*)/.exec(String(text || '')), lvl = lv ? lv[1].replace(/\s/g, '').length : 0;
+  if (lvl) text = '↳ ' + String(text).slice(lv[0].length).trim();
   text = normalizeText(text);
   if (!text) return null;
   area = R.AREA_FROM_OLD[area] || area;
@@ -511,13 +523,14 @@ export function addTask({ text, area = 'hoje', block = null, due = null, parent 
       if (bl?.st === 'done') reopenBlock(bl);
       // v9.3 (pedido do dono, voltou atrás da v9.0): a subtarefa NÃO herda o prazo do bloco; só tem prazo o que você colocar
       const items = S.quests.tasks.filter((x) => x.block === block).sort((a, b) => a.ord - b.ord);
-      if (text.startsWith('↳')) t.parent = parent || [...items].reverse().find((x) => !x.text.startsWith('↳'))?.id || null;
+      const depth = (x) => { let n = 0; for (let y = x; y?.parent && n < 12; n++) y = T(y.parent); return n; };
+      if (text.startsWith('↳')) t.parent = parent || [...items].reverse().find((x) => (lvl > 1 ? depth(x) === lvl - 1 : !x.text.startsWith('↳')))?.id || [...items].reverse().find((x) => !x.text.startsWith('↳'))?.id || null;
       if (!t.parent) delete t.parent;
     }
     // posição: logo depois de `after`, ou no fim dos passos ↳ do `parent`
     let anchor = after ? T(after) : null;
-    if (!anchor && t.parent && parent) {
-      anchor = S.quests.tasks.filter((x) => x.id === parent || x.parent === parent).sort((a, b) => b.ord - a.ord)[0];
+    if (!anchor && t.parent && (parent || lvl > 1)) { // no fim da família do pai (passos dos passos inclusive)
+      const dad = T(t.parent); anchor = dad ? [dad, ...descendants(dad)].sort((a, b) => b.ord - a.ord)[0] : null;
     }
     if (anchor) {
       const c = container(anchor).sort((a, b) => a.ord - b.ord);
@@ -604,9 +617,31 @@ function addLoot(t, d) {
   }
   return loot;
 }
+/** v10.2 BAÚ NA PARADA: marco ⚔ concluído ou bloco grande passando da metade (uma vez por bloco) → baú pequeno garantido */
+function addParada(t, d) {
+  const p = R.parse(t.text), b = t.block && B(t.block);
+  let ev = null;
+  if (p.mini) ev = { kind: 'marco', key: t.id, title: t.text.replace(/^\s*⚔\s*/, '').replace(/\s*\(\d+\s*XP\)/i, '') };
+  else if (b && !b.meio && b.st !== 'done') {
+    const all = S.quests.tasks.filter((x) => x.block === b.id && x.st !== 'cancel'), done = all.filter((x) => !R.isOpen(x)).length;
+    if (all.length >= R.PARADA_MIN && done * 2 >= all.length && (done - 1) * 2 < all.length) { b.meio = d; ev = { kind: 'meio', key: b.id, title: R.blockName(b), done, total: all.length }; }
+  }
+  if (!ev) return null;
+  const loot = R.paradaRoll(S, ev.key, d);
+  S.core.bonus ||= [];
+  S.core.bonus.push({ id: uid('pd'), date: d, taskId: t.id, kind: 'parada', xp: loot.xp || 0, tickets: loot.tickets || 0, label: '🎁 ' + loot.label });
+  touch('core');
+  if (loot.itemId) {
+    const it = S.loja.taverna.find((x) => x.id === loot.itemId);
+    if (it) { S.loja.purchases.push({ id: uid('p'), date: d, item: it.name, itemId: it.id, kind: 'loot', qty: 1, xp: 0, gold: 0, tickets: 0, status: 'bag', lootOf: t.id }); touch('loja'); }
+  }
+  return { ...ev, loot };
+}
 function removeLoot(t) {
-  const n = (S.core.bonus || []).length;
-  S.core.bonus = (S.core.bonus || []).filter((b) => !(b.kind === 'loot' && b.taskId === t.id));
+  const n = (S.core.bonus || []).length, bl = t.block && B(t.block);
+  const hadMeio = !R.parse(t.text).mini && (S.core.bonus || []).some((b) => b.kind === 'parada' && b.taskId === t.id);
+  S.core.bonus = (S.core.bonus || []).filter((b) => !((b.kind === 'loot' || b.kind === 'parada') && b.taskId === t.id));
+  if (hadMeio && bl) delete bl.meio; // v10.2: desmarcou a que passou da METADE: o baú dela sai e pode cair de novo
   if (S.core.bonus.length !== n) touch('core');
   const m = S.loja.purchases.length;
   S.loja.purchases = S.loja.purchases.filter((p) => !(p.lootOf === t.id && p.status === 'bag'));
@@ -620,8 +655,9 @@ export function doneAll(blockId) {
   S._closedBlock = null; S._bossDown = null;
   return commit(['quests'], () => {
     const d = today(); let n = 0;
-    for (const t of list) if (R.isOpen(t)) { completeTask(t, d); n++; }
-    return { msg: `✓ ${n} tarefa(s) concluída(s) de uma vez.`, feedback: { closedBlock: S._closedBlock, boss: S._bossDown || undefined } };
+    let parada = null;
+    for (const t of list) if (R.isOpen(t)) { completeTask(t, d); n++; parada = (!R.isOpen(t) && addParada(t, d)) || parada; }
+    return { msg: `✓ ${n} tarefa(s) concluída(s) de uma vez.`, feedback: { closedBlock: S._closedBlock, boss: S._bossDown || undefined, parada } };
   }, { label: 'concluir tudo do bloco' });
 }
 /** v7.1: concluir VÁRIAS de uma vez (Shift + clique no PC, segurar e arrastar no celular, ≡ CONCLUIR TUDO). Um commit só: o ↩ desfaz tudo.
@@ -632,8 +668,9 @@ export function doneMany(ids) {
   S._closedBlock = null; S._bossDown = null;
   return commit(['quests'], () => {
     const d = today(); let n = 0;
-    for (const t of list) if (R.isOpen(t)) { completeTask(t, d); n++; }
-    return { msg: `✓ ${n} tarefa(s) concluída(s) de uma vez. ↩ desfaz.`, feedback: { closedBlock: S._closedBlock, boss: S._bossDown || undefined } };
+    let parada = null;
+    for (const t of list) if (R.isOpen(t)) { completeTask(t, d); n++; parada = (!R.isOpen(t) && addParada(t, d)) || parada; }
+    return { msg: `✓ ${n} tarefa(s) concluída(s) de uma vez. ↩ desfaz.`, feedback: { closedBlock: S._closedBlock, boss: S._bossDown || undefined, parada } };
   }, { label: 'concluir várias' });
 }
 export function toggleDone(id, at) {
@@ -647,9 +684,10 @@ export function toggleDone(id, at) {
     if (t.st === 'done' || t.st === 'sent') { uncompleteTask(t); return { msg: null }; }
     const d = today();
     const auto = completeTask(t, d);
-    const loot = addLoot(t, d);
+    const parada = !R.isOpen(t) ? addParada(t, d) : null;
+    const loot = parada ? null : addLoot(t, d);
     const b = S._closedBlock;
-    return { feedback: { closedBlock: b, autoDone: auto, task: t, loot, sent: t.st === 'sent', boss: S._bossDown || undefined } };
+    return { feedback: { closedBlock: b, autoDone: auto, task: t, loot, parada, sent: t.st === 'sent', boss: S._bossDown || undefined } };
   }, { at });
 }
 /** 🔁 VAI E VOLTA: voltou com correções (nova rodada) ou foi aprovado (encerra) */
@@ -696,7 +734,7 @@ const useFree = () => { (S.core.freeResched ||= {})[weekStart(today())] = true; 
 function chargeResched(t, cost) {
   const id = uid('p');
   S.loja.purchases.push({ id, date: today(), item: `REMARCAR · ${String(t.text).replace(/^(↳|>)\s*/, '').slice(0, 40)}`, kind: 'remarca', qty: 1, xp: cost, gold: 0, tickets: 0, status: 'used', usedAt: today(), taskId: t.id });
-  t.rs = (t.rs || 0) + 1;
+  t.rs = (t.rs || 0) + 1; if (t.rs >= R.LAMBE_RS) t.lambe = true; /* v10.2: só a 4ª remarcação feita daqui pra frente chama o LAMBEHOMI */
   return id;
 }
 export function updateTask(id, patch) {
@@ -711,7 +749,7 @@ export function updateTask(id, patch) {
   return commit(cost || rescue ? ['quests', 'loja', 'core'] : free ? ['quests', 'core'] : ['quests'], () => {
     if (rescue) S.core.rescue = today();
     if (cost) { chargeResched(t, cost); }
-    if (free) { useFree(); t.rs = (t.rs || 0) + 1; }
+    if (free) { useFree(); t.rs = (t.rs || 0) + 1; if (t.rs >= R.LAMBE_RS) t.lambe = true; /* v10.2: só a 4ª remarcação feita daqui pra frente chama o LAMBEHOMI */ }
     if ('text' in patch) patch.text = normalizeText(patch.text);
     if ('due' in patch && patch.due && !t.due) t.dueSet = today(); // v8.8: prazo posto hoje (antes não tinha): mudar hoje é de graça
     if (patch.block !== undefined || patch.area !== undefined) {
@@ -756,7 +794,7 @@ export function moveTask(id, dir) {
     if (j < 0 || j >= sameLevel.length) return;
     const o = sameLevel[j];
     // move junto os passos ↳ de cada um
-    const withSteps = (x) => [x, ...container(t).filter((k) => k.parent === x.id).sort((a, b) => a.ord - b.ord)];
+    const withSteps = (x) => [x, ...descendants(x)]; // v10.2: leva os passos dos passos junto
     const ga = withSteps(t), gb = withSteps(o);
     const first = dir < 0 ? gb : ga, second = dir < 0 ? ga : gb;
     const ords = [...first, ...second].map((x) => x.ord).sort((a, b) => a - b);
@@ -803,6 +841,51 @@ export function addBlock(group, title, extra = {}) {
     return { block: b };
   });
 }
+/** v10.2 (pedido do dono): QUEBRAR A META COM O PRIMO. Num commit só (um ↩ desfaz tudo):
+ *  pronto = "pronto quando…" (fica no bloco) · marcos = [{ text, due, from? }] (⚔; `from` = subtarefa que já existia e vira marco)
+ *  passos = [{ text, due, at, from? }] do 1º marco (o 1º com dia e hora) · e um passo já feito ("meta quebrada": começar com um pedaço andado) */
+export function breakGoal(blockId, { pronto = '', marcos = [], passos = [] }) {
+  const b = B(blockId);
+  if (!b) return { error: 'Bloco não encontrado.' };
+  marcos = marcos.filter((m) => String(m.text || '').trim() || m.from);
+  if (!marcos.length) return { error: 'Escreva pelo menos um marco.' };
+  return commit(['quests'], () => {
+    const td = today();
+    if (b.st === 'done') reopenBlock(b);
+    if (pronto.trim()) b.pronto = pronto.trim().slice(0, 200);
+    let ord = maxOrd() + 1;
+    const ids = marcos.map((m) => {
+      let t = m.from && T(m.from);
+      const txt = normalizeText(String(m.text || '').trim().replace(/^\s*(⚔|↳|>)\s*/, ''));
+      if (t) { t.text = '⚔ ' + (txt || t.text.replace(/^\s*(⚔|↳|>)\s*/, '')); delete t.parent; t.block = b.id; t.area = 'block'; }
+      else { t = { id: uid('t'), area: 'block', block: b.id, text: '⚔ ' + txt, st: '', created: td, ord: ord++ }; S.quests.tasks.push(t); }
+      if (m.due) { if (t.due !== m.due) t.dueSet = td; t.due = m.due; }
+      if (m.from) { t.ord = ord++; S.quests.tasks.filter((x) => x.parent === t.id).sort((a, z) => a.ord - z.ord).forEach((x) => { x.ord = ord++; }); } // os marcos ficam na ordem da janela (os passos dele vão junto)
+      return t.id;
+    });
+    const first = T(ids[0]);
+    // os passos ficam logo depois do 1º marco
+    const after = S.quests.tasks.filter((x) => x.parent === first.id).reduce((a, x) => Math.max(a, x.ord), first.ord);
+    const next = S.quests.tasks.filter((x) => x.block === b.id && x.ord > after && x.parent !== first.id).reduce((a, x) => Math.min(a, x.ord), after + 1);
+    const list = [{ text: 'quebrar a meta com o PRIMO', done: true }, ...passos.filter((p) => String(p.text || '').trim() || p.from)];
+    const step = (next - after) / (list.length + 1);
+    list.forEach((p, i) => {
+      let t = p.from && T(p.from);
+      const txt = normalizeText(String(p.text || '').trim().replace(/^\s*(⚔|↳|>)\s*/, ''));
+      if (!t) { t = { id: uid('t'), area: 'block', block: b.id, text: '', st: '', created: td }; S.quests.tasks.push(t); }
+      t.text = '↳ ' + (txt || t.text.replace(/^\s*(⚔|↳|>)\s*/, '')); t.parent = first.id; t.block = b.id; t.area = 'block'; t.ord = after + step * (i + 1);
+      if (p.done) { t.st = 'done'; t.doneAt = td; t.xp = 4; t.quebra = true; }
+      if (p.due) { if (t.due !== p.due) t.dueSet = td; t.due = p.due; }
+      if (p.at) t.at = p.at;
+    });
+    return { feedback: { quebrou: { block: b, marcos: ids.length } } };
+  });
+}
+/** v10.2 (pedido do dono): "SEM DATA de propósito". A tarefa sem prazo que você DECIDIU deixar assim não chama mosca; a esquecida chama. */
+export function setSemData(id, on = true) {
+  const t = T(id); if (!t) return;
+  return commit(['quests'], () => { if (on) { t.semData = true; delete t.liberada; } else delete t.semData; });
+}
 export function updateBlock(id, patch) {
   const b = B(id);
   if (!b) return;
@@ -843,22 +926,27 @@ export function mergeBlockInto(srcId, dstId) {
   }, { label: 'juntar blocos' });
 }
 /** v9.0 (pedido do dono): arrastar uma subtarefa pra cima de outra = vira passo ↳ dela (os passos dela vão junto, pro mesmo pai) */
+/** v10.2 (pedido do dono: "passo do passo do passo, infinitamente"): todos os descendentes de uma tarefa (passos, passos dos passos…) na ordem */
+export function descendants(t) {
+  const out = [], walk = (id, n) => { if (n > 12) return; for (const k of S.quests.tasks.filter((x) => x.parent === id).sort((a, b) => a.ord - b.ord)) { out.push(k); walk(k.id, n + 1); } };
+  walk(t.id, 0); return out;
+}
 export function nestTask(id, parentId) {
   const t = T(id), p = T(parentId);
   if (!t || !p || t.id === p.id || !p.block) return { error: 'Não dá pra fazer isso aqui.' };
-  const dad = p.parent ? T(p.parent) || p : p; // passo não tem passo: vai pro pai dele
-  if (dad.id === t.id) return { error: 'Uma tarefa não vira passo dela mesma.' };
+  if (descendants(t).some((x) => x.id === p.id)) return { error: 'Uma tarefa não vira passo de um passo dela mesma.' };
+  const dad = p; // v10.2: passo pode ter passo (sem limite)
   return commit(['quests'], () => {
-    const kids = S.quests.tasks.filter((x) => x.parent === t.id);
-    const fam = S.quests.tasks.filter((x) => x.id === dad.id || x.parent === dad.id).sort((a, b) => a.ord - b.ord);
-    const last = fam[fam.length - 1], next = container(last).sort((a, b) => a.ord - b.ord).find((x) => x.ord > last.ord);
+    const kids = descendants(t);
+    const fam = [dad, ...descendants(dad)].filter((x) => x.id !== t.id && !kids.includes(x));
+    const last = fam[fam.length - 1], next = container(last).sort((a, b) => a.ord - b.ord).find((x) => x.ord > last.ord && !kids.includes(x) && x.id !== t.id);
     const step = ((next?.ord ?? last.ord + 1) - last.ord) / (kids.length + 2);
+    t.parent = dad.id;
     [t, ...kids].forEach((x, i) => {
-      x.block = dad.block; x.area = 'block'; x.parent = dad.id; x.ord = last.ord + step * (i + 1);
+      x.block = dad.block; x.area = 'block'; x.ord = last.ord + step * (i + 1);
       if (!/^\s*(↳|>)/.test(x.text)) x.text = '↳ ' + x.text.replace(/^\s*⚔\s*/, '');
-      if (x.link) { /* tarefa ligada a outro bloco continua ligada */ }
     });
-    return { msg: `↳ "${t.text.replace(/^↳\s*/, '').slice(0, 40)}" virou passo de "${dad.text.slice(0, 40)}".` };
+    return { msg: `↳ "${t.text.replace(/^↳\s*/, '').slice(0, 40)}" virou passo de "${dad.text.replace(/^↳\s*/, '').slice(0, 40)}".` };
   }, { label: 'virar passo' });
 }
 export function moveBlock(id, dir) {
@@ -978,6 +1066,9 @@ const APP_FEITOS = [
   // v10.1
   'tmwzsve7zfee7', 'tmx0rnkyomovn', 'tmx0l22gq8647', 'tmx0l57yknpde', 'tmx0ldve0ph7d', 'tmx0len44scuf', 'tmx0lhjq0hib4', 'tmx0ljfxkolpv', 'tmx0lmvftujf1',
   'tmx0loaod6if9', 'tmx0nc055wp48', 'tmx0nqmuqbdkv', 'tmx0nxnaofpg1', 'tmx0nymwunge3', 'tmx0rijhuvi6i',
+  // v10.2
+  'tmx0satu7u5o3', 'tmx2eda19ru7p', 'tmx3analyso8b', 'tmx3apuq4cspq', 'tmx3b8ie6uz2q', 'tmx3bb5t9m5nu', 'tmx3bbi59dvt6', 'tmx3rdnvcp3wh', 'tmx3u4gz453z1', 'tmx3udl38ivty',
+  'tmx50sdpulhvu', 'tmx50ta8pigwn', 'tmx50vdawc3cb', 'tmx510tdq2v5m', 'tmx517jpv6cz9', 'tmx51blohmow6', 'tmx51qcj6lcie', 'tmx62b36ea923', 'tmx62ykhm1nf5', 'tmx63aa4r71f4',
 ];
 /** v9.9: todo bloco na janela BOSSES tem o boss dele (antes, mandar um bloco pra lá não fazia ele aparecer). Roda dentro de um commit. */
 function ensureBosses() {
@@ -1220,7 +1311,7 @@ export function applyPlan(plan) {
       const b = reschedBase({ ...t, due: p.from ?? t.due }, p.to);
       if (!p.from) t.dueSet = today(); // v8.8: ganhou prazo hoje: mudar hoje é de graça
       t.due = p.to; syncLink(t);
-      if (b && free) { free = false; useFree(); t.rs = (t.rs || 0) + 1; } else if (b) pids.push(chargeResched(t, b));
+      if (b && free) { free = false; useFree(); t.rs = (t.rs || 0) + 1; if (t.rs >= R.LAMBE_RS) t.lambe = true; /* v10.2: só a 4ª remarcação feita daqui pra frente chama o LAMBEHOMI */ } else if (b) pids.push(chargeResched(t, b));
     }
     S.core.lastPlan = plan.map((p) => ({ id: p.id, from: p.from, to: p.to }));
     S.core.lastPlanPids = pids;
@@ -1354,9 +1445,9 @@ export function newGameDocs() {
       v: 1, startDate: td,
       chapter: { n: 1, title: 'O COMEÇO', mission: 'DEFINA A SUA MISSÃO PRINCIPAL', why: 'POR QUE ISSO IMPORTA', until: addDays(td, 90) },
       habits: [
-        { id: 'noph', icon: '🤺', name: 'NO PH' }, { id: 'selfcare', icon: '🧴', name: 'SELFCARE' },
+        { id: 'bullet', icon: '📓', name: 'BULLET' }, { id: 'selfcare', icon: '🧴', name: 'AUTOCUIDADO' },
         { id: 'treino', icon: '💪', name: 'TREINO' }, { id: 'dieta', icon: '🍚', name: 'DIETA' },
-        { id: 'suplementos', icon: '💊', name: 'SUPLEMENTOS' }, { id: 'sono', icon: '😴', name: 'SONO' },
+        { id: 'leitura', icon: '📖', name: 'LEITURA' }, { id: 'sono', icon: '😴', name: 'SONO' },
         { id: 'casa', icon: '🧹', name: 'CASA' },
       ],
       milestones: ['RELACIONAMENTO', 'FAMÍLIA', 'AMIGOS', 'NETWORK', 'CONHECIMENTO', 'PRÁTICA', 'VÍCIOS', 'DINHEIRO', 'REDES SOCIAIS'],
@@ -1429,7 +1520,7 @@ export function dropTask(id, { area, block, before }) {
   return commit(cost ? ['quests', 'loja'] : free ? ['quests', 'core'] : ['quests'], () => {
     if (toList) {
       if (cost) chargeResched(t, cost);
-      if (free) { useFree(); t.rs = (t.rs || 0) + 1; }
+      if (free) { useFree(); t.rs = (t.rs || 0) + 1; if (t.rs >= R.LAMBE_RS) t.lambe = true; /* v10.2: só a 4ª remarcação feita daqui pra frente chama o LAMBEHOMI */ }
       if (area === 'wait') { if (R.isOpen(t)) t.st = 'wait'; }
       else { if (t.st === 'wait') { t.st = ''; delete t.who; delete t.dep; } t.due = nd; syncLink(t); }
     }
@@ -1584,6 +1675,36 @@ export function setRoutinePlan(i) {
   return commit(['core'], () => { S.core.routine.active = i; });
 }
 
+/** v10.2 (pedido do dono): criar, renomear e excluir rotinas (CEDO, NEURO, TARDE…). Nova = em branco ou cópia da que está aberta. */
+export function addRoutinePlan(name, copyFrom = null) {
+  name = String(name || '').trim().toUpperCase().slice(0, 20);
+  if (!name) return { error: 'Dê um nome pra rotina.' };
+  if ((S.core.routine?.plans || []).some((p) => p.name === name)) return { error: 'Já existe uma rotina com esse nome.' };
+  return commit(['core'], () => { const src = copyFrom != null ? S.core.routine.plans[copyFrom] : null; S.core.routine.plans.push({ name, grid: src ? { ...src.grid } : {} }); return { i: S.core.routine.plans.length - 1 }; });
+}
+export function renameRoutinePlan(i, name) {
+  name = String(name || '').trim().toUpperCase().slice(0, 20);
+  const p = S.core.routine?.plans?.[i]; if (!p || !name) return;
+  return commit(['core'], () => { p.name = name; });
+}
+export function delRoutinePlan(i) {
+  const r = S.core.routine; if (!r?.plans?.[i]) return;
+  if (r.plans.length <= 1) return { error: 'Precisa sobrar pelo menos uma rotina.' };
+  return commit(['core'], () => { r.plans.splice(i, 1); if (r.active === i) r.active = 0; else if (r.active > i) r.active--; return { msg: '🗑 Rotina apagada. ↩ desfaz.' }; });
+}
+/** v10.2 LISTA RÁPIDA (pedido do dono): listas soltas (mercado, malas, o que levar…) que dá pra marcar e mandar no WhatsApp. core.listas = [{ id, t, itens: [{ x, ok }], at }] */
+export function saveLista(l) {
+  return commit(['core'], () => {
+    S.core.listas ||= [];
+    const itens = (l.itens || []).map((i) => ({ x: String(i.x || '').trim().slice(0, 120), ok: !!i.ok })).filter((i) => i.x).slice(0, 80);
+    const old = l.id && S.core.listas.find((x) => x.id === l.id);
+    if (old) Object.assign(old, { t: String(l.t || 'LISTA').trim().slice(0, 40), itens, at: today() });
+    else S.core.listas.unshift({ id: uid('ls'), t: String(l.t || 'LISTA').trim().slice(0, 40) || 'LISTA', itens, at: today() });
+    S.core.listas = S.core.listas.slice(0, 20);
+    return { lista: old || S.core.listas[0] };
+  }, { quiet: true });
+}
+export function delLista(id) { return commit(['core'], () => { S.core.listas = (S.core.listas || []).filter((x) => x.id !== id); return { msg: '🗑 Lista apagada. ↩ desfaz.' }; }); }
 /** v6: horários da ROTINA editáveis ("07", "07:30"…), sempre em ordem */
 export function setRoutineHours(list) {
   const norm = (h) => { const m = /^(\d{1,2})(?::?(\d{2}))?$/.exec(String(h).trim()); if (!m || +m[1] > 23 || +(m[2] || 0) > 59) return null; return m[2] && m[2] !== '00' ? `${m[1].padStart(2, '0')}:${m[2]}` : m[1].padStart(2, '0'); };

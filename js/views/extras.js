@@ -24,6 +24,8 @@ import { driveCard } from '../drive.js';
 
 import { segBar } from '../ui.js';
 import { px } from '../icons.js';
+import { cienciaHtml } from '../ciencia.js';
+import { engrenagemCard } from '../engrenagem.js';
 
 import { prefs } from '../audio.js';
 
@@ -191,9 +193,11 @@ export function viewRegras() {
   ]);
   return `<div class="page-title"><div><h1><em>perks and rules</em>.</h1></div></div>
     ${strip}${quem('megg', 1, sorte(MEGG_DICAS))}
+    ${capitulo('engrenagem', '⚙ A ENGRENAGEM', 'Configura uma vez e o app fica lembrando por você: o que ele faz sozinho e quando.', 'rotina', ['boi-nilton', 2, 'BOI NILTON cuida das máquinas'], engrenagemCard())}
     ${capitulo('livro', '📖 O LIVRO DA MEGG', 'As regras do jogo do BARRANCO BAIXO: quanto vale cada coisa, os buffs, os castigos.', 'regras', ['megg', 1, 'MEGG DE FÁTIMA, dona das REGRAS'], `      <div class="card c12" data-gk="legenda"><header><h2>📖 Legenda · como marcar e quanto vale</h2></header>${legendHtml()}</div>
       <div class="card c12" data-gk="ref"><header><h2>📖 Referência · regras com os valores padrão</h2></header><div class="refgrid">${RULES.map(card).join('')}</div></div>
       ${rulesEditor()}`)}
+    ${capitulo('ciencia', '📚 CIÊNCIA', 'Como quebrar uma meta, Marco Aurélio e os estudos por trás de cada regra do jogo.', 'domingo', ['primo', 1, 'O PRIMO estudou tudo isso pra você'], cienciaHtml())}
     ${capitulo('corpo', '🧠 CORPO E CABEÇA', 'A neurociência que o app usa por você: relógio do corpo, foco, sono, avisos.', 'survival', ['eve-la', 2, 'EVE LÃ cuida do corpo e da cabeça'], `      ${neuroCard()}`)}
     ${capitulo('casa', '🎛 AJUSTES DA CASA', 'Jeitos salvos, nomes das janelas, sons, cursor, loja e castigo.', 'rotina', ['boi-nilton', 1, 'BOI NILTON ajusta a obra'], `      ${presetsCard()}
       ${settingsV35()}

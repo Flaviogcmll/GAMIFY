@@ -54,6 +54,13 @@ export async function setDue(id, due, { extra = {}, reopen } = {}) {
     if (!r) return back(false);
     extra = { ...extra, box: { at: r.vals.at, min: +r.vals.min || 25 }, at: r.vals.at };
   }
+  // v10.2 (pedido do dono): a 4ª remarcação chama o LAMBEHOMI. Avisa antes: se atrasar de novo, é PRAGA na hora e a BRASINHA corre risco.
+  if (t.due && (!due || due > t.due) && (t.rs || 0) + 1 >= R.LAMBE_RS) {
+    asked = true;
+    const r = await choose(`${quem('lambehomi', 2, 'Quarta vez, é? Agora essa é MINHA.')}<h2>🐺 ${(t.rs || 0) + 1}ª remarcação</h2><p class="muted">"<b>${esc(clean(t))}</b>" vai ficar marcada pelo <b>LAMBEHOMI</b>. Se ela passar do prazo de novo, vem a <b>PRAGA</b> na hora e ele rouba a BRASINHA. Talvez ela esteja grande demais: quebrar em passos menores ajuda.</p>`,
+      [['no', 'CANCELAR'], ['ok', 'REMARCAR MESMO ASSIM', 'pri']]);
+    if (!r) return back(false);
+  }
   // 3) custa XP: mostra o preço
   const cost = A.reschedCost(t, due);
   if (cost) {

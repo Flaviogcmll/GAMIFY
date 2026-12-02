@@ -38,7 +38,7 @@ export function payChip(b) {
 function payHtml(b) {
   const p = payOf(b), td = today(), pct = p.total ? Math.min(100, Math.round((p.got / p.total) * 100)) : 0;
   return `<div class="pay-box" data-id="${b.id}">${quem('eve-la', 2, sorte(['Dinheiro anotado é dinheiro que não some, sô.', 'Quanto já entrou e quanto falta? Eu anoto tudo no caderninho.', 'Conta certa, amizade longa.']))}
-    <h2>💰 pagamentos <small class="meta">${esc(b.title)}</small></h2>
+    <h2>💰 pagamentos <small class="meta">${esc(R.blockName(b))}</small></h2>
     ${p.monthly ? `<p class="pay-mensal">🔁 <b>MENSAL</b>${p.dom ? ` · vence dia <b>${p.dom}</b>` : ''} · contando só <b>${p.mes}</b></p>` : ''}
     <div class="pay-sum"><span><small>${p.monthly ? 'POR MÊS' : 'TOTAL'}</small><b>$ ${fmtN(p.total)}</b></span><span><small>ENTROU</small><b class="good">$ ${fmtN(p.got)}</b></span><span><small>FALTA</small><b class="${p.left ? 'bad' : 'good'}">$ ${fmtN(p.left)}</b></span></div>
     ${p.total ? `<div class="pay-bar"><i style="width:${pct}%"></i></div>` : ''}

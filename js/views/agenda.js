@@ -28,17 +28,14 @@ function timelineCard(ui) {
   // ▣ BLOCOS: a faixa colorida vai de hoje até o prazo final (a cor é a da data); o número = tarefas que vencem no dia; ◆ = prazo final
   const blocks = [...tl.blocks].sort((a, b) => (a.due || Object.keys(a.counts).sort().at(-1) || '9').localeCompare(b.due || Object.keys(b.counts).sort().at(-1) || '9')).map((b) => {
     const dues = Object.keys(b.counts).sort(), endD = b.due || dues[dues.length - 1];
-    return `<tr>${name('jump-block', b.block, b.title || b.name, b.due ? '◆ ' + fmtDM(b.due) : '')}${days.map((d) => {
+    return `<tr>${name('jump-block', b.block, R.blockName(b) || b.name, b.due ? '◆ ' + fmtDM(b.due) : '')}${days.map((d) => {
       const inSpan = endD && d >= td && d <= endD, left = inSpan ? Math.round((new Date(endD) - new Date(d)) / 864e5) : 0;
       const heat = !inSpan ? '' : left <= 0 ? 'h-urg' : left <= 7 ? 'h-atencao' : 'h-ok';
       const n = b.counts[d] || 0;
       return cell(d, n ? `<b>${n}</b>` : b.due === d ? '◆' : '', `${inSpan ? 'span ' + heat : ''} ${b.due === d ? 'end' : ''} ${n && d < td ? 'late' : ''}`);
     }).join('')}</tr>`;
   }).join('');
-  // 🔁 RITUAIS: um por linha, com o 🔁 em cada dia que ele cai
-  const rd = R.ritualDates(S, start, 42), byRit = {};
-  for (const [d, rs] of Object.entries(rd)) for (const r of rs) (byRit[r.id] ||= { r, ds: new Set() }).ds.add(d);
-  const rits = Object.values(byRit).sort((a, b) => [...a.ds].sort()[0].localeCompare([...b.ds].sort()[0])).map(({ r, ds }) => `<tr class="tl-rit">${name('jump-rit', r.id, r.name, R.ritualStatus(r, td).label)}${days.map((d) => cell(d, ds.has(d) ? '🔁' : '', ds.has(d) ? 'rit' + (d < td ? ' late' : '') : '')).join('')}</tr>`).join('');
+  // v10.2 (pedido do dono: "muita informação"): os RITUAIS saíram da linha do tempo (continuam no calendário e no MEU DIA)
   // 🐸 SAPOS: quantos SAPOS (prioridade) vencem em cada dia
   const sap = {}; for (const t of R.openTasks(S)) if (t.prio && t.due && t.st !== 'wait') sap[t.due] = (sap[t.due] || 0) + 1;
   const sapos = Object.keys(sap).some((d) => d >= days[0] && d <= days[41]) ? `<tr class="tl-sapo"><td class="name">🐸 SAPOS</td>${days.map((d) => cell(d, sap[d] ? `<b>${sap[d]}</b>` : '', sap[d] ? 'sapo' : '')).join('')}</tr>` : '';
@@ -46,7 +43,7 @@ function timelineCard(ui) {
       <div class="row"><button class="btn sm" data-act="tl-week" data-dir="-1" aria-label="Semana anterior">◄</button><button class="btn sm" data-act="tl-week" data-dir="0">HOJE</button><button class="btn sm" data-act="tl-week" data-dir="1" aria-label="Próxima semana">►</button></div></div>
     <p class="meta tl-leg">faixa = de hoje até o prazo do bloco (🟥 vence hoje · 🟨 essa semana · 🟩 mais pra frente) · número = tarefas que vencem no dia · ◆ prazo final · 🔁 ritual</p>
     <div class="tl tl2"><table><thead><tr><th class="name"></th>${head1}</tr><tr><th class="name"></th>${head2}</tr></thead>
-      <tbody>${sapos}${blocks ? sec('▣ BLOCOS') + blocks : ''}${rits ? sec('🔁 RITUAIS') + rits : ''}</tbody></table></div></div>`;
+      <tbody>${sapos}${blocks ? sec('▣ BLOCOS') + blocks : ''}</tbody></table></div></div>`;
 }
 
 export function viewAgenda(ui) {
@@ -93,7 +90,7 @@ function dayStrip() {
   const td = today(), load = R.loadByDay(S), rit = R.ritualDates(S, addDays(td, -3), 45);
   const hols = range(td, 60).filter(holidayName).slice(0, 4);
   return `<div class="cal-part" style="margin-bottom:16px"><div class="cal-h"><h3>📊 Carga do dia · 6 semanas</h3><span class="meta" title="Toque num dia pra ver as tarefas dele. Arraste uma tarefa da fila até um dia pra mudar o prazo.">${hols.length ? `★ ${hols.map((d) => `${fmtDM(d)} ${esc(holidayName(d))}`).join(' · ')}` : ''}</span></div>
-    <div class="daystrip">${((pd) => (S.quests.tasks.filter((t) => R.isOpen(t) && t.due && t.st !== 'wait' && !t.who && !t.mother).forEach((t) => { const x = R.neuroOn(S, 'praga') ? R.pragaDay(S, t.due, 1) : null; /* v7.0: a caveira avisa ANTES: o dia em que a tarefa vira TREM TRAPAIADO */ if (x) (pd[x] ||= []).push(t.text.replace(/\s*\(\d+\s*XP\)/i, '')); }), (window.__pragaDays = pd), ''))({})}${range(addDays(td, -3), 45).map((d) => {
+    <div class="daystrip">${((pd) => (S.quests.tasks.filter((t) => R.isOpen(t) && t.due && !R.waiting(S, t) && !t.mother).forEach((t) => { const x = R.neuroOn(S, 'praga') ? R.pragaDay(S, t.due, 1) : null; /* v7.0: a caveira avisa ANTES: o dia em que a tarefa vira TREM TRAPAIADO */ if (x) (pd[x] ||= []).push(t.text.replace(/\s*\(\d+\s*XP\)/i, '')); }), (window.__pragaDays = pd), ''))({})}${range(addDays(td, -3), 45).map((d) => {
       const n = load[d] || 0, hol = holidayName(d), we = weekday(d) === 0 || weekday(d) === 6;
       return `<div class="day ${d === td ? 'today' : ''} ${hol ? 'hol off' : we ? 'off' : ''} ${d < td ? 'past' : ''}" data-act="ag-day" data-d="${d}"><small>${DOW[weekday(d)]} ${fmtDM(d)}</small><div class="n ${n >= 6 ? 'l6' : n >= 4 ? 'l4' : n ? 'l1' : ''}">${n || '·'}</div>${window.__pragaDays?.[d] && d >= td && d <= addDays(td, SKULL_DAYS) ? `<i class="pg-skull" title="🪰 O TREM chega aqui. Se ninguém fizer até a véspera, neste dia vira TREM TRAPAIADO: ${esc(window.__pragaDays[d].slice(0, 4).join(' · ').slice(0, 160))}">${miniMosca(window.__pragaDays[d].length)}</i>` : ''}<small>${rit[d] ? `<span title="${esc(rit[d].map((r) => r.name).join(', '))}">🔁${rit[d].length}</span> ` : ''}${((bs) => (bs.length ? `<span class="rit-n blk-n" title="Prazo final: ${esc(bs.map((b) => b.title).join(', '))}">◆${bs.length}</span> ` : ''))(S.quests.blocks.filter((b) => b.st !== 'done' && b.due === d))}${hol ? `<b class="holn" title="${esc(hol)}">★ ${esc(hol.split(' ')[0])}</b>` : ''}</small></div>`;
     }).join('')}</div></div>`;

@@ -2,6 +2,10 @@
 import { extendOrganiza, maybeOrganiza, moveOptions, destBlock } from './organiza.js';
 import { extendLobo } from './lobo.js';
 import { extendPagamentos, isMoney } from './pagamentos.js';
+import { extendQuebrar } from './quebrar.js';
+import { showParada } from './bau.js';
+import { maybeDiaShare } from './engrenagem.js';
+import { extendLista } from './lista.js';
 import { vilaReage, vilaViva } from './vila.js';
 import { checkAvisos } from './planos.js';
 import { setDue } from './remarcar.js';
@@ -55,18 +59,19 @@ import { renderPostit } from './postit.js';
 const ROUTES = [
   ['quests', 'MISSÕES', 'quests', viewQuests, 'q'], ['survival', 'SOBREVIVÊNCIA', 'survival', viewSurvival, 's'], ['agenda', 'AGENDA', 'agenda', viewAgenda, 'a'],
   ['shop', 'FEIRA', 'shop', viewShop, 'l'], ['domingo', 'REFLEXÃO', 'domingo', (u) => { setTimeout(() => { history.replaceState(null, '', '#survival'); document.getElementById('reflexao')?.scrollIntoView({ block: 'start' }); }, 80); return viewSurvival(u); }, 'b'], ['conquistas', 'CONQUISTAS', 'conquistas', viewConquistas, ''],
-  ['filtro', 'FILTRO', 'filtro', (u) => { setTimeout(() => { history.replaceState(null, '', '#agenda'); document.getElementById('filtro-v')?.scrollIntoView({ block: 'start' }); }, 80); return viewAgenda(u); }, 'f'], ['rotina', 'ROTINA', 'rotina', (u) => { setTimeout(() => { history.replaceState(null, '', '#survival'); document.getElementById('v-rotina')?.scrollIntoView({ block: 'start' }); }, 80); return viewSurvival(u); }, 'r'], ['regras', 'PERKS AND RULES', 'regras', viewRegras, 'p'],
-  ['arquivo', 'ARQUIVO', 'arquivo', viewArquivo3, ''],
+  ['filtro', 'FILTRO', 'filtro', (u) => { setTimeout(() => { history.replaceState(null, '', '#agenda'); document.getElementById('filtro-v')?.scrollIntoView({ block: 'start' }); }, 80); return viewAgenda(u); }, 'f'], ['rotina', 'ROTINA', 'rotina', (u) => { setTimeout(() => { history.replaceState(null, '', '#survival'); document.getElementById('v-rotina')?.scrollIntoView({ block: 'start' }); }, 80); return viewSurvival(u); }, 'r'],
+  ['arquivo', 'ARQUIVO', 'arquivo', viewArquivo3, ''], ['regras', 'PERKS AND RULES', 'regras', viewRegras, 'p'], // v10.2: a ordem segue o caminho do dia (pedido do dono): MISSÕES → SOBREVIVÊNCIA → AGENDA → FEIRA → CONQUISTAS → ARQUIVO → PERKS
   // v8.5: a FILA DE PRAZOS sozinha numa tela (atalho do app instalado: segure o ícone no celular, ou clique com o direito na barra do PC)
   ['fila', 'FILA', 'agenda', () => `<div class="page-title"><div><h1><em>fila de prazos</em>.</h1></div></div>${filaCard(today())}`, ''],
   // v10 (pedido do dono: "um gadget mostrando meu dia"): página leve só com o MEU DIA de hoje (atalho no ícone do app: segure o ícone → Meu dia)
-  ['hoje', 'MEU DIA', 'agenda', () => `<div class="page-title"><div><h1><em>meu dia</em>.</h1></div><div class="page-actions"><button class="btn pri" data-act="dia-png" data-d="${today()}">📸 MANDAR PRO WHATSAPP</button><a class="btn" href="#quests">ABRIR O APP ▸</a></div></div>${diaCard({ agDay: 0 }, false)}`, ''],
+  ['hoje', 'MEU DIA', 'agenda', () => `<div class="page-title"><div><h1><em>meu dia</em>.</h1></div><div class="page-actions"><button class="btn pri" data-act="dia-png" data-d="${today()}">📸 MANDAR PRO WHATSAPP</button><button class="btn" data-act="listas">📝 LISTA RÁPIDA</button><a class="btn" href="#quests">ABRIR O APP ▸</a></div></div>${diaCard({ agDay: 0 }, false)}`, ''],
 ];
 /** a ordem das abas de cima é sua: arraste uma aba sobre outra */
 const HIDDEN_TABS = ['filtro', 'fila', 'hoje', 'domingo', 'rotina']; // v9.5: a ROTINA mora dentro da SOBREVIVÊNCIA
  // v6.1: o FILTRO mora dentro da AGENDA · v8.5: a FILA é só pelo atalho
 function tabOrder() {
   let saved = [];
+  try { if (!localStorage.getItem('gamify-ui:tabs-v102')) { localStorage.removeItem('gamify-ui:tabs'); localStorage.setItem('gamify-ui:tabs-v102', '1'); } } catch { /* */ } // v10.2: a ordem nova vale uma vez (depois, arrastar continua mudando)
   try { saved = JSON.parse(localStorage.getItem('gamify-ui:tabs')) || []; } catch { /* */ }
   const ids = ROUTES.map((r) => r[0]);
   return [...saved.filter((i) => ids.includes(i)), ...ids.filter((i) => !saved.includes(i))].filter((i) => !HIDDEN_TABS.includes(i)).map((i) => ROUTES.find((r) => r[0] === i));
@@ -138,7 +143,7 @@ function render() {
   document.getElementById('top').innerHTML = header(); window.__drivePill?.();
   document.getElementById('tabs').innerHTML = tabOrder().map(([k, n, ic]) => `<a href="#${k}" draggable="true" data-tabk="${k}" class="${k === cur ? 'on' : ''}">${px(ic, 12)}${n}</a>`).join('');
   const bn = (k, n, ic, cls = '') => `<a href="#${k}" class="${cls} ${k === cur ? 'on' : ''}">${px(ic, 18)}${n}</a>`;
-  document.getElementById('bottom').innerHTML = bn('quests', 'MISSÕES', 'quests') + bn('survival', 'SOBREVIVÊNCIA', 'survival') + bn('shop', 'FEIRA', 'shop', 'primo-btn') + bn('agenda', 'AGENDA', 'agenda') + `<a href="#" data-act="more">${px('regras', 18)}MAIS</a>`;
+  document.getElementById('bottom').innerHTML = bn('quests', 'MISSÕES', 'quests') + bn('survival', 'SOBREVIVÊNCIA', 'survival') + bn('agenda', 'AGENDA', 'agenda') + bn('shop', 'FEIRA', 'shop', 'primo-btn') + `<a href="#" data-act="more">${px('regras', 18)}MAIS</a>`;
   const banners = [];
   if (status.error) banners.push(`<div class="banner bad">${esc(status.error)}</div>`);
   if (status.stale) banners.push('<div class="banner info">Ainda não consegui confirmar os dados com o servidor. Pode estar desatualizado.</div>');
@@ -161,6 +166,7 @@ function render() {
   try { maybeReview(); } catch (err) { console.error(err); }
   try { maybePlanAsk(); } catch (err) { console.error(err); } // v8.7: à noite, o plano de amanhã
   try { maybeHabitsAsk(); } catch (err) { console.error(err); } // v9.3: os hábitos de hoje, toda vez que o app abre
+  setTimeout(() => { try { maybeDiaShare(); } catch (err) { console.error(err); } }, 9000); // v10.2 ENGRENAGEM: de manhã, MEU DIA pro WhatsApp
   try { maybeOrganiza(); } catch (err) { console.error(err); } // v9.4: revisão de domingo, limite de URGENTE, sem rumo
   try { afterRender(cur); } catch (err) { console.error(err); }
   try { afterRender4(cur); } catch (err) { console.error(err); }
@@ -298,7 +304,8 @@ A.onFeedback((fb) => {
   if (fb.task && fb.xp > 0 && !fb.boss && R.neuroOn(S, 'proc')) { const bk = fb.task.block && S.quests.blocks.find((x) => x.id === fb.task.block), bo = bk?.group === 'bs' && S.quests.bosses.find((x) => x.block === bk.id), hp = bo && R.bossHp(S, bo); if (hp?.total && hp.left > 0) toast(`👹 Dano no boss <b>${esc(bo.text.replace(/:\s*[\d.]+\s*XP.*$/i, '').slice(0, 40))}</b>: faltam ${Math.round(hp.pct * 100)}% da vida.`, 'good'); }
   if (fb.sent) toast(`✉ Rodada concluída e enviada: <b>${esc(fb.task.text)}</b>. Fica aguardando retorno.`, 'good');
   if (fb.loot) setTimeout(() => { sfx('loot'); toast(`${px('chest', 16)} <b>LOOT!</b> ${esc(fb.loot.label)}${fb.loot.itemId ? ' (foi pra SACOLA)' : ''}`, 'gold'); }, 350);
-  if (fb.closedBlock) { toast(`🏁 BLOCO FECHADO: <b>${esc(fb.closedBlock.title)}</b> · +${fb.closedBlock.xp} XP`, 'good'); confetti(60); }
+  if (fb.parada) setTimeout(() => showParada(fb.parada), fb.closedBlock || fb.boss ? 1400 : 600); // v10.2 BAÚ NA PARADA (marco ⚔ ou metade do bloco)
+  if (fb.closedBlock) { toast(`🏁 BLOCO FECHADO: <b>${esc(R.blockName(fb.closedBlock))}</b> · +${fb.closedBlock.xp} XP`, 'good'); confetti(60); }
   if (fb.boss) { toast(`👹 BOSS RESOLVIDO: <b>${esc(fb.boss.text)}</b> · +${fmtN(fb.boss.xp)} XP · +1 🎟`, 'good'); confetti(); sfx('level'); }
   if (fb.sunday) { toast(`🎁 Baú aberto: <b>+${fb.sunday} XP</b>`, 'good'); sfx('chest'); }
   if (fb.built) sfx('ready');
@@ -307,7 +314,7 @@ A.onFeedback((fb) => {
   if (fb.using) { sfx('xp'); toast(`⏱ <b>${esc(fb.using.item)}</b>: aproveite sem culpa.`, 'gold'); }
   for (const a of fb.achievements || []) { toast(`🏆 CONQUISTA: <b>${esc(a.name)}</b>${a.xp ? ` · +${a.xp} XP` : ''}`, 'gold'); sfx('chest'); }
   if (fb.msg) toast(esc(fb.msg));
-  if (fb.released?.length) { toast(`🔓 Liberada${fb.released.length > 1 ? 's' : ''}: <b>${esc(fb.released.map((x) => x.text.replace(/\s*\(\d+\s*XP\)/i, '')).join(' · ').slice(0, 140))}</b>. Saiu do AGUARDANDO.`, 'good'); sfx('ready'); }
+  if (fb.released?.length) { toast(`🔓 Liberada${fb.released.length > 1 ? 's' : ''}: <b>${esc(fb.released.map((x) => x.text.replace(/\s*\(\d+\s*XP\)/i, '')).join(' · ').slice(0, 140))}</b>. Saiu do AGUARDANDO.`, 'good'); sfx('ready');  const lib = fb.released.map((x) => S.quests.tasks.find((t) => t.id === x.id)).find((t) => t && !t.due && R.isOpen(t)); if (lib) setTimeout(() => import('./organiza.js').then((m) => m.openDecidir(lib.id)), 1500); } // v10.2: liberou sem prazo = decide na hora (ou a mosca leva depois)
   primoFeedback(fb);
   if (fb.levelUp) levelUp(fb.levelUp);
   if (fb.chapterClosed) chapterCard(fb.chapterClosed);
@@ -391,18 +398,19 @@ function editBlock(id) {
   openModal(`<form data-form="block" data-id="${id}" autocomplete="off" class="mform">
     <div class="mhead"><span class="mtype">${b.group === 'bs' ? '👹 boss' : '▣ bloco'}</span><span class="mwhere">${esc(where)}</span>
       <span class="chip xp" title="Fechar o bloco vale isso${R.projectValue(b.title) ? ` · projeto de ${fmtN(R.projectValue(b.title))}` : ''}">${R.blockXp(b)} XP</span></div>
-    <textarea class="inp mtitle" id="b-title" name="title" rows="2" aria-label="Título" autofocus>${esc(b.title.replace(/💰/g, '$').replace(/\s*\(\d+\s*XP\)/i, '').replace(/^🎯\s*/, ''))}</textarea>
+    <textarea class="inp mtitle" id="b-title" name="title" rows="2" aria-label="Título" autofocus>${esc(b.title.replace(/💰/g, '$').replace(/\s*\(\d+\s*XP\)/i, '').replace(/^(\s*(?:🎯|⭐|🛡)\uFE0F?\s*)+/u, ''))}</textarea>
+    ${b.pronto ? `<p class="qb-pronto" title="Definido no 🧩 QUEBRAR">🏁 <b>PRONTO QUANDO:</b> ${esc(b.pronto)}</p>` : ''}
     <div class="msplit">
       <div><label class="lbl">Andamento</label>${segBar(items.length ? done / items.length : 0, 'good sm')}<p class="meta" style="margin:6px 0 0">${done}/${items.length} feitas${open.length ? ` · ${open.length} em aberto` : ''}</p>
         ${open.length && b.st !== 'done' ? `<button type="button" class="btn sm" data-act="done-all" data-id="${id}" title="Concluir todas as tarefas deste bloco" style="margin-top:6px">✓ CONCLUIR TUDO</button>` : ''}</div>
       <div><label class="lbl">Cor</label>${swatches(color, true, R.blockDue(S, b))}</div></div>
     <label class="lbl" for="b-due">◆ Prazo final <span class="meta">· só do bloco: as subtarefas têm o prazo que você der a cada uma</span></label><div class="row"><input class="inp" type="date" id="b-due" name="due" value="${b.due || ''}" style="width:auto">
       ${[['HOJE', td], ['AMANHÃ', addDays(td, 1)], ['+3', addDays(td, 3)], ['PRÓX. SEG', nextMon], ['SEM', '']].map(([n, d]) => `<button type="button" class="pill" data-act="due-quick" data-d="${d}"><span>${n}</span></button>`).join('')}</div>
-    <label class="lbl">Marcadores</label><div class="pills">${pill('checkbox', 'goal', null, p.goal, '🎯 meta', 'Uma meta grande (vale mais XP)')}${pill('checkbox', 'money', null, /💰/.test(b.title) || R.projectValue(b.title) > 0, '$ dinheiro', 'Mexe com dinheiro: ganha o 💰 PAGAMENTOS (quanto entrou e quanto falta)')}</div>
+    <label class="lbl">Marcadores <span class="meta">· os mesmos da tarefa</span></label><div class="pills">${pill('checkbox', 'prio', null, !!b.prio, '🐸 SAPO (prioridade)', 'O bloco que importa agora: o PRIMO cobra ele primeiro')}${pill('checkbox', 'star', null, /⭐/.test(b.title), '⭐ chato', 'O bloco que você vive adiando')}${pill('checkbox', 'home', null, /🛡/.test(b.title), '🛡 casa', 'Casa e família')}${pill('checkbox', 'money', null, /💰/.test(b.title) || R.projectValue(b.title) > 0, '$ dinheiro', 'Mexe com dinheiro: ganha o 💰 PAGAMENTOS (quanto entrou e quanto falta)')}${pill('checkbox', 'goal', null, p.goal, '🎯 meta', 'Uma meta grande (vale mais XP)')}</div>
     <label class="lbl">XP <span class="meta">· quanto vale FECHAR o bloco (AUTO = pelo tipo da janela)</span></label><div class="pills xpset">${[['', 'AUTO'], [50, '50'], [100, '100'], [200, '200'], [300, '300'], [500, '500']].map(([v, n]) => `<button type="button" class="pill ${String(xpFix) === String(v) ? 'on' : ''}" data-act="xp-preset" data-v="${v}"><span>${n}</span></button>`).join('')}<input class="inp" type="number" min="1" name="xp" value="${xpFix}" placeholder="outro" aria-label="XP fixo" style="width:76px"></div>
     <label class="lbl" for="b-group">📦 Mudar de lugar <span class="meta">· a janela onde o bloco mora (BOSSES = vira boss)</span></label><select class="inp" id="b-group" name="group">${Object.entries(R.GROUPS).map(([g, i]) => `<option value="${g}" ${b.group === g && !R.winOf(S, b) ? 'selected' : ''}>${i.name}</option>`).join('')}${R.windows(S).map((w) => `<option value="win:${w.id}" ${b.win === w.id ? 'selected' : ''}>▣ ${esc(w.name)}</option>`).join('')}</select>
     ${b.group !== 'bs' ? `<details class="merge-b"><summary class="meta">↘ virar subtarefa de outro bloco <span class="meta">(ou arraste o bloco pelo ⠿ pra dentro de outro bloco aberto)</span></summary><div class="row" style="margin-top:6px"><select class="inp grow" data-merge-into="${id}" aria-label="Bloco de destino"><option value="">— escolha o bloco —</option>${S.quests.blocks.filter((x) => x.id !== id && x.st !== 'done' && x.group !== 'bs').sort((a, z) => a.title.localeCompare(z.title)).map((x) => `<option value="${x.id}">${esc(x.title)}${R.winOf(S, x) ? ' · ' + esc(R.winOf(S, x).name) : ''}</option>`).join('')}</select></div><p class="meta" style="margin:4px 0 0">O título vira uma tarefa lá dentro e as tarefas daqui viram passos ↳ dela. Dá pra desfazer no ↩.</p></details>` : ''}
-    <div class="actions"><div class="left">${isMoney(b) ? `<button type="button" class="btn sm" data-act="pay-open" data-id="${id}" title="Quanto entrou e quanto falta">💰 PAGAMENTOS</button>` : ''}${b.st !== 'done' ? `<button type="button" class="btn sm" data-act="review-block" data-id="${id}" title="Olhei e está tudo em ordem (2 dias)">👁 ${R.reviewed(b) ? 'REVISADO ✓' : 'REVISAR'}</button>` : ''}<button type="button" class="btn sm danger" data-act="del-block" data-id="${id}">APAGAR</button></div>
+    <div class="actions"><div class="left">${isMoney(b) ? `<button type="button" class="btn sm" data-act="pay-open" data-id="${id}" title="Quanto entrou e quanto falta">💰 PAGAMENTOS</button>` : ''}${b.st !== 'done' ? `<button type="button" class="btn sm" data-act="quebrar" data-id="${id}" title="O PRIMO te ajuda a quebrar em marcos ⚔ e no próximo passo">🧩 QUEBRAR</button>` : ''}${b.st !== 'done' ? `<button type="button" class="btn sm" data-act="review-block" data-id="${id}" title="Olhei e está tudo em ordem (2 dias)">👁 ${R.reviewed(b) ? 'REVISADO ✓' : 'REVISAR'}</button>` : ''}<button type="button" class="btn sm danger" data-act="del-block" data-id="${id}">APAGAR</button></div>
       <button type="button" class="btn" data-close>FECHAR</button><button class="btn pri">SALVAR</button></div></form>`, { wide: true });
 }
 function distribute() {
@@ -473,7 +481,7 @@ function editBoss(id) {
       <div><label class="lbl" for="bo-xp">XP</label><input class="inp" id="bo-xp" name="xp" type="number" min="1" value="${b.xp}" style="width:120px"></div></div>
     ${((blk) => blk && b.st !== 'done' ? `<label class="lbl" for="bo-due">◆ Prazo final <span class="meta">· a cor do boss vem dele</span></label><div class="row"><input class="inp" type="date" id="bo-due" name="due" value="${blk.due || ''}" style="width:auto">${[['HOJE', td], ['+7', addDays(td, 7)], ['+30', addDays(td, 30)], ['SEM', '']].map(([n, d]) => `<button type="button" class="pill" data-act="due-quick" data-d="${d}"><span>${n}</span></button>`).join('')}</div>
     <label class="lbl" for="bo-group">Janela <span class="meta">· tirar dos BOSSES = vira um bloco comum</span></label><select class="inp" id="bo-group" name="group"><option value="bs" selected>👹 BOSSES</option>${Object.entries(R.GROUPS).filter(([g]) => g !== 'bs').map(([g, i]) => `<option value="${g}">${i.name}</option>`).join('')}${R.windows(S).map((w) => `<option value="win:${w.id}">▣ ${esc(w.name)}</option>`).join('')}</select>
-    <div class="row" style="gap:6px;margin-top:8px">${R.reviewed(blk) ? '<span class="chip rev">👁 REVISADO</span>' : `<button type="button" class="btn sm" data-act="review-block" data-id="${blk.id}">👁 MARCAR REVISADO</button>`}${S.quests.tasks.some((t) => t.block === blk.id && R.isOpen(t)) ? `<button type="button" class="btn sm" data-act="done-all" data-id="${blk.id}" title="Concluir todas as subtarefas">✓ CONCLUIR TUDO</button>` : ''}</div>` : '')(R.findBlock(S, b.block))}
+    <div class="row" style="gap:6px;margin-top:8px"><button type="button" class="btn sm" data-act="quebrar" data-id="${blk.id}" title="O PRIMO te ajuda a quebrar em marcos ⚔ e no próximo passo">🧩 QUEBRAR COM O PRIMO</button>${R.reviewed(blk) ? '<span class="chip rev">👁 REVISADO</span>' : `<button type="button" class="btn sm" data-act="review-block" data-id="${blk.id}">👁 MARCAR REVISADO</button>`}${S.quests.tasks.some((t) => t.block === blk.id && R.isOpen(t)) ? `<button type="button" class="btn sm" data-act="done-all" data-id="${blk.id}" title="Concluir todas as subtarefas">✓ CONCLUIR TUDO</button>` : ''}</div>` : '')(R.findBlock(S, b.block))}
     ${b.st !== 'done' ? `<div class="pausef"><label class="lbl" for="bo-pause">⏸ volta em</label><input class="inp" type="date" id="bo-pause" name="pause" value="${paused ? b.pause : addDays(td, 7)}" min="${addDays(td, 1)}" max="${addDays(td, R.BOSS_PAUSE_MAX)}" style="width:auto"></div>` : ''}
     ${R.neuroOn(S, 'why') ? `<label class="lbl" for="bo-why">💡 Por que isso importa pra mim?</label><textarea class="inp" id="bo-why" name="why" rows="2" maxlength="300" placeholder="opcional">${esc(b.why || '')}</textarea>
     <label class="lbl" for="bo-fear" title="Quando o boss ficar ${R.BOSS_IDLE_DAYS} dias parado, o PRIMO te lembra destas respostas">⚠ O que acontece se eu NÃO fizer?</label><textarea class="inp" id="bo-fear" name="fear" rows="2" maxlength="300" placeholder="opcional">${esc(b.fear || '')}</textarea>` : ''}
@@ -828,6 +836,10 @@ const ACTIONS = {
   'gold-never': (d) => { const p = goldByKey(d.key); if (p) A.snoozeGold(p, true); },
   'rot-plan': (d) => { ui.rplan = +d.i; render(); },
   'rot-active': (d) => A.setRoutinePlan(+d.i),
+  'rot-add': (d) => openModal(`<form data-form="rot-add" data-i="${d.i}" autocomplete="off"><h2>＋ nova rotina</h2><label class="lbl" for="ra-n">Nome</label><input class="inp" id="ra-n" name="n" maxlength="20" placeholder="ex.: TARDE, FÉRIAS, OBRA" autofocus data-kbd>
+    <label class="row" style="gap:6px;margin-top:8px"><input type="checkbox" name="copy" checked> começar com uma cópia da <b>${esc(S.core.routine.plans[+d.i]?.name || '')}</b></label><div class="actions"><button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">CRIAR</button></div></form>`),
+  'rot-ren': (d) => openModal(`<form data-form="rot-ren" data-i="${d.i}" autocomplete="off"><h2>✎ renomear rotina</h2><input class="inp" name="n" maxlength="20" value="${esc(S.core.routine.plans[+d.i]?.name || '')}" autofocus data-kbd aria-label="Nome"><div class="actions"><button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">SALVAR</button></div></form>`),
+  'rot-del': async (d) => { const p = S.core.routine.plans[+d.i]; if (!p) return; if (!(await ask('Excluir rotina', `Apagar a rotina ${p.name}? (↩ desfaz)`, 'EXCLUIR', true))) return; const r = A.delRoutinePlan(+d.i); if (r?.error) toast(esc(r.error), 'bad'); ui.rplan = 0; render(); },
   'rot-cell': (d) => {
     const r = S.core.routine, pi = Math.min(ui.rplan ?? r.active ?? 0, r.plans.length - 1), v = r.plans[pi].grid[d.key] || '';
     const sugg = [...new Set([...(r.atividades || []), ...Object.values(r.plans[pi].grid)])].sort();
@@ -944,10 +956,13 @@ const FORMS = {
     // v10: o título guarda os marcadores (🎯 meta no começo, 💰 no fim) e o XP fixo "(NXP)", igual às tarefas
     let title = A.normalizeMoney(f.title.value.trim()) || b.title.replace(/\s*\(\d+\s*XP\)/i, '').replace(/^🎯\s*/, '');
     title = title.replace(/^🎯\s*/, '').replace(/\s*\(\d+\s*XP\)/i, '');
+    title = title.replace(/^(\s*(?:🎯|⭐|🛡)\uFE0F?\s*)+/u, ''); // v10.2: ⭐ e 🛡 também nos blocos (no começo do título, como nas tarefas)
+    if (f.home?.checked) title = '🛡 ' + title;
+    if (f.star?.checked) title = '⭐ ' + title;
     if (f.goal?.checked) title = '🎯 ' + title;
     if (f.money) { if (f.money.checked && !/💰/.test(title) && !R.projectValue(title)) title += ' 💰'; else if (!f.money.checked && !R.projectValue(title)) title = title.replace(/\s*💰/g, ''); }
     if (+f.xp?.value > 0) title += ` (${+f.xp.value}XP)`;
-    const patch = { title: title.trim(), due: f.due.value || null, group: gw ? gw.base : gv, win: gw ? gw.id : undefined };
+    const patch = { title: title.trim(), due: f.due.value || null, group: gw ? gw.base : gv, win: gw ? gw.id : undefined, prio: f.prio?.checked || undefined };
     if (b.st !== 'done') { if (col === 'wait') patch.st = 'wait'; else { patch.st = ''; patch.color = col; } }
     A.updateBlock(b.id, patch);
     closeModal();
@@ -1003,12 +1018,16 @@ const FORMS = {
 };
 FORMS['rot-chip-add'] = (f) => { const v = f.v.value.trim().toUpperCase(); if (!v) return; A.setRoutineList(f.dataset.k, [...(S.core.routine?.[f.dataset.k] || []), v]); sfx('tab'); requestAnimationFrame(() => document.querySelector(`form[data-form="rot-chip-add"][data-k="${f.dataset.k}"] input`)?.focus()); };
 FORMS['new-chapter'] = (f) => { const ch = S.core.chapter || {}; closeModal(); A.updateChapter({ n: (+ch.n || 1) + 1, title: f.title.value.trim().toUpperCase(), mission: f.mission.value.trim(), reset: f.reset.checked }); sfx('level'); };
+FORMS['rot-ren'] = (f) => { closeModal(); A.renameRoutinePlan(+f.dataset.i, f.n.value); sfx('tab'); };
+FORMS['rot-add'] = (f) => { const r = A.addRoutinePlan(f.n.value, f.copy.checked ? +f.dataset.i : null); if (r?.error) { toast(esc(r.error), 'bad'); return; } closeModal(); ui.rplan = S.core.routine.plans.length - 1; sfx('tab'); render(); };
 FORMS['rot-hours'] = (f) => { const v = f.h.value; if (!v) return; A.setRoutineHours([...(S.core.routine?.hours || []), v]); ACTIONS['rot-hours'](); };
 extendBujo(ACTIONS, FORMS);
 extendMapa(ACTIONS, FORMS);
 extendPlanos(ACTIONS, FORMS);
 extendLobo(ACTIONS);
 extendPagamentos(ACTIONS); // v9.9 pagamentos no bloco
+extendQuebrar(ACTIONS, FORMS); // v10.2 QUEBRAR A META COM O PRIMO
+extendLista(ACTIONS, FORMS); // v10.2 LISTA RÁPIDA
 vilaViva(); // v9.9: de vez em quando um morador comenta o estado da vila
 extendOrganiza(ACTIONS, FORMS); // depois do extendPrimo: a linha do lobo abre a janela do termômetro
 extendPraga(ACTIONS, FORMS, jump);
@@ -1020,6 +1039,7 @@ document.addEventListener('change', (e) => {
   if (!el) return;
   const k = el.dataset.k, c = el.dataset.change;
   if (c === 'setting') A.setSetting(k, el.tagName === 'SELECT' && isNaN(+el.value) ? el.value : +el.value);
+  if (c === 'engr-ls') { try { localStorage.setItem(k, el.checked ? '0' : '1'); } catch { /* */ } render(); return; } // v10.2: peças da ENGRENAGEM que moram no aparelho
   if (c === 'neuro') A.setNeuro(k, el.type === 'checkbox' ? el.checked : k === 'meals' ? el.value.split(/[\s,;]+/).filter((x) => /^\d{1,2}:\d{2}$/.test(x)) : el.value);
   if (c === 'label') A.setLabel(k, el.value);
   if (c === 'primo-art') { try { localStorage.setItem('gamify-ui:primo-art', el.value); } catch { /* */ } render(); }

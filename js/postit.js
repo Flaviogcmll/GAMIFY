@@ -55,28 +55,34 @@ function fitPostit(el) {
 }
 addEventListener('resize', () => document.querySelectorAll('aside.postit').forEach(fitPostit));
 // recolher e arrastar (cada post-it por si)
+let movedAt = 0;
 document.addEventListener('click', (e) => {
   const pi = e.target.closest?.('aside.postit');
   if (!pi) return;
   // a setinha abre/recolhe; recolhido, tocar em qualquer parte do cabeçalho também abre (no celular é o jeito mais fácil)
   const b = e.target.closest('[data-pi="min"]') || (pi.classList.contains('min') && e.target.closest('.pi-h') && !e.target.closest('[data-act]') ? pi : null);
   if (!b) return;
+  if (Date.now() - movedAt < 400) return; // v10.2 (pedido do dono): acabou de ARRASTAR, não é um toque pra abrir
   ls.set(MIN + ':' + pi.dataset.id, pi.classList.contains('min') ? '0' : '1'); renderPostit();
 });
 document.addEventListener('pointerdown', (e) => {
   const h = e.target.closest?.('aside.postit .pi-h');
   if (!h || e.target.closest('button') || innerWidth <= 860) return;
   const el = h.closest('aside.postit'), r = el.getBoundingClientRect();
-  drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, el };
+  drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, el, x0: e.clientX, y0: e.clientY, moved: false };
   h.setPointerCapture?.(e.pointerId);
 });
 document.addEventListener('pointermove', (e) => {
   if (!drag) return;
+  if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 5) return; // tremidinha do clique não é arrasto
+  drag.moved = true;
   const x = Math.max(4, Math.min(innerWidth - 120, e.clientX - drag.dx)), y = Math.max(4, Math.min(innerHeight - 50, e.clientY - drag.dy));
   Object.assign(drag.el.style, { left: x + 'px', top: y + 'px', right: 'auto', bottom: 'auto' }); // enquanto arrasta, pelo topo; ao soltar, vira "pelo pé" 
 });
 document.addEventListener('pointerup', () => {
   if (!drag) return;
+  if (!drag.moved) { drag = null; return; }
+  movedAt = Date.now();
   const el = drag.el, r = el.getBoundingClientRect(), b = Math.max(4, Math.round(innerHeight - r.bottom));
   ls.set(POS + ':' + el.dataset.id, JSON.stringify({ x: Math.round(r.left), b }));
   Object.assign(el.style, { top: 'auto', bottom: b + 'px' }); drag = null; fitPostit(el);
