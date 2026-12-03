@@ -844,7 +844,7 @@ export function addBlock(group, title, extra = {}) {
 /** v10.2 (pedido do dono): QUEBRAR A META COM O PRIMO. Num commit só (um ↩ desfaz tudo):
  *  pronto = "pronto quando…" (fica no bloco) · marcos = [{ text, due, from? }] (⚔; `from` = subtarefa que já existia e vira marco)
  *  passos = [{ text, due, at, from? }] do 1º marco (o 1º com dia e hora) · e um passo já feito ("meta quebrada": começar com um pedaço andado) */
-export function breakGoal(blockId, { pronto = '', marcos = [], passos = [] }) {
+export function breakGoal(blockId, { pronto = '', why = '', marcos = [], passos = [] }) {
   const b = B(blockId);
   if (!b) return { error: 'Bloco não encontrado.' };
   marcos = marcos.filter((m) => String(m.text || '').trim() || m.from);
@@ -853,6 +853,7 @@ export function breakGoal(blockId, { pronto = '', marcos = [], passos = [] }) {
     const td = today();
     if (b.st === 'done') reopenBlock(b);
     if (pronto.trim()) b.pronto = pronto.trim().slice(0, 200);
+    if (why.trim()) b.why = why.trim().slice(0, 200); // v10.3: o motivo (o PRIMO lembra dele)
     let ord = maxOrd() + 1;
     const ids = marcos.map((m) => {
       let t = m.from && T(m.from);
@@ -1069,6 +1070,8 @@ const APP_FEITOS = [
   // v10.2
   'tmx0satu7u5o3', 'tmx2eda19ru7p', 'tmx3analyso8b', 'tmx3apuq4cspq', 'tmx3b8ie6uz2q', 'tmx3bb5t9m5nu', 'tmx3bbi59dvt6', 'tmx3rdnvcp3wh', 'tmx3u4gz453z1', 'tmx3udl38ivty',
   'tmx50sdpulhvu', 'tmx50ta8pigwn', 'tmx50vdawc3cb', 'tmx510tdq2v5m', 'tmx517jpv6cz9', 'tmx51blohmow6', 'tmx51qcj6lcie', 'tmx62b36ea923', 'tmx62ykhm1nf5', 'tmx63aa4r71f4',
+  // v10.3
+  'tmx663sz3mp6e', 'tmx50yrd3gdnv', 'tmx50zicmsf1i',
 ];
 /** v9.9: todo bloco na janela BOSSES tem o boss dele (antes, mandar um bloco pra lá não fazia ele aparecer). Roda dentro de um commit. */
 function ensureBosses() {
