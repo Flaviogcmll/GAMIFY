@@ -48,7 +48,7 @@ const revBtn = (act, attr, on) => `<button class="rev-btn ${on ? 'on' : ''}" dat
 const stalledOff = (ui) => (t) => t.color !== 'black' || ui.showStalled;
 
 function bossPanel(ui) {
-  const ordOf = (b) => R.findBlock(S, b.block)?.ord ?? b.ord, list = [...S.quests.bosses].sort((a, z) => ordOf(a) - ordOf(z)).sort((a, z) => (a.st === 'done') - (z.st === 'done'));
+  const ordOf = (b) => R.findBlock(S, b.block)?.ord ?? b.ord, list = [...S.quests.bosses].filter((b) => ui.showStalled || R.findBlock(S, b.block)?.color !== 'black').sort( /* v10.4: ≡ PARADOS esconde também os bosses parados */(a, z) => ordOf(a) - ordOf(z)).sort((a, z) => (a.st === 'done') - (z.st === 'done'));
   const bqs = qsortOf(ui, 'boss'); if (bqs) { const blk = (b) => R.findBlock(S, b.block) || { id: b.id, ord: b.ord, color: 'red' }; const sorted = sortBlocks(list.map(blk), bqs); list.sort((a, z) => (a.st === 'done') - (z.st === 'done') || sorted.indexOf(blk(a)) - sorted.indexOf(blk(z))); }
   const card = (b) => {
     const hp = R.bossHp(S, b), blk = hp?.block, done = b.st === 'done', paused = R.bossPaused(b), idle = R.bossIdle(S, b);
@@ -65,8 +65,7 @@ function bossPanel(ui) {
         <ul class="tasks">${show.map((t) => taskRow(t, { showPin: true })).join('') || '<div class="empty">sem subtarefas.</div>'}</ul>
         ${blk && !done ? revBtn('review-block', `data-id="${blk.id}"`, R.reviewed(blk)) : ''}</div></article>`; // v8.4: BOSS também tem REVISADO
   };
-  const col = isCollapsed('g:bs');
-  return `<div class="group wide ${col ? 'collapsed' : ''}" data-group="bs"><div class="band" data-act="collapse" data-k="g:bs"><span><span class="chev">${col ? '▸' : '▾'}</span> BOSSES</span><span class="meta">${list.filter((b) => b.st !== 'done').length} em aberto</span></div>
+  return `<div class="group wide" data-group="bs"><!-- v10.4 (pedido do dono): a faixa vermelha "BOSSES" saiu; a aba já diz onde você está -->
     <details class="bhelp"><summary>❔ como funciona</summary><p>👹 <b>BOSS</b> = uma meta grande, inimigo especial. Não vai pras LISTAS: ele é a própria mãe.<br>❤ <b>Vida (HP)</b> = o que falta fazer nele. Cada item feito é dano; zerou, ele cai (XP + 1🎟).<br>⚔ <b>mini-boss</b> = uma vitória no caminho (vale ${R.C.XP_MINI} XP e solta fogos). ↳ <b>passo</b> = ação pequena embaixo dela.<br>Escreva começando com ⚔ ou &gt;, ou marque o tipo ao editar a tarefa.</p></details>
     <form class="row" data-form="add-boss" autocomplete="off"><input class="inp grow" name="text" placeholder="+ novo boss (ex.: 90 KG SECO)" aria-label="Novo boss"></form>
     ${list.length ? `<div class="mcols">${cols3(list.map(card), bqs ? [] : list.map((b) => R.findBlock(S, b.block)))}</div>` : '<div class="empty">nenhum boss. Dê um nome à meta grande e quebre em subtarefas.</div>'}</div>`;

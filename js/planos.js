@@ -25,7 +25,7 @@ const dayName = (d) => (d === today() ? 'HOJE' : d === addDays(today(), 1) ? 'AM
 /** as tarefas abertas de um dia (com horário e sem), mais os rituais marcados pra ele */
 function dayItems(d) {
   const td = today(), hoje = d === td; // v9.0: HOJE também traz o que está atrasado (é do dia: precisa de um horário)
-  const tasks = R.openTasks(S).filter((t) => t.due && (hoje ? t.due <= d : t.due === d) && !R.waiting(S, t) && !t.mother);
+  const tasks = R.openTasks(S).filter((t) => ((t.due && (hoje ? t.due <= d : t.due === d)) || (t.dias || []).includes(d)) && !R.waiting(S, t) && !t.mother); // v10.4: + os dias de trabalho (t.dias)
   const rits = (S.core.rituals || []).filter((r) => { const n = R.ritualStatus(r, td).next; return n && (hoje ? n <= d : n === d); });
   return { timed: tasks.filter(hourOf).sort((a, b) => toMin(hourOf(a)) - toMin(hourOf(b))), loose: tasks.filter((t) => !hourOf(t)), rits: rits.filter((r) => !r.at), ritsAt: rits.filter((r) => r.at) };
 }

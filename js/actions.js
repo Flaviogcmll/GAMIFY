@@ -174,7 +174,7 @@ export function commit(docs, fn, opts = {}) {
   feedbackFn({
     xp: after.earned - before.earned, spent: after.spent - before.spent, gold: after.gold - before.gold,
     tickets: after.tickets - before.tickets, levelUp: after.level > before.level ? after : null,
-    achievements: extra.achievements, at: opts.at, msg: res?.msg, released: lsync.released, quiet: !!opts.quiet, praga: cured, ...(res?.feedback || {}),
+    achievements: extra.achievements, at: opts.at, msg: res?.msg, released: lsync.released, voltou: lsync.voltou, quiet: !!opts.quiet, praga: cured, ...(res?.feedback || {}),
   });
   return res;
 }
@@ -475,9 +475,11 @@ const maxOrd = () => Math.max(0, ...S.quests.tasks.map((t) => t.ord || 0), ...S.
 /** LISTAS automáticas: grava em t.area a lista que a DATA manda (hoje, amanha, semana, depois, sem, wait)
  *  e libera quem estava esperando uma tarefa que já foi concluída, cancelada ou arquivada. Roda a cada alteração e ao abrir. */
 function syncLists() {
-  const td = today(), released = [];
+  const td = today(), released = [], voltou = [];
   let changed = false;
   const byId = new Map(S.quests.tasks.map((t) => [t.id, t])), blk = new Map(S.quests.blocks.map((b) => [b.id, b]));
+  // v10.4 (pedido do dono): PARADO ATÉ uma data. Chegou o dia, sai dos PARADOS sozinho e volta a aparecer (a cor volta a sair do prazo)
+  for (const x of [...S.quests.blocks, ...S.quests.tasks]) if (x.ate && x.ate <= td) { if (x.color === 'black' && x.st !== 'done' && x.st !== 'cancel') { delete x.color; voltou.push({ id: x.id, text: x.title || x.text }); } delete x.ate; changed = true; }
   for (const b of S.quests.blocks) { // o bloco também: pelo prazo dele ou da subtarefa mais perto
     if (b.st === 'done' || b.color === 'black') continue;
     const c = R.autoCor(S, R.blockDue(S, b), td); if ((b.color || '') !== c) { b.color = c; changed = true; }
@@ -495,7 +497,7 @@ function syncLists() {
     const k = R.isOpen(t) || t.st === 'sent' ? (t.link && blk.get(t.link)?.st === 'wait' ? 'wait' : R.listOf(t, td)) : R.AREAS[t.area] ? t.area : R.AREA_FROM_OLD[t.area] || 'sem';
     if (t.area !== k) { t.area = k; changed = true; }
   }
-  return { changed, released };
+  return { changed, released, voltou };
 }
 const container = (t) => S.quests.tasks.filter((x) => (t.block ? x.block === t.block : !x.block && x.area === t.area));
 
@@ -1072,6 +1074,8 @@ const APP_FEITOS = [
   'tmx50sdpulhvu', 'tmx50ta8pigwn', 'tmx50vdawc3cb', 'tmx510tdq2v5m', 'tmx517jpv6cz9', 'tmx51blohmow6', 'tmx51qcj6lcie', 'tmx62b36ea923', 'tmx62ykhm1nf5', 'tmx63aa4r71f4',
   // v10.3
   'tmx663sz3mp6e', 'tmx50yrd3gdnv', 'tmx50zicmsf1i',
+  // v10.4
+  'tmx7rn47ftd1l', 'tmx7ru626dvwy', 'tmx7rxfjhizbe', 'tmx7s0dlfh7v6', 'tmx7shjt8p6v3', 'tmx7solc1okhu', 'tmx7uxmqfdkcx',
 ];
 /** v9.9: todo bloco na janela BOSSES tem o boss dele (antes, mandar um bloco pra lá não fazia ele aparecer). Roda dentro de um commit. */
 function ensureBosses() {
