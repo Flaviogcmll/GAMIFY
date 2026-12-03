@@ -6,6 +6,7 @@ import { extendQuebrar } from './quebrar.js';
 import { showParada } from './bau.js';
 import { maybeDiaShare } from './engrenagem.js';
 import { extendLista } from './lista.js';
+import { maybeFazedor, extendFazedor } from './fazedor.js';
 import { vilaReage, vilaViva } from './vila.js';
 import { checkAvisos } from './planos.js';
 import { setDue } from './remarcar.js';
@@ -304,6 +305,7 @@ A.onFeedback((fb) => {
   if (fb.task && fb.xp > 0 && !fb.boss && R.neuroOn(S, 'proc')) { const bk = fb.task.block && S.quests.blocks.find((x) => x.id === fb.task.block), bo = bk?.group === 'bs' && S.quests.bosses.find((x) => x.block === bk.id), hp = bo && R.bossHp(S, bo); if (hp?.total && hp.left > 0) toast(`👹 Dano no boss <b>${esc(bo.text.replace(/:\s*[\d.]+\s*XP.*$/i, '').slice(0, 40))}</b>: faltam ${Math.round(hp.pct * 100)}% da vida.`, 'good'); }
   if (fb.sent) toast(`✉ Rodada concluída e enviada: <b>${esc(fb.task.text)}</b>. Fica aguardando retorno.`, 'good');
   if (fb.loot) setTimeout(() => { sfx('loot'); toast(`${px('chest', 16)} <b>LOOT!</b> ${esc(fb.loot.label)}${fb.loot.itemId ? ' (foi pra SACOLA)' : ''}`, 'gold'); }, 350);
+  if (!fb.parada) maybeFazedor(fb); // v10.3: tarefa de estudo feita → "e o que você vai FAZER com isso?"
   if (fb.parada) setTimeout(() => showParada(fb.parada), fb.closedBlock || fb.boss ? 1400 : 600); // v10.2 BAÚ NA PARADA (marco ⚔ ou metade do bloco)
   if (fb.closedBlock) { toast(`🏁 BLOCO FECHADO: <b>${esc(R.blockName(fb.closedBlock))}</b> · +${fb.closedBlock.xp} XP`, 'good'); confetti(60); }
   if (fb.boss) { toast(`👹 BOSS RESOLVIDO: <b>${esc(fb.boss.text)}</b> · +${fmtN(fb.boss.xp)} XP · +1 🎟`, 'good'); confetti(); sfx('level'); }
@@ -314,7 +316,7 @@ A.onFeedback((fb) => {
   if (fb.using) { sfx('xp'); toast(`⏱ <b>${esc(fb.using.item)}</b>: aproveite sem culpa.`, 'gold'); }
   for (const a of fb.achievements || []) { toast(`🏆 CONQUISTA: <b>${esc(a.name)}</b>${a.xp ? ` · +${a.xp} XP` : ''}`, 'gold'); sfx('chest'); }
   if (fb.msg) toast(esc(fb.msg));
-  if (fb.released?.length) { toast(`🔓 Liberada${fb.released.length > 1 ? 's' : ''}: <b>${esc(fb.released.map((x) => x.text.replace(/\s*\(\d+\s*XP\)/i, '')).join(' · ').slice(0, 140))}</b>. Saiu do AGUARDANDO.`, 'good'); sfx('ready');  const lib = fb.released.map((x) => S.quests.tasks.find((t) => t.id === x.id)).find((t) => t && !t.due && R.isOpen(t)); if (lib) setTimeout(() => import('./organiza.js').then((m) => m.openDecidir(lib.id)), 1500); } // v10.2: liberou sem prazo = decide na hora (ou a mosca leva depois)
+  if (fb.released?.length) { toast(`🔓 Liberada${fb.released.length > 1 ? 's' : ''}: <b>${esc(fb.released.map((x) => x.text.replace(/\s*\(\d+\s*XP\)/i, '')).join(' · ').slice(0, 140))}</b>. Saiu do AGUARDANDO.`, 'good'); sfx('ready');  const lib = fb.released.map((x) => S.quests.tasks.find((t) => t.id === x.id)).find((t) => t && !t.due && R.isOpen(t)); if (lib && R.neuroOn(S, 'decidir')) setTimeout(() => import('./organiza.js').then((m) => m.openDecidir(lib.id)), 1500); } // v10.2: liberou sem prazo = decide na hora (ou a mosca leva depois)
   primoFeedback(fb);
   if (fb.levelUp) levelUp(fb.levelUp);
   if (fb.chapterClosed) chapterCard(fb.chapterClosed);
@@ -399,7 +401,7 @@ function editBlock(id) {
     <div class="mhead"><span class="mtype">${b.group === 'bs' ? '👹 boss' : '▣ bloco'}</span><span class="mwhere">${esc(where)}</span>
       <span class="chip xp" title="Fechar o bloco vale isso${R.projectValue(b.title) ? ` · projeto de ${fmtN(R.projectValue(b.title))}` : ''}">${R.blockXp(b)} XP</span></div>
     <textarea class="inp mtitle" id="b-title" name="title" rows="2" aria-label="Título" autofocus>${esc(b.title.replace(/💰/g, '$').replace(/\s*\(\d+\s*XP\)/i, '').replace(/^(\s*(?:🎯|⭐|🛡)\uFE0F?\s*)+/u, ''))}</textarea>
-    ${b.pronto ? `<p class="qb-pronto" title="Definido no 🧩 QUEBRAR">🏁 <b>PRONTO QUANDO:</b> ${esc(b.pronto)}</p>` : ''}
+    ${b.pronto ? `<p class="qb-pronto" title="Definido no 🧩 QUEBRAR">🏁 <b>PRONTO QUANDO:</b> ${esc(b.pronto)}</p>` : ''}${b.why ? `<p class="qb-pronto" title="Definido no 🧩 QUEBRAR">💡 <b>POR QUE IMPORTA:</b> ${esc(b.why)}</p>` : ''}
     <div class="msplit">
       <div><label class="lbl">Andamento</label>${segBar(items.length ? done / items.length : 0, 'good sm')}<p class="meta" style="margin:6px 0 0">${done}/${items.length} feitas${open.length ? ` · ${open.length} em aberto` : ''}</p>
         ${open.length && b.st !== 'done' ? `<button type="button" class="btn sm" data-act="done-all" data-id="${id}" title="Concluir todas as tarefas deste bloco" style="margin-top:6px">✓ CONCLUIR TUDO</button>` : ''}</div>
@@ -1028,6 +1030,7 @@ extendLobo(ACTIONS);
 extendPagamentos(ACTIONS); // v9.9 pagamentos no bloco
 extendQuebrar(ACTIONS, FORMS); // v10.2 QUEBRAR A META COM O PRIMO
 extendLista(ACTIONS, FORMS); // v10.2 LISTA RÁPIDA
+extendFazedor(FORMS); // v10.3 DO APRENDEDOR AO FAZEDOR
 vilaViva(); // v9.9: de vez em quando um morador comenta o estado da vila
 extendOrganiza(ACTIONS, FORMS); // depois do extendPrimo: a linha do lobo abre a janela do termômetro
 extendPraga(ACTIONS, FORMS, jump);

@@ -1488,18 +1488,6 @@ export function pragaDay(s, due, phase = 4) {
 /** v6.7: cenários assombrados que já existem (o dono gera no Higgsfield, #101). Nome da aba → assets/topo/<aba>-praga.webp */
 export const PRAGA_TOPOS = [];
 /** v6.7: onde a tarefa infectada está (pra mosca guiar): 'listas' (área) ou a janela do bloco */
-/** v10.2 (pedido do dono: "as moscas guiam pras coisas importantes: atrasadas e SEM PRAZO, mas não as que eu decidi que são sem prazo,
- *  as que eu não mexi ou esqueci"): o que precisa de uma DECISÃO. Liberadas (a dependência acabou) + as 5 sem prazo mais antigas
- *  (criadas há 14+ dias e que você nunca marcou como SEM DATA de propósito). Fora: aguardando, bloco PARADO, passos ↳. */
-export const ESQUECIDA_DIAS = 14;
-export function decidir(s, td = today()) {
-  const ok = (t) => !t.due && !waiting(s, t) && !t.mother && !(t.block && ['black', 'purple'].includes(findBlock(s, t.block)?.color)) && !(t.block && findBlock(s, t.block)?.st === 'wait');
-  const open = openTasks(s).filter(ok);
-  const lib = open.filter((t) => t.liberada).map((t) => ({ id: t.id, kind: 'decidir', why: 'liberada', text: String(t.text).replace(/\s*\(\d+\s*XP\)/i, '') }));
-  const esq = open.filter((t) => !t.liberada && !t.semData && !t.parent && !/^\s*(↳|>)/.test(t.text) && (t.created || td) <= addDays(td, -ESQUECIDA_DIAS))
-    .sort((a, b) => (a.created || '').localeCompare(b.created || '')).slice(0, 5).map((t) => ({ id: t.id, kind: 'decidir', why: 'esquecida', text: String(t.text).replace(/\s*\(\d+\s*XP\)/i, '') }));
-  return [...lib, ...esq];
-}
 export function pragaWhere(s, id) {
   const t = (s.quests?.tasks || []).find((x) => x.id === id);
   if (!t) return null;

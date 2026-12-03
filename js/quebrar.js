@@ -33,7 +33,9 @@ function html(b) {
     ${quem('primo', 2, sorte(['Meta grande se come em pedaço, primo. Bora fatiar.', 'Três andares: a meta, os marcos e o próximo passo. Só isso.', 'Não precisa planejar tudo. Só o próximo marco.']))}
     <div class="mhead"><span class="mtype">🧩 quebrar a meta</span><span class="mwhere">${esc(R.blockName(b))}</span>${b.due ? `<span class="chip">◆ ${fmtDM(b.due)}</span>` : ''}</div>
     <label class="lbl" for="qb-pronto">1 · PRONTO QUANDO… <span class="meta">· como você sabe que ACABOU?</span></label>
-    <input class="inp" id="qb-pronto" name="pronto" value="${esc(b.pronto || '')}" placeholder="ex.: apê com contrato assinado e chave na mão" maxlength="200">
+    <input class="inp" id="qb-pronto" name="pronto" value="${esc(b.pronto || '')}" placeholder="ex.: contrato assinado e chave na mão" maxlength="200">
+    <label class="lbl" for="qb-why">💡 POR QUE ISSO IMPORTA? <span class="meta">· opcional · motivo claro deixa a constância mais leve</span></label>
+    <input class="inp" id="qb-why" name="why" value="${esc(b.why || '')}" placeholder="ex.: tranquilidade pra família" maxlength="200">
     <label class="lbl">2 · MARCOS ⚔ <span class="meta">· 3 a 7 resultados, um a cada 2 a 4 semanas</span></label>
     <div id="qb-ms">${Array.from({ length: n }, (_, i) => row(i, marcos[i])).join('')}</div>
     <button type="button" class="btn sm ghost" data-act="qb-more" data-id="${b.id}">+ marco</button>
@@ -75,7 +77,7 @@ export function extendQuebrar(ACTIONS, FORMS) {
     for (let i = 0; i < 7; i++) if (get('m' + i) || get('m' + i + 'from')) marcos.push({ text: get('m' + i), due: get('m' + i + 'd') || null, from: get('m' + i + 'from') || null });
     for (let i = 0; i < 3; i++) if (get('p' + i)) passos.push({ text: get('p' + i), due: get('p' + i + 'd') || null, at: i === 0 ? get('p0h') || null : null });
     if (!marcos.length) { toast('Escreva pelo menos um marco ⚔.', 'bad'); return false; }
-    const r = A.breakGoal(id, { pronto: get('pronto'), marcos, passos });
+    const r = A.breakGoal(id, { pronto: get('pronto'), why: get('why'), marcos, passos });
     if (r?.error) { toast(r.error, 'bad'); return false; }
     A.stat('quebrar');
     closeModal(); sfx('ready');

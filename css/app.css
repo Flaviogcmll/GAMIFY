@@ -2505,7 +2505,6 @@ form.qb .qb-soltas .chip { cursor: var(--cur-hand, pointer); }
 @media (prefers-reduced-motion: reduce) { .bau-parada .bp-chest, .bau-parada img.bp-art { animation: none; } }
 /* v10.2 DECIDIR (liberada ou sem prazo esquecida) */
 .decidir .dc-t { margin: 4px 0 8px; } .decidir .dc-t small { display: block; opacity: .7; }
-.mosca-guia.decidir { filter: hue-rotate(-30deg) saturate(.8); }
 /* v10.2 passo do passo: cada nível recua mais um pouco */
 .task.step[style*="--dep"] { padding-left: calc(22px + (var(--dep) - 1) * 18px); }
 /* v10.2 ⚙ A ENGRENAGEM */
