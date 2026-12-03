@@ -316,6 +316,7 @@ A.onFeedback((fb) => {
   if (fb.using) { sfx('xp'); toast(`⏱ <b>${esc(fb.using.item)}</b>: aproveite sem culpa.`, 'gold'); }
   for (const a of fb.achievements || []) { toast(`🏆 CONQUISTA: <b>${esc(a.name)}</b>${a.xp ? ` · +${a.xp} XP` : ''}`, 'gold'); sfx('chest'); }
   if (fb.msg) toast(esc(fb.msg));
+  if (fb.voltou?.length) { toast(`▶ Voltou dos PARADOS (chegou a data): <b>${esc(fb.voltou.map((x) => R.blockName({ title: x.text })).join(' · ').slice(0, 140))}</b>`, 'gold'); sfx('ready'); } // v10.4
   if (fb.released?.length) { toast(`🔓 Liberada${fb.released.length > 1 ? 's' : ''}: <b>${esc(fb.released.map((x) => x.text.replace(/\s*\(\d+\s*XP\)/i, '')).join(' · ').slice(0, 140))}</b>. Saiu do AGUARDANDO.`, 'good'); sfx('ready');  const lib = fb.released.map((x) => S.quests.tasks.find((t) => t.id === x.id)).find((t) => t && !t.due && R.isOpen(t)); if (lib && R.neuroOn(S, 'decidir')) setTimeout(() => import('./organiza.js').then((m) => m.openDecidir(lib.id)), 1500); } // v10.2: liberou sem prazo = decide na hora (ou a mosca leva depois)
   primoFeedback(fb);
   if (fb.levelUp) levelUp(fb.levelUp);
@@ -371,6 +372,9 @@ function editTask(id) {
     <label class="lbl" for="t-due">Prazo <span class="meta">· ⏰ horário (opcional: aparece no MEU DIA da AGENDA)</span></label><div class="row"><input class="inp" type="date" id="t-due" name="due" value="${t.due || ''}" style="width:auto"><input class="inp" type="time" name="at" value="${esc(t.at || '')}" style="width:auto" aria-label="Horário">
       ${[['HOJE', td], ['AMANHÃ', addDays(td, 1)], ['+3', addDays(td, 3)], ['PRÓX. SEG', nextMon], ['SEM', '']].map(([n, d]) => `<button type="button" class="pill" data-act="due-quick" data-d="${d}"><span>${n}</span></button>`).join('')}
       ${t.due ? `<span class="minfo" title="${t.due < td ? `Atrasada: concluir agora paga ${Math.round(Math.max(R.C.LATE_MIN, 1 - R.C.LATE_DAY * diffDays(t.due, td)) * 100)}% do XP. ` : ''}Empurrar o prazo custa ${A.reschedBase({ ...t, due: '0' }, '9')} XP${A.freeResched() ? ' (a 1ª da semana é grátis)' : ''}. Antecipar é de graça.">${t.due < td ? '⏰' : 'ⓘ'}${t.rs ? ` remarcada ${t.rs}x` : ''}</span>` : ''}</div>
+    ${R.isOpen(t) ? `<label class="lbl">📅 Trabalhar também em <span class="meta">· tarefa de vários dias: ela aparece no MEU DIA em cada dia marcado</span></label><div class="pills dias">${Array.from({ length: 8 }, (_, i) => addDays(td, i)).map((d) => pill('checkbox', 'dias', d, (t.dias || []).includes(d), `${DOW[weekday(d)].slice(0, 3).toUpperCase()} ${d.slice(8)}`, fmtDM(d))).join('')}</div>` : ''}
+    ${p.step && t.block ? ((opts) => opts ? `<label class="lbl" for="t-parent">↳ Passo de <span class="meta">· escolha de qual tarefa (ou de qual passo) ele é: passo do passo do passo, sem limite</span></label><select class="inp" id="t-parent" name="parentSel">${opts}</select>` : '')(((own) => S.quests.tasks.filter((x) => x.block === t.block && x.id !== t.id && R.isOpen(x) && !own.has(x.id)).sort((a, z) => a.ord - z.ord).map((x) => { let dep = 0; for (let y = x; y?.parent && dep < 8; dep++) y = S.quests.tasks.find((k) => k.id === y.parent); return `<option value="${x.id}" ${x.id === t.parent ? 'selected' : ''}>${'· '.repeat(dep)}${esc(x.text.replace(/^\s*(↳|>)\s*/, '').slice(0, 60))}</option>`; }).join(''))(new Set(A.descendants(t).map((x) => x.id)))) : ''}
+    ${R.isOpen(t) ? `<label class="lbl" for="t-ate">⏸ Parada até <span class="meta">· escolha PARADO na cor e a data em que ela volta sozinha (ex.: um projeto só pro meio do ano)</span></label><input class="inp" type="date" id="t-ate" name="ate" value="${t.ate || ''}" min="${addDays(td, 1)}" style="width:auto">` : ''}
     ${R.reschedLocked(S, t) && R.isOpen(t) ? `<div class="boxlock"><b>🔒 Já remarcada ${t.rs}x.</b> Pra empurrar de novo, marque um horário e quanto tempo (time box). Ou cancele: se não vale fazer, tudo bem.
       <div class="row" style="margin-top:6px"><label>⏰ às <input class="inp" type="time" name="box_at" value="${esc(t.box?.at || '')}" style="width:auto;display:inline-block"></label>
       ${['08:00', '10:00', '14:00', '16:00', '19:00'].map((h) => `<button type="button" class="pill" data-act="set-field" data-name="box_at" data-v="${h}"><span>${h}</span></button>`).join('')}</div><div class="row" style="margin-top:6px">
@@ -408,6 +412,7 @@ function editBlock(id) {
       <div><label class="lbl">Cor</label>${swatches(color, true, R.blockDue(S, b))}</div></div>
     <label class="lbl" for="b-due">◆ Prazo final <span class="meta">· só do bloco: as subtarefas têm o prazo que você der a cada uma</span></label><div class="row"><input class="inp" type="date" id="b-due" name="due" value="${b.due || ''}" style="width:auto">
       ${[['HOJE', td], ['AMANHÃ', addDays(td, 1)], ['+3', addDays(td, 3)], ['PRÓX. SEG', nextMon], ['SEM', '']].map(([n, d]) => `<button type="button" class="pill" data-act="due-quick" data-d="${d}"><span>${n}</span></button>`).join('')}</div>
+    ${b.st !== 'done' ? `<label class="lbl" for="b-ate">⏸ Parado até <span class="meta">· escolha PARADO na cor e a data em que ele volta sozinho (ex.: um boss só pro meio do ano)</span></label><input class="inp" type="date" id="b-ate" name="ate" value="${b.ate || ''}" min="${addDays(td, 1)}" style="width:auto">` : ''}
     <label class="lbl">Marcadores <span class="meta">· os mesmos da tarefa</span></label><div class="pills">${pill('checkbox', 'prio', null, !!b.prio, '🐸 SAPO (prioridade)', 'O bloco que importa agora: o PRIMO cobra ele primeiro')}${pill('checkbox', 'star', null, /⭐/.test(b.title), '⭐ chato', 'O bloco que você vive adiando')}${pill('checkbox', 'home', null, /🛡/.test(b.title), '🛡 casa', 'Casa e família')}${pill('checkbox', 'money', null, /💰/.test(b.title) || R.projectValue(b.title) > 0, '$ dinheiro', 'Mexe com dinheiro: ganha o 💰 PAGAMENTOS (quanto entrou e quanto falta)')}${pill('checkbox', 'goal', null, p.goal, '🎯 meta', 'Uma meta grande (vale mais XP)')}</div>
     <label class="lbl">XP <span class="meta">· quanto vale FECHAR o bloco (AUTO = pelo tipo da janela)</span></label><div class="pills xpset">${[['', 'AUTO'], [50, '50'], [100, '100'], [200, '200'], [300, '300'], [500, '500']].map(([v, n]) => `<button type="button" class="pill ${String(xpFix) === String(v) ? 'on' : ''}" data-act="xp-preset" data-v="${v}"><span>${n}</span></button>`).join('')}<input class="inp" type="number" min="1" name="xp" value="${xpFix}" placeholder="outro" aria-label="XP fixo" style="width:76px"></div>
     <label class="lbl" for="b-group">📦 Mudar de lugar <span class="meta">· a janela onde o bloco mora (BOSSES = vira boss)</span></label><select class="inp" id="b-group" name="group">${Object.entries(R.GROUPS).map(([g, i]) => `<option value="${g}" ${b.group === g && !R.winOf(S, b) ? 'selected' : ''}>${i.name}</option>`).join('')}${R.windows(S).map((w) => `<option value="win:${w.id}" ${b.win === w.id ? 'selected' : ''}>▣ ${esc(w.name)}</option>`).join('')}</select>
@@ -937,14 +942,20 @@ const FORMS = {
     if (f.box_at?.value && patch.due && t.due && patch.due > t.due) patch.box = { at: f.box_at.value, min: +f.box_min.value || 25 }; // v5.16 E) time box destrava a remarcação
     const col = f.querySelector('[name=color]:checked')?.value ?? (t.color || '');
     const open = !t.st || t.st === 'doing' || t.st === 'wait';
-    if (col === 'wait' || patch.who || patch.dep) { if (open) patch.st = 'wait'; } // roxo (ou disse quem segura): vai pra AGUARDANDO
-    else { patch.color = col || undefined; if (t.st === 'wait') { patch.st = ''; patch.who = undefined; patch.dep = undefined; } } // outra cor: sai do AGUARDANDO
+    // v10.4 (bug do dono: "coloco AUTOMÁTICA do lado do AGUARDANDO e não muda"): se ela JÁ estava aguardando e você escolheu outra cor, sai do AGUARDANDO
+    // mesmo com o "quem" preenchido (ele é apagado). Antes, o "quem" que ficou no campo prendia a tarefa no AGUARDANDO.
+    const wasWait = t.st === 'wait';
+    if (col === 'wait' || (!wasWait && (patch.who || patch.dep))) { if (open) patch.st = 'wait'; } // roxo (ou disse quem segura): vai pra AGUARDANDO
+    else { patch.color = col || undefined; if (wasWait) { patch.st = ''; patch.who = undefined; patch.dep = undefined; } } // outra cor: sai do AGUARDANDO
+    if (f.querySelector('[name=dias]')) { const ds = [...f.querySelectorAll('[name=dias]:checked')].map((x) => x.value); patch.dias = ds.length ? ds : undefined; } // v10.4: vários dias no MEU DIA
+    if (f.ate) patch.ate = f.ate.value && (patch.color === 'black' || (!patch.color && t.color === 'black')) ? f.ate.value : undefined; // v10.4: PARADO até a data
     if (f.pin) patch.pin = f.pin.value || undefined;
     // v9.1: o prazo passa pelo caminho único de remarcar (remarcar.js): ele resolve bloco, time box e custo numa janela só
     if (f.cat && (f.cat.value || '') !== (t.cat || '')) A.setCat(t.id, f.cat.value); // v9.4: assunto
     const { due, box, ...rest } = patch;
     const r = A.updateTask(t.id, rest);
     if (r?.error) { toast(esc(r.error), 'bad'); return; }
+    if (f.parentSel?.value && f.parentSel.value !== t.parent) A.nestTask(t.id, f.parentSel.value); // v10.4: passo do passo (escolhido na janela)
     closeModal();
     // v9.9: MUDAR DE LUGAR (outro bloco/janela, ou virar bloco novo/BOSS)
     const mv = f.move?.value;
@@ -966,6 +977,7 @@ const FORMS = {
     if (+f.xp?.value > 0) title += ` (${+f.xp.value}XP)`;
     const patch = { title: title.trim(), due: f.due.value || null, group: gw ? gw.base : gv, win: gw ? gw.id : undefined, prio: f.prio?.checked || undefined };
     if (b.st !== 'done') { if (col === 'wait') patch.st = 'wait'; else { patch.st = ''; patch.color = col; } }
+    if (f.ate) patch.ate = f.ate.value && (patch.color === 'black') ? f.ate.value : undefined; // v10.4: PARADO até a data (volta sozinho)
     A.updateBlock(b.id, patch);
     closeModal();
   },
