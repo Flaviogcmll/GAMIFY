@@ -33,7 +33,7 @@ const TITLES = {
   filtro: ['filtro.', 'tudo em aberto, numa tabela'], rotina: ['rotina.', 'a torre do relógio · semana-tipo'], regras: ['perks and rules.', 'o livro de regras'], arquivo: ['arquivo.', 'a biblioteca do que já foi'],
 };
 export function sceneBanner(route, ui) {
-  if (route === 'quests') return '';
+  if (route === 'quests' || route === 'survival' || route === 'agenda') return ''; // v10.5 (pedido do dono): SOBREVIVÊNCIA e AGENDA sem o banner grande do topo (os banners de dentro ficaram maiores)
   const key = route === 'shop' && ui.ltab === 'ferreiro' ? 'ferreiro' : route;
   const [t, sub] = TITLES[key] || [route + '.', ''];
   // v5.14: cada aba tem a sua imagem (dia e noite); o desenho em código só aparece se a imagem não carregar

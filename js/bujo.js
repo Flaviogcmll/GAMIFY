@@ -132,7 +132,6 @@ export function extendBujo(ACTIONS, FORMS) {
       const block = destBlock(f.dest.value);
       const r = A.addTask({ text, block, due, area: 'block' });
       if (prio && r?.task) A.toggleMark(r.task.id, 'prio');
-      if (!due && r?.task) A.setSemData(r.task.id, true); // v10.2: escolheu SEM DATA na hora = decidido (a mosca não cobra)
       if (f.wait.checked && r?.task) A.setStatus(r.task.id, 'wait');
       closeModal(); sfx('tab');
       const b = block && S.quests.blocks.find((x) => x.id === block);

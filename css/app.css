@@ -177,9 +177,7 @@ label.lbl { display: block; font: 7.5px/1.4 var(--f-pixel); color: var(--dim); m
 .qbar .seg button[data-tab="boss"].on { background: #b02c40; color: #fffaf1; }
 .group[data-group="bs"] > .band { background: #8f1d2c !important; color: #fffaf1; border-color: #b02c40; }
 /* tarefa ligada a um bloco: só uma bolinha na cor da janela (toque = vai pro bloco) */
-.lnk-dot { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid rgba(31, 23, 18,.35); background: var(--wc, #12807b); padding: 0; cursor: var(--cur-hand, pointer); flex: none; align-self: center; }
 [data-g="lista"] { --wc: var(--accent-2); }
-.lnk-dot:hover { transform: scale(1.35); }
 /* vai e volta com cor própria (não confunde com a ligação) */
 .chip.cyc { background: #b84a8a22; border-color: #b84a8a; color: #b84a8a; }
 :root[data-mode="night"] .chip.cyc { color: #f0a6d2; }
@@ -960,9 +958,6 @@ input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color:
 :root[data-mode="night"] .qbar .seg button.mae { color: #1d140d; }
 .group[data-group="bd"] .band, .group[data-group="tr"] .band, .group[data-group="cap"] .band, .group[data-group="gs"] .band, .group:not([data-group="bs"]) > .band { background: var(--panel-2) !important; color: var(--ink) !important; border: 2px solid var(--line); }
 /* a bolinha da tarefa ligada mostra o ÍCONE da janela onde o bloco está */
-.lnk-dot { width: 18px; height: 18px; border: 0; background: none !important; font-size: 11px; line-height: 18px; text-align: center; }
-.lnk-dot::before { content: '🔗'; } .lnk-dot[data-g="bd"]::before { content: '🧩'; } .lnk-dot[data-g="tr"]::before { content: '📐'; } .lnk-dot[data-g="cap"]::before { content: '🧲'; }
-.lnk-dot[data-g="gs"]::before { content: '🗂'; } .lnk-dot[data-g="bs"]::before { content: '👹'; } .lnk-dot[data-g="lista"]::before { content: '◆'; color: var(--c-acao); }
 /* legenda em PERKS */
 .colormean { display: grid; gap: 6px; font-size: 12px; }
 .colormean > div { display: grid; grid-template-columns: 14px auto; column-gap: 8px; align-items: start; }
@@ -1088,8 +1083,6 @@ form[data-form="boss"]:has(option[value="pause"]:checked) .pausef, form[data-for
 .chip.calm { background: color-mix(in srgb, var(--c-calma) 14%, transparent); border-color: var(--c-calma); color: var(--c-calma); }
 .hg td.c.forg { background: color-mix(in srgb, var(--c-calma) 22%, transparent); }
 /* janela das listas: o ícone da janela logo depois do quadradinho */
-.task .txt > .lnk-dot { display: inline-block; vertical-align: -3px; margin-right: 4px; }
-.lnk-dot[data-g="win"]::before { content: '▣'; color: var(--c-acao); }
 /* ir até e brilhar: a cor do brilho é a cor do que o item é */
 @keyframes glowpulse { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 40% { box-shadow: 0 0 0 4px var(--gl, var(--c-premio)), 0 0 18px 4px var(--gl, var(--c-premio)); } }
 .glow { --gl: var(--lc, var(--bc, var(--c-premio))); animation: glowpulse 1s ease-in-out 3; position: relative; z-index: 2; }
@@ -1305,13 +1298,6 @@ aside.postit.min .pi-h { border-bottom: 0; }
 /* categorias das janelas: faixinha suave no começo da tarefa + símbolo simples de uma cor (sem ícone colorido) */
 :root { --cat-bd: #3f9e94; --cat-tr: #b8743e; --cat-cap: #9a4f7c; --cat-gs: #8c9a4a; --cat-bs: #c0504a; --cat-win: #8a7ab8; }
 :root[data-mode="night"] { --cat-bd: #63c1b6; --cat-tr: #dc9a62; --cat-cap: #c47aa4; --cat-gs: #b4c26c; --cat-bs: #e57a70; --cat-win: #b0a2dc; }
-li.task[data-cat] { background: linear-gradient(90deg, color-mix(in srgb, var(--cc) 26%, transparent) 0, transparent 34px); }
-li.task[data-cat="bd"] { --cc: var(--cat-bd); } li.task[data-cat="tr"] { --cc: var(--cat-tr); } li.task[data-cat="cap"] { --cc: var(--cat-cap); }
-li.task[data-cat="gs"] { --cc: var(--cat-gs); } li.task[data-cat="bs"] { --cc: var(--cat-bs); } li.task[data-cat="win"] { --cc: var(--cat-win); }
-.lnk-dot::before { font: 700 11px/1 var(--f-mono); }
-.lnk-dot[data-g="bd"]::before { content: '◆'; color: var(--cat-bd); } .lnk-dot[data-g="tr"]::before { content: '▲'; color: var(--cat-tr); }
-.lnk-dot[data-g="cap"]::before { content: '●'; color: var(--cat-cap); } .lnk-dot[data-g="gs"]::before { content: '■'; color: var(--cat-gs); }
-.lnk-dot[data-g="bs"]::before { content: '✖'; color: var(--cat-bs); } .lnk-dot[data-g="win"]::before { content: '▣'; color: var(--cat-win); }
 .qbar .seg button.filha[data-tab="bd"]::before { content: '◆ '; color: var(--cat-bd); } .qbar .seg button.filha[data-tab="tr"]::before { content: '▲ '; color: var(--cat-tr); }
 .qbar .seg button.filha[data-tab="cap"]::before { content: '● '; color: var(--cat-cap); } .qbar .seg button.filha[data-tab="gs"]::before { content: '■ '; color: var(--cat-gs); }
 .qbar .seg button.filha[data-tab^="w:"]::before { content: '▣ '; color: var(--cat-win); }
@@ -1505,6 +1491,7 @@ html, body, main { overflow-anchor: none; }
 .vitrine.shut .vit-h { height: 64px !important; min-height: 0; aspect-ratio: auto; }
 /* botão CONCLUIR TUDO do bloco */
 .bbtns .done-all { color: var(--c-ok); font-weight: 700; }
+.bbtns .cancel-all { color: var(--c-neutro); font-weight: 700; opacity: .7; } .bbtns .cancel-all:hover { opacity: 1; color: var(--c-urg); }
 
 /* ═════════════ v6.5 — A PRAGA (tarefa atrasada que se espalha) ═════════════ */
 @keyframes praga-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c-urg) 0%, transparent); } 50% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-urg) 45%, transparent); } }
@@ -1747,8 +1734,6 @@ li.task[data-guia] { outline: 2px solid color-mix(in srgb, #c0392b 70%, transpar
 .pbras b { color: var(--c-urg); }
 
 /* v7.4: DESAFIOS DA SEMANA dentro da janela SEMANA */
-.wk-ch { margin-top: 14px; padding-top: 12px; border-top: 2px dashed var(--line); }
-.wk-ch > h3 { font: 9px/1.4 var(--f-pixel); color: var(--c-premio); margin: 0 0 8px; }
 
 /* v7.4: ARQUIVO recolhível (cada dia; o RECOLHER TUDO em cima do banner fecha todos) */
 .arq-daycard.shut > .list { display: none; }
@@ -1969,13 +1954,7 @@ html, body { height: auto; } body { min-height: 100vh; }
 .find #find-r { max-height: 50vh; overflow: auto; margin-top: 8px; }
 
 /* ═════════════ v8.6 — rodada 5: SURVIVAL com a REFLEXÃO dentro ═════════════ */
-/* DESAFIOS DA SEMANA na metade e o RESUMO DA SEMANA ao lado (no celular, um embaixo do outro) */
-.wk-split { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; margin-top: 12px; }
-.wk-split .wk-ch { margin: 0; }
-.wk-res h3 { font: 9px/1.5 var(--f-pixel); margin: 0 0 8px; color: var(--c-acao); }
-@media (max-width: 860px) { .wk-split { grid-template-columns: 1fr; } }
 .reflexao-v { margin-top: 16px; }
-.wk-split .wk-res { padding-top: 12px; border-top: 2px dashed var(--line); }
 
 /* ═════════════ v8.7 — rodada 6: AGENDA (MEU DIA, planejar amanhã, mudança de planos) ═════════════ */
 .dia-card .dia-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
@@ -2432,7 +2411,7 @@ article.block.reviewed { outline: 2px solid color-mix(in srgb, var(--c-ok) 45%, 
 @keyframes toast-desce { from { transform: translateY(-120%); opacity: 0; } }
 /* v10.1 celular: ⠿ (arrastar) e ⇅ (ordenar) trocam de lugar no cabeçalho do bloco; ORGANIZAR e 🔥 nunca espremem (era uma letra por linha) */
 @media (max-width: 860px) {
-  .block > .bh .bbtns > .done-all { order: 1; } .block > .bh .bbtns > [data-act="sort"] { order: 2; } .block > .bh .bbtns > .handle { order: 3; } .block > .bh .bbtns > [data-act="pin-block"] { order: 4; }
+  .block > .bh .bbtns > .done-all { order: 1; } .block > .bh .bbtns > .cancel-all { order: 1; } .block > .bh .bbtns > [data-act="sort"] { order: 2; } .block > .bh .bbtns > .handle { order: 3; } .block > .bh .bbtns > [data-act="pin-block"] { order: 4; }
   .todas-top { flex-wrap: wrap; } .todas-top .todas-add { flex: 1 1 100%; min-width: 0; } .todas-top > .btn { flex: 1 1 auto; white-space: nowrap; }
 }
 /* v10.1 (pedido do dono: "MEU DIA no celular mal distribuído, dá pra usar metade da tela"): no celular cada hora é UMA linha
@@ -2518,3 +2497,55 @@ form.qb .qb-soltas .chip { cursor: var(--cur-hand, pointer); }
 .lista-itens { display: grid; gap: 4px; margin: 8px 0; max-height: 42vh; overflow: auto; }
 .lista-i { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: var(--rad); background: var(--panel); border: 1px solid var(--line); }
 .lista-i.ok { opacity: .6; text-decoration: line-through; }
+
+/* v10.5 telas mais limpas: SOBREVIVÊNCIA e AGENDA sem banner do topo; os banners de dentro um pouco maiores */
+#main[data-route="survival"] .vit-h, #main[data-route="agenda"] .vit-h { min-height: clamp(130px, 17vw, 230px); }
+/* v10.5 STATUS DO DIA solto (sem cartão, sem recolher) e DESAFIOS DA SEMANA pequenos, em 2 colunas */
+.status-solto { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 14px; }
+.wk-mini { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.wk-mini h3 { font: 9px/1.4 var(--f-pixel); color: var(--muted); margin: 0 0 8px; }
+.wk-mini h3 small { color: var(--c-premio); margin-left: 6px; }
+.wk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; }
+.wkm { position: relative; display: flex; justify-content: space-between; gap: 8px; font-size: 12px; padding: 3px 0 5px; opacity: .85; }
+.wkm b { font-weight: 700; color: var(--muted); }
+.wkm i { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--c-premio); border-radius: 2px; opacity: .6; }
+.wkm.ok { opacity: 1; } .wkm.ok b { color: var(--c-ok); } .wkm.ok i { background: var(--c-ok); }
+@media (max-width: 600px) { .wk-grid { grid-template-columns: 1fr; } }
+/* v10.5 FEIRA: as abas viraram os botões grandes (no lugar dos quadrinhos) e o preço do dia fica discreto no banner */
+.feira-tabs { display: grid !important; grid-template-columns: repeat(5, 1fr); gap: 8px; background: none !important; border: 0 !important; padding: 0 !important; }
+.feira-tabs button { padding: 12px 6px !important; border-radius: var(--rad) !important; border: 2px solid var(--line) !important; background: var(--panel) !important; color: var(--ink) !important; font: 700 13px/1.25 var(--f-mono) !important; letter-spacing: 0 !important; }
+.feira-tabs button.on { color: var(--ink) !important; border-color: var(--c-premio) !important; background: color-mix(in srgb, var(--c-premio) 18%, var(--panel)) !important; }
+@media (max-width: 600px) { .feira-tabs { grid-template-columns: repeat(3, 1fr); } .feira-tabs button { padding: 9px 3px !important; font-size: 11px !important; } }
+.vit-h .vit-fx { position: absolute; right: 14px; bottom: 12px; font: 11px/1 var(--f-pixel); color: #f6e7c8; opacity: .75; text-shadow: 1px 1px 0 #120d09; }
+.vit-h .vit-fx.caro { color: #f0b9a4; }
+
+/* v10.5 TRILHA DO DIA: ① MISSÕES → ② SOBREVIVÊNCIA → ③ AGENDA */
+.trilha { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; font: 700 12px/1.2 'Roboto Mono', monospace; }
+.trilha .tr-p { display: flex; align-items: center; gap: 6px; padding: 5px 10px 5px 6px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); color: var(--ink); text-decoration: none; opacity: .75; }
+.trilha .tr-p b { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--c-neutro); color: #fffaf1; font-size: 11px; }
+.trilha .tr-p small { display: block; font-weight: 400; font-size: 10px; opacity: .8; }
+.trilha .tr-p.cur { opacity: 1; border-color: var(--c-acao); box-shadow: 0 0 0 2px color-mix(in srgb, var(--c-acao) 25%, transparent); }
+.trilha .tr-p.cur b { background: var(--c-acao); }
+.trilha .tr-p.ok b { background: var(--c-ok); }
+.trilha .tr-seta { font-style: normal; opacity: .5; }
+.trilha .tr-fim { margin-left: auto; color: var(--c-ok); }
+.trilha-fim { display: flex; justify-content: center; margin: 18px 0 6px; }
+.trilha-fim .btn small { font-weight: 400; opacity: .85; margin-left: 4px; }
+@media (max-width: 600px) { .trilha .tr-p small { display: none; } .trilha .tr-p { padding: 4px 8px 4px 4px; } .trilha { gap: 4px; font-size: 11px; } }
+
+/* v10.5 janelas: PARADO ATÉ (só com PARADO) e APARECE NO MEU DIA EM (calendário de vários dias) */
+.ate-box[hidden], .dias-cal[hidden] { display: none; }
+.ate-sem.on, .dias-cal-btn.on { background: color-mix(in srgb, var(--c-neutro) 22%, var(--panel)); border-color: var(--c-neutro); }
+.dias-box { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dias-sel { display: flex; gap: 4px; flex-wrap: wrap; }
+.dias-cal { margin-top: 6px; }
+.dc-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; max-width: 360px; }
+.dc-grid > b { font: 700 10px/1 var(--f-mono); text-align: center; opacity: .6; padding: 2px 0; }
+.dc-d { display: block; position: relative; }
+.dc-d input { position: absolute; opacity: 0; pointer-events: none; }
+.dc-d span { display: grid; place-items: center; min-height: 34px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); font: 700 12px/1 var(--f-mono); cursor: var(--cur-hand, pointer); }
+.dc-d span small { font-size: 8px; font-weight: 400; opacity: .7; }
+.dc-d.hoje span { border-color: var(--c-acao); }
+.dc-d input:checked + span { background: var(--c-acao); color: #fffaf1; border-color: var(--c-acao); }
+.dc-d input:focus-visible + span { outline: 2px solid var(--c-acao); outline-offset: 1px; }
+.dc-d.off { min-height: 34px; }

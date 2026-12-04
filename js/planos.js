@@ -25,7 +25,7 @@ const dayName = (d) => (d === today() ? 'HOJE' : d === addDays(today(), 1) ? 'AM
 /** as tarefas abertas de um dia (com horário e sem), mais os rituais marcados pra ele */
 function dayItems(d) {
   const td = today(), hoje = d === td; // v9.0: HOJE também traz o que está atrasado (é do dia: precisa de um horário)
-  const tasks = R.openTasks(S).filter((t) => ((t.due && (hoje ? t.due <= d : t.due === d)) || (t.dias || []).includes(d)) && !R.waiting(S, t) && !t.mother); // v10.4: + os dias de trabalho (t.dias)
+  const tasks = R.openTasks(S).filter((t) => ((t.due && (hoje ? t.due <= d : t.due === d)) || (t.dias || []).includes(d)) && !R.waiting(S, t)); // v10.4: + os dias de trabalho (t.dias)
   const rits = (S.core.rituals || []).filter((r) => { const n = R.ritualStatus(r, td).next; return n && (hoje ? n <= d : n === d); });
   return { timed: tasks.filter(hourOf).sort((a, b) => toMin(hourOf(a)) - toMin(hourOf(b))), loose: tasks.filter((t) => !hourOf(t)), rits: rits.filter((r) => !r.at), ritsAt: rits.filter((r) => r.at) };
 }
@@ -65,7 +65,7 @@ export function diaCard(ui, shut = false) {
   const nowHM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const prox = d === td ? [...timed.map((t) => ({ h: hourOf(t), txt: clean(t.text) })), ...ritsAt.map((r) => ({ h: r.at, txt: '🔁 ' + r.name }))].filter((x) => toMin(x.h) >= toMin(nowHM)).sort((a, b) => toMin(a.h) - toMin(b.h))[0] : null;
   const sapoD = [...timed, ...loose].find((t) => t.prio);
-  const top = `<div class="dia-top"><div class="dia-prog"><b>✓ ${feitasD}/${totD}</b><span class="dia-bar"><i style="width:${totD ? Math.round((feitasD / totD) * 100) : 0}%"></i></span></div>${prox ? `<span class="dia-prox">⏭ <b>${esc(prox.h)}</b> ${esc(prox.txt.slice(0, 40))}</span>` : ''}${sapoD ? `<span class="dia-sapo">🐸 ${esc(clean(sapoD.text).replace(/[⭐🛡💰]/g, '').slice(0, 36))}</span>` : ''}<button type="button" class="btn sm" data-act="listas" title="Lista rápida: mercado, mala, o que levar… e manda pro WhatsApp">📝 LISTA</button><button type="button" class="btn sm" data-act="dia-png" data-d="${d}" title="Gera uma imagem do dia pra mandar no WhatsApp (no PC, baixa o arquivo)">📸 COMPARTILHAR</button></div>`;
+  const top = `<div class="dia-top"><div class="dia-prog"><b>✓ ${feitasD}/${totD}</b><span class="dia-bar"><i style="width:${totD ? Math.round((feitasD / totD) * 100) : 0}%"></i></span></div>${prox ? `<span class="dia-prox">⏭ <b>${esc(prox.h)}</b> ${esc(prox.txt.slice(0, 40))}</span>` : ''}${sapoD ? `<span class="dia-sapo">🐸 ${esc(clean(sapoD.text).replace(/[⭐🛡💰]/g, '').slice(0, 36))}</span>` : ''}<button type="button" class="btn sm" data-act="dia-png" data-d="${d}" title="Gera uma imagem do dia pra mandar no WhatsApp (no PC, baixa o arquivo)">📸 COMPARTILHAR</button></div>`;
   const body = `${nav}${top}<div class="dia-wrap"><div class="dia-grid rot-look">${rows}</div>
     <aside class="dia-mess" data-dia-mess="1"><header><b>🧺 BAGUNÇA DO DIA</b><small class="meta">${loose.length + rits.length ? `${loose.length + rits.length} sem horário: arraste pra uma hora${picked ? ' · <b>agora toque na hora (ou em AMANHÃ / FEITA)</b>' : ''}` : 'tudo encaixado. Trem bão!'}</small></header>
       <form class="addline" data-form="dia-add" data-d="${d}" autocomplete="off"><input class="inp" name="text" placeholder="+ o que fazer ${dayName(d) === 'HOJE' ? 'hoje' : 'nesse dia'} (Enter: o app pergunta a cor)" aria-label="Nova tarefa nesse dia"></form>
@@ -139,8 +139,8 @@ function travouHtml() {
       <button class="btn sm ghost" data-act="trav-nao" data-id="${t.id}" title="Tudo bem: fica onde está">🤷 NÃO QUIS</button></span></div>`).join('')}</div>`;
 }
 function planHtml() {
-  const td = today(), tm = addDays(td, 1), items = R.openTasks(S).filter((t) => t.due === tm && t.st !== 'wait' && !t.mother).sort((a, b) => (hourOf(a) || '99').localeCompare(hourOf(b) || '99'));
-  const left = R.openTasks(S).filter((t) => t.due && t.due <= td && t.st !== 'wait' && !t.mother);
+  const td = today(), tm = addDays(td, 1), items = R.openTasks(S).filter((t) => t.due === tm && t.st !== 'wait').sort((a, b) => (hourOf(a) || '99').localeCompare(hourOf(b) || '99'));
+  const left = R.openTasks(S).filter((t) => t.due && t.due <= td && t.st !== 'wait');
   // v9.4 (sugestão 11): RESUMO DA NOITE: o que você fez hoje, o que sobrou, e empurrar tudo que sobrou de uma vez
   const feitas = S.quests.tasks.filter((t) => t.st === 'done' && t.doneAt === td), xpHoje = R.idx(S).xpByDay[td] || 0;
   const resumo = `<div class="noite-res"><b>✓ Hoje: ${feitas.length} feita${feitas.length === 1 ? '' : 's'} · +${xpHoje} XP</b>${feitas.length ? `<small>${feitas.slice(0, 5).map((t) => esc(clean(t.text))).join(' · ')}${feitas.length > 5 ? ' …' : ''}</small>` : '<small>Amanhã é outro jogo.</small>'}</div>`;
@@ -164,7 +164,7 @@ export function maybePlanAsk() {
 let pcTab = 'hoje';
 function changeHtml() {
   const td = today(), tm = addDays(td, 1);
-  const list = R.openTasks(S).filter((t) => t.st !== 'wait' && !t.mother && t.due && (pcTab === 'hoje' ? t.due <= td : t.due === tm)).sort((a, b) => (a.due || '').localeCompare(b.due || '') || (hourOf(a) || '99').localeCompare(hourOf(b) || '99'));
+  const list = R.openTasks(S).filter((t) => t.st !== 'wait' && t.due && (pcTab === 'hoje' ? t.due <= td : t.due === tm)).sort((a, b) => (a.due || '').localeCompare(b.due || '') || (hourOf(a) || '99').localeCompare(hourOf(b) || '99'));
   const dot = (t, cor, c) => `<button class="pc-cor ${R.corOf(S, t) === cor ? 'on' : ''}" data-act="pc-cor" data-id="${t.id}" data-cor="${cor}" data-c="${c}" title="${R.COR_NAMES[cor]}"></button>`;
   return `<div class="planos">${quem('rosemia', 2, sorte(['Mudou o plano? Eu já tinha visto isso na bola de cristal.', 'O futuro mudou, menino. Arruma aqui que eu leio de novo.']))}<h2>🔀 mudança de planos</h2>
     <div class="seg" style="margin:6px 0 10px"><button class="${pcTab === 'hoje' ? 'on' : ''}" data-act="pc-tab" data-v="hoje">HOJE ${fmtDM(td)}</button><button class="${pcTab === 'amanha' ? 'on' : ''}" data-act="pc-tab" data-v="amanha">AMANHÃ ${fmtDM(tm)}</button></div>
@@ -215,7 +215,7 @@ export function extendPlanos(ACTIONS, FORMS) {
     'ag-dia': (d) => { const ui = window.__ui; if (!ui) return; ui.agDay = +d.dir === 0 ? 0 : (ui.agDay || 0) + +d.dir; window.__render?.(); },
     'plan-tomorrow': () => openPlanTomorrow(),
     'plan-ok': () => { A.stat('plan'); closeModal(); sfx('ready'); toast('🌙 Amanhã planejado. As cartas aprovam. Boa noite, sô.'); },
-    'plan-push-all': async () => { const td = today(), tm = addDays(td, 1), ids = R.openTasks(S).filter((t) => t.due && t.due <= td && t.st !== 'wait' && !t.mother).map((t) => t.id); let ok = 0; for (const id of ids) if (await setDue(id, tm)) ok++; toast(`🌙 ${ok} de ${ids.length} foram pra amanhã.`, 'good'); openPlanTomorrow(); },
+    'plan-push-all': async () => { const td = today(), tm = addDays(td, 1), ids = R.openTasks(S).filter((t) => t.due && t.due <= td && t.st !== 'wait').map((t) => t.id); let ok = 0; for (const id of ids) if (await setDue(id, tm)) ok++; toast(`🌙 ${ok} de ${ids.length} foram pra amanhã.`, 'good'); openPlanTomorrow(); },
     'plan-change': () => openPlanChange('hoje'),
     'pc-tab': (d) => { pcTab = d.v; redraw(); },
     'pc-cor': (d) => { A.setCor(d.id, d.cor); redraw(); },

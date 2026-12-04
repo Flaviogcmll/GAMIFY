@@ -17,7 +17,7 @@ const UNDO_LABEL = {
   cycleHabit: 'hábito', setHabit: 'hábito', updateHabits: 'hábitos', buyTaverna: 'compra', buyMystery: 'baú', buyFerreiro: 'forja', undoPurchase: 'compra desfeita', useItem: 'uso do item', confessItem: 'compra tardia',
   addGold: 'ouro', deleteGold: 'ouro apagado', saveShopItem: 'item da loja', deleteShopItem: 'item apagado', openSunday: 'baú de domingo',
   answerQuestion: 'diário', deleteJournal: 'página do diário', editJournal: 'página do diário', deleteBonus: 'bônus apagado', deleteSunday: 'baú apagado', setRule: 'regra', resetRules: 'regras', addSaving: 'guardei',
-  setWeekly: 'missões da semana', claudeApprove: 'sugestão do Claude', claudeReject: 'sugestão recusada', toBreakdown: 'enviar pro breakdown', unlinkTask: 'desvincular', addBoss: 'novo boss', deleteBoss: 'boss apagado', setVcat: 'custo da vila', resetVcat: 'vila', buildStart: 'obra', buildFinish: 'obra acelerada', buildMove: 'prédio movido', ensureVillage: 'vila', restDay: 'descanso', focusDone: 'foco', sosDone: 'SOS', ritualDone: 'ritual',
+  setWeekly: 'missões da semana', claudeApprove: 'sugestão do Claude', claudeReject: 'sugestão recusada', unlinkTask: 'desvincular', addBoss: 'novo boss', deleteBoss: 'boss apagado', setVcat: 'custo da vila', resetVcat: 'vila', buildStart: 'obra', buildFinish: 'obra acelerada', buildMove: 'prédio movido', ensureVillage: 'vila', restDay: 'descanso', focusDone: 'foco', sosDone: 'SOS', ritualDone: 'ritual',
   migrateKeep: 'migração', pushTomorrow: 'empurrar pra amanhã', pauseBoss: 'pausa do boss', resumeBoss: 'boss de volta', saveDuck: 'pato de borracha',
 };
 const snapNow = () => Object.fromEntries(UDOCS.map((d) => [d, JSON.stringify(S[d])]));
@@ -365,6 +365,9 @@ export function startup() {
       : h.id === 'selfcare' && /^SELF\s*CARE$/i.test(h.name) ? { ...h, name: 'AUTOCUIDADO' } : h);
     S.core.migrations.push('v10-habitos'); changedCore = true; S._epoch = (S._epoch || 0) + 1;
   }
+  if (!S.core.migrations.includes('v10-link-off')) { for (const t of q.tasks) for (const k of ['link', 'linked', 'mother']) if (k in t) { delete t[k]; changedQ = true; } for (const b of q.blocks) if ('src' in b) { delete b.src; changedQ = true; } S.core.migrations.push('v10-link-off'); changedCore = true; } // v10.5 (código limpo): as marcas das tarefas ligadas (saíram na v9.7) somem até do histórico
+  if (!S.core.migrations.includes('v10-semdata-off')) { for (const t of q.tasks) if ('semData' in t) { delete t.semData; changedQ = true; } S.core.migrations.push('v10-semdata-off'); changedCore = true; } // v10.5: o "SEM DATA de propósito" saiu (pedido do dono)
+  if (!S.core.migrations.includes('v10-ritual-lambe')) { for (const r of S.core.rituals || []) if (r.rs) r.lambeBase = r.rs; S.core.migrations.push('v10-ritual-lambe'); changedCore = true; } // v10.5: adiamentos antigos dos rituais não contam pro LAMBEHOMI (anistia)
   if (ensureBosses()) changedQ = true; // v9.9: bloco nos BOSSES sem boss (mandado pra lá antes) ganha o boss dele
   if (!S.core.migrations.includes('v9-tres-off')) { delete S.core.tres; S.core.migrations.push('v9-tres-off'); changedCore = true; } // v9.9: o AS 3 DO DIA saiu (pedido do dono: usar os marcadores que já existem)
   // (v9-subdue, a herança do prazo do bloco, foi desfeita na v9.3: ver v9-subdue-off acima)
@@ -493,8 +496,7 @@ function syncLists() {
     // v9.5 (pedido do dono): a COR sai do PRAZO, sozinha (PARADO e AGUARDANDO são escolha sua e ficam)
     if (R.isOpen(t) && t.color !== 'black') { const c = R.autoCor(S, t.due, td); if ((t.color || '') !== c) { if (c) t.color = c; else delete t.color; changed = true; } }
     if (t.block) continue;
-    // tarefa da lista ligada a um bloco que está "só aguardando": ela também espera, então mora em AGUARDANDO
-    const k = R.isOpen(t) || t.st === 'sent' ? (t.link && blk.get(t.link)?.st === 'wait' ? 'wait' : R.listOf(t, td)) : R.AREAS[t.area] ? t.area : R.AREA_FROM_OLD[t.area] || 'sem';
+    const k = R.isOpen(t) || t.st === 'sent' ? R.listOf(t, td) : R.AREAS[t.area] ? t.area : R.AREA_FROM_OLD[t.area] || 'sem';
     if (t.area !== k) { t.area = k; changed = true; }
   }
   return { changed, released, voltou };
@@ -591,18 +593,15 @@ function checkBlock(id, d) {
     S._closedBlock = b;
     const boss = S.quests.bosses.find((x) => x.block === id && x.st !== 'done'); // v4: fechar o bloco do boss = boss resolvido
     if (boss) { Object.assign(boss, { st: 'done', doneAt: d, auto: true }); S._bossDown = boss; }
-    const src = b.src && T(b.src); // v4: tarefa da lista ligada a este bloco conclui junto (sem XP: o XP é o do bloco)
-    if (src && src.st !== 'done') Object.assign(src, { st: 'done', doneAt: d, xp: 0, linked: true });
   }
 }
 function reopenBlock(b) {
   b.st = '';
+  delete b.canceled;
   delete b.doneAt;
   delete b.xp;
   const boss = S.quests.bosses.find((x) => x.block === b.id && x.st === 'done' && x.auto);
   if (boss) { boss.st = ''; delete boss.doneAt; delete boss.auto; }
-  const src = b.src && T(b.src);
-  if (src?.linked) { src.st = ''; delete src.doneAt; delete src.xp; delete src.linked; }
 }
 
 function addLoot(t, d) {
@@ -652,7 +651,7 @@ function removeLoot(t) {
 
 /** v6.4: CONCLUIR TUDO de um bloco (um commit só; o bloco fecha sozinho se era o que faltava) */
 export function doneAll(blockId) {
-  const list = S.quests.tasks.filter((t) => t.block === blockId && R.isOpen(t) && !t.linked && !(t.link && B(t.link) && B(t.link).st !== 'done'));
+  const list = S.quests.tasks.filter((t) => t.block === blockId && R.isOpen(t));
   if (!list.length) return;
   S._closedBlock = null; S._bossDown = null;
   return commit(['quests'], () => {
@@ -662,10 +661,22 @@ export function doneAll(blockId) {
     return { msg: `✓ ${n} tarefa(s) concluída(s) de uma vez.`, feedback: { closedBlock: S._closedBlock, boss: S._bossDown || undefined, parada } };
   }, { label: 'concluir tudo do bloco' });
 }
+/** v10.5 (pedido do dono): CANCELAR o bloco inteiro. As tarefas abertas viram canceladas e o bloco fecha SEM XP (b.canceled).
+ *  Um commit só: o ↩ desfaz tudo. BOSS não cancela por aqui (tire dos BOSSES antes). */
+export function cancelBlock(blockId) {
+  const b = B(blockId);
+  if (!b || b.st === 'done' || b.group === 'bs') return;
+  return commit(['quests'], () => {
+    const d = today(); let n = 0;
+    for (const t of S.quests.tasks) if (t.block === b.id && (R.isOpen(t) || t.st === 'sent')) { t.st = 'cancel'; t.cancelAt = d; n++; }
+    Object.assign(b, { st: 'done', doneAt: d, xp: 0, canceled: true });
+    return { msg: `✕ "${R.blockName(b)}" cancelado${n ? ` (${n} tarefa${n > 1 ? 's' : ''} junto)` : ''}. Dá pra desfazer no ↩.` };
+  }, { label: 'cancelar bloco' });
+}
 /** v7.1: concluir VÁRIAS de uma vez (Shift + clique no PC, segurar e arrastar no celular, ≡ CONCLUIR TUDO). Um commit só: o ↩ desfaz tudo.
  *  Pula as que só podem ser concluídas em outro lugar (tarefa-mãe de bloco aberto, subtarefa que veio do BREAKDOWN). */
 export function doneMany(ids) {
-  const list = [...new Set(ids)].map(T).filter((t) => t && R.isOpen(t) && !t.linked && !(t.link && B(t.link) && B(t.link).st !== 'done'));
+  const list = [...new Set(ids)].map(T).filter((t) => t && R.isOpen(t));
   if (!list.length) return { error: 'Nenhuma dessas dá pra concluir daqui.' };
   S._closedBlock = null; S._bossDown = null;
   return commit(['quests'], () => {
@@ -678,9 +689,6 @@ export function doneMany(ids) {
 export function toggleDone(id, at) {
   const t = T(id);
   if (!t) return;
-  const lb = t.link && B(t.link);
-  if (lb && !t.linked && lb.st !== 'done') return { error: '🔗 Esta tarefa é um bloco em outra janela: conclua as subtarefas lá (toque na bolinha pra ir).' };
-  if (t.linked) return { error: '🔗 Veio do BREAKDOWN: reabra a subtarefa lá.' };
   S._closedBlock = null; S._bossDown = null;
   return commit(['quests'], () => {
     if (t.st === 'done' || t.st === 'sent') { uncompleteTask(t); return { msg: null }; }
@@ -722,8 +730,6 @@ export function setStatus(id, st) {
 }
 
 /** custo de EMPURRAR o prazo de uma tarefa: 1ª vez RESCHED XP, depois dobra (até RESCHED_CAP vezes). Antecipar ou dar prazo novo não custa. */
-/** tarefa da lista ligada a um bloco do BREAKDOWN: o prazo é um só (a tarefa manda, o bloco acompanha) */
-function syncLink(t) { const lb = t?.link && B(t.link); if (lb) lb.due = t.due || null; }
 export function reschedBase(t, newDue) {
   if (!t || !t.due || (newDue && newDue <= t.due)) return 0; // v9.9: tirar o prazo (newDue vazio) conta como adiar: vira TREM e junta mosca, igual remarcar
   if (t.dueSet === today()) return 0; // v8.8 (pedido do dono): acabou de pôr o prazo hoje e mudou no mesmo dia = não paga
@@ -772,7 +778,7 @@ export function updateTask(id, patch) {
     }
     Object.assign(t, patch);
     if (!t.due) t.due = null;
-    syncLink(t);
+   
   });
 }
 
@@ -780,7 +786,6 @@ export function deleteTask(id) {
   return commit(['quests'], () => {
     const kill = new Set([id, ...S.quests.tasks.filter((x) => x.parent === id).map((x) => x.id)]);
     const t = T(id);
-    if (t?.link) { const lb = B(t.link); if (lb) delete lb.src; }
     S.quests.tasks = S.quests.tasks.filter((x) => !kill.has(x.id));
     if (t?.block) checkBlock(t.block, today());
     for (const d of Object.keys(S.core.missions || {})) S.core.missions[d] = S.core.missions[d].filter((x) => !kill.has(x));
@@ -884,11 +889,6 @@ export function breakGoal(blockId, { pronto = '', why = '', marcos = [], passos 
     return { feedback: { quebrou: { block: b, marcos: ids.length } } };
   });
 }
-/** v10.2 (pedido do dono): "SEM DATA de propósito". A tarefa sem prazo que você DECIDIU deixar assim não chama mosca; a esquecida chama. */
-export function setSemData(id, on = true) {
-  const t = T(id); if (!t) return;
-  return commit(['quests'], () => { if (on) { t.semData = true; delete t.liberada; } else delete t.semData; });
-}
 export function updateBlock(id, patch) {
   const b = B(id);
   if (!b) return;
@@ -900,9 +900,6 @@ export function updateBlock(id, patch) {
 }
 export function deleteBlock(id) {
   return commit(['quests'], () => {
-    const sb = B(id)?.src && T(B(id).src);
-    if (sb?.mother) S.quests.tasks = S.quests.tasks.filter((t) => t !== sb); // a tarefa-mãe criada sozinha vai junto
-    else if (sb) { delete sb.link; delete sb.linked; }
     S.quests.blocks = S.quests.blocks.filter((b) => b.id !== id);
     S.quests.tasks = S.quests.tasks.filter((t) => t.block !== id);
   });
@@ -922,8 +919,6 @@ export function mergeBlockInto(srcId, dstId) {
       if (!/^\s*(↳|>)/.test(t.text)) t.text = '↳ ' + t.text;
       if (dst.due && t.due && t.due > dst.due) t.due = dst.due;
     }
-    const sb = src.src && T(src.src);
-    if (sb?.mother) S.quests.tasks = S.quests.tasks.filter((t) => t !== sb); else if (sb) { delete sb.link; delete sb.linked; }
     S.quests.blocks = S.quests.blocks.filter((b) => b.id !== src.id);
     return { msg: `↘ "${src.title}" virou subtarefa de "${dst.title}".` };
   }, { label: 'juntar blocos' });
@@ -1076,16 +1071,14 @@ const APP_FEITOS = [
   'tmx663sz3mp6e', 'tmx50yrd3gdnv', 'tmx50zicmsf1i',
   // v10.4
   'tmx7rn47ftd1l', 'tmx7ru626dvwy', 'tmx7rxfjhizbe', 'tmx7s0dlfh7v6', 'tmx7shjt8p6v3', 'tmx7solc1okhu', 'tmx7uxmqfdkcx',
+  // v10.5
+  'tmx8b1gdtfffd', 'tmx8b3lwcp9eg', 'tmx8b90ln1g2b', 'tmx8bb2y1ulz4', 'tmx8bgcnuui20', 'tmx8bglp7gvgc', 'tmx8bhyld0sm1', 'tmx8bqcm2g2um', 'tmx8brggmrtxy', 'tmx8btym1m9e4', 'tmx8bvys2g0d1', 'tmx8bw6a09k2e', 'tmx8bz5k8a7p9', 'tmx8c6q5042yu',
 ];
 /** v9.9: todo bloco na janela BOSSES tem o boss dele (antes, mandar um bloco pra lá não fazia ele aparecer). Roda dentro de um commit. */
 function ensureBosses() {
   let n = 0;
   for (const b of S.quests.blocks) if (b.group === 'bs' && b.st !== 'done' && !S.quests.bosses.some((x) => x.block === b.id)) { S.quests.bosses.push({ id: uid('b'), text: b.title, xp: R.C.XP_BOSS, st: '', ord: b.ord || maxOrd() + 1, block: b.id }); n++; }
   return n;
-}
-export function unlinkTask(id) {
-  const t = T(id);
-  if (t?.link) commit(['quests'], () => { const b = B(t.link); if (b) delete b.src; delete t.link; delete t.linked; });
 }
 
 // ───────────────────────── HÁBITOS ─────────────────────────
@@ -1131,7 +1124,7 @@ export function ritualDone(rid, at) {
     S.core.ritualLog.push({ id: uid('rl'), rid, date: td, xp: R.ritualXp(r), prevLast: r.last || null });
     r.last = td;
     delete r.plan; // feito: o dia marcado já cumpriu o papel
-    delete r.rs; // v9.5: fez = as moscas vão embora
+    delete r.rs; delete r.lambeBase; // v9.5: fez = as moscas vão embora
   }, { at });
 }
 export function ritualUndo(rid) {
@@ -1199,7 +1192,7 @@ export function planRitual(id, date) {
   const r = S.core.rituals.find((x) => x.id === id);
   if (!r) return;
   const before = R.ritualStatus(r).next; // v9.5: empurrar o ritual pra depois junta uma mosca (zera quando faz)
-  return commit(['core'], () => { if (date && before && date > before) r.rs = (r.rs || 0) + 1; if (date) r.plan = date; else delete r.plan; return { msg: date ? `📅 ${r.name}: marcado.` : `${r.name}: dia desmarcado.` }; });
+  return commit(['core'], () => { if (date && before && date > before) r.rs = (r.rs || 0) + 1; if (date) r.plan = date; else delete r.plan; return { msg: !date ? `${r.name}: dia desmarcado.` : R.ritPush(r) >= R.LAMBE_RS ? `🐺 ${r.name}: ${r.rs}º adiamento. O LAMBEHOMI marcou esse ritual: se atrasar, vem a PRAGA.` : `📅 ${r.name}: marcado.` }; });
 }
 /** REVISADO de uma lista do QUESTS (selo de 2 dias) */
 export function reviewList(k) {
@@ -1317,7 +1310,7 @@ export function applyPlan(plan) {
       const t = T(p.id); if (!t) continue;
       const b = reschedBase({ ...t, due: p.from ?? t.due }, p.to);
       if (!p.from) t.dueSet = today(); // v8.8: ganhou prazo hoje: mudar hoje é de graça
-      t.due = p.to; syncLink(t);
+      t.due = p.to;
       if (b && free) { free = false; useFree(); t.rs = (t.rs || 0) + 1; if (t.rs >= R.LAMBE_RS) t.lambe = true; /* v10.2: só a 4ª remarcação feita daqui pra frente chama o LAMBEHOMI */ } else if (b) pids.push(chargeResched(t, b));
     }
     S.core.lastPlan = plan.map((p) => ({ id: p.id, from: p.from, to: p.to }));
@@ -1328,7 +1321,7 @@ export function applyPlan(plan) {
 export function undoPlan() {
   const plan = S.core.lastPlan || [], pids = new Set(S.core.lastPlanPids || []);
   return commit(['quests', 'core', 'loja'], () => {
-    for (const p of plan) { const t = T(p.id); if (t && t.due === p.to) { t.due = p.from || null; syncLink(t); if (pids.size && t.rs) t.rs -= 1; } }
+    for (const p of plan) { const t = T(p.id); if (t && t.due === p.to) { t.due = p.from || null; if (pids.size && t.rs) t.rs -= 1; } }
     S.loja.purchases = S.loja.purchases.filter((x) => !pids.has(x.id));
     delete S.core.lastPlan; delete S.core.lastPlanPids;
     return { msg: `↺ ${plan.length} prazo(s) voltaram como estavam${pids.size ? ' e o XP foi devolvido' : ''}.` };
@@ -1390,13 +1383,12 @@ export function setCat(id, cat) {
 export function setCor(id, cor, before) {
   const t = T(id); if (!t) return;
   return commit(['quests'], () => {
-    const lb = t.link && B(t.link), color = R.COR_COLOR[cor];
-    if (cor === 'wait') { if (R.isOpen(t)) t.st = 'wait'; if (lb && lb.st !== 'done') lb.st = 'wait'; }
+    const color = R.COR_COLOR[cor];
+    if (cor === 'wait') { if (R.isOpen(t)) t.st = 'wait'; }
     else {
       if (t.st === 'wait') { t.st = ''; delete t.who; delete t.dep; }
-      if (lb && lb.st === 'wait') lb.st = '';
-      if (lb) lb.color = color || lb.color; else if (color) t.color = color; else delete t.color;
-      if (cor === 'urg' && !t.due) { t.due = today(); syncLink(t); }
+      if (color) t.color = color; else delete t.color;
+      if (cor === 'urg' && !t.due) { t.due = today(); }
       if (t.due && t.due <= today()) t.autoUrg = t.due; // tirou de URGENTE de propósito: não volta sozinha hoje
     }
     const bt = before && T(before);
@@ -1529,7 +1521,7 @@ export function dropTask(id, { area, block, before }) {
       if (cost) chargeResched(t, cost);
       if (free) { useFree(); t.rs = (t.rs || 0) + 1; if (t.rs >= R.LAMBE_RS) t.lambe = true; /* v10.2: só a 4ª remarcação feita daqui pra frente chama o LAMBEHOMI */ }
       if (area === 'wait') { if (R.isOpen(t)) t.st = 'wait'; }
-      else { if (t.st === 'wait') { t.st = ''; delete t.who; delete t.dep; } t.due = nd; syncLink(t); }
+      else { if (t.st === 'wait') { t.st = ''; delete t.who; delete t.dep; } t.due = nd; }
     }
     const moving = [t, ...S.quests.tasks.filter((k) => k.parent === t.id).sort((a, b) => a.ord - b.ord)];
     const target = before ? T(before) : null;
@@ -1647,8 +1639,8 @@ export function endTrip(texts = []) {
     fillTrip(addDays(td, -1));
     let moved = 0;
     if (days) {
-      for (const t of S.quests.tasks) if (R.isOpen(t) && t.due && t.due >= tr.from && t.due < td) { t.due = addDays(t.due, days); syncLink(t); moved++; }
-      for (const b of S.quests.blocks) if (b.st !== 'done' && !b.src && b.due && b.due >= tr.from && b.due < td) b.due = addDays(b.due, days);
+      for (const t of S.quests.tasks) if (R.isOpen(t) && t.due && t.due >= tr.from && t.due < td) { t.due = addDays(t.due, days); moved++; }
+      for (const b of S.quests.blocks) if (b.st !== 'done' && b.due && b.due >= tr.from && b.due < td) b.due = addDays(b.due, days);
       S.core.trips = [...(S.core.trips || []), { from: tr.from, to: addDays(td, -1) }].slice(-20);
     }
     delete S.core.trip;
@@ -1897,13 +1889,13 @@ export function markMigrated() {
 export function migrateKeep(id, due) {
   const t = T(id);
   if (!t) return;
-  return commit(['quests'], () => { t.mig = R.ym(); if (!t.due && due) t.due = due; syncLink(t); });
+  return commit(['quests'], () => { t.mig = R.ym(); if (!t.due && due) t.due = due; });
 }
 /** F) empurra pra amanhã, SEM custo, as tarefas que passaram do limite de HOJE (planejar não é remarcar) */
 export function pushTomorrow(ids) {
   const td = today(), tm = addDays(td, 1), list = ids.map(T).filter((t) => t && R.isOpen(t) && t.due === td);
   if (!list.length) return;
-  return commit(['quests'], () => { for (const t of list) { t.due = tm; syncLink(t); } return { feedback: { msg: `📅 ${list.length} tarefa(s) foram pra AMANHÃ, sem custo.` } }; });
+  return commit(['quests'], () => { for (const t of list) { t.due = tm; } return { feedback: { msg: `📅 ${list.length} tarefa(s) foram pra AMANHÃ, sem custo.` } }; });
 }
 /** H) pausa o boss até `until` (máx. 14 dias): os prazos das subtarefas andam junto, sem custo */
 export function pauseBoss(id, until) {

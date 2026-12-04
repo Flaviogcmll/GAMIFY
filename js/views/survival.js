@@ -2,10 +2,9 @@
 import { S } from '../store.js';
 
 import * as R from '../rules.js';
-import { tiles } from '../telas.js';
 import { esc, today, fmtDM, DOW, addDays, weekStart, range, weekday, lightNow } from '../util.js';
-import { pbar, segBar, statusChips } from '../ui.js';
-import { reflexaoBanner, resumoSemana } from './extras.js';
+import { statusChips } from '../ui.js';
+import { reflexaoBanner } from './extras.js';
 import { vitrine } from '../elenco.js';
 import { moscasHtml } from '../moscas.js';
 import { rotinaBody } from './rotina.js';
@@ -47,36 +46,27 @@ function grid(ui) {
     <div class="grid2w"><table class="hg"><thead><tr><th></th>${head}<th></th></tr></thead><tbody>${body}
       <tr><th class="hn dim">XP DO DIA</th>${xpRow}<td></td></tr><tr><th class="hn dim">STATUS <span class="meta">(toque)</span></th>${stRow}<td></td></tr></tbody></table></div>
     <div class="hleg" title="Toque na casinha: ✓ fiz → – folga → vazio"><span class="chip soon">✓ fez</span><span class="chip late">✕ falhou</span><span class="chip calm">🛡 perdoada</span><span class="chip">🔥 sequência · 🏆 recorde</span></div>
-  <div class="wk-split">${weekCard(today(), ui, true)}${resumoSemana()}</div>` }); // v8.6: DESAFIOS na metade, RESUMO DA SEMANA ao lado
+  ${weekCard(today(), ui)}` }); // v10.5 (pedido do dono): o RESUMO DA SEMANA saiu; os DESAFIOS ficaram pequenos, em duas colunas
 }
 
 export function viewSurvival(ui) {
   const td = today();
   const st = R.dayStatus(S, td);
-  let perfectRun = 0;
-  for (let d = addDays(td, -1); R.isPerfect(S, d); d = addDays(d, -1)) perfectRun++;
-  if (R.isPerfect(S, td)) perfectRun++;
   return `<div class="page-title"><div><h1><em>sobrevivência</em>.</h1></div></div>
     <div class="page-actions"><button class="btn" data-act="rest-day">🏕 DESCANSO HOJE</button><button class="btn ${R.tripNow(S) ? 'pri' : ''}" data-act="trip" title="Viagem ou visitas: congela o jogo enquanto você está fora">✈ ${R.tripNow(S) ? 'VOLTEI' : 'VIAGEM'}</button><button class="btn" data-act="edit-habits">✎ HÁBITOS</button><button class="btn" data-act="revisao" title="Domingo, 10 minutos: arquivar, esvaziar a caixa de entrada, escolher as 3 missões e planejar a segunda">🧭 REVISÃO DA SEMANA</button></div> <!-- v7.7: os botões vêm antes dos quadrinhos -->
-    ${tiles([
-      { label: '🌟 Perfeitos seguidos', value: perfectRun, tone: 'ok', tip: 'Dias seguidos com todos os hábitos feitos' },
-      { label: '✓ Hábitos hoje', value: `${R.countX(S, td)}/${S.core.habits.length}`, tone: 'ok' },
-      { label: '✨ XP hoje', value: S.marks.days[td]?.xp || 0, cls: 'gold', tone: 'premio', tip: `Multiplicador dos hábitos hoje: x${st.habitMult.toFixed(2).replace('.', ',')}` },
-    ])}
-    <div class="card status-sv"><header><h2 title="Toque num status pra ver o que é e como resolver">🎭 Status do dia</h2></header><div class="status-line">${statusChips(st, R.alerts(S, td)) || '<span class="meta">nenhum buff nem debuff hoje.</span>'}</div></div>
+    <div class="status-solto" title="Toque num status pra ver o que é e como resolver">${statusChips(st, R.alerts(S, td)) || '<span class="meta">🎭 nenhum buff nem debuff hoje.</span>'}</div>
     ${grid(ui)}${ritualsMini(td)}${vitrine({ k: 'c:survival:rotina', v: 'rotina', title: '🕰 ROTINA', sub: 'A semana-tipo hora a hora, o que fazer agora e o que vem depois.', topo: topoOf('rotina'), host: ['tia-mia', 3, 'TIA MIA e a lida de todo dia'], shut: isCollapsed('c:survival:rotina'), body: rotinaBody(ui) })}
     ${reflexaoBanner()}`;
 }
 
-/** v7.4: os DESAFIOS DA SEMANA moram DENTRO da janela SEMANA (inside = sem cartão próprio) */
-function weekCard(td, ui, inside = false) {
+/** v10.5 (pedido do dono): DESAFIOS DA SEMANA pequenos e discretos, em duas colunas (dentro da janela HÁBITOS) */
+function weekCard(td, ui) {
   const ws = addDays(weekStart(td), (ui.hweek || 0) * 7), wc = R.weekChallenges(S, ws, td), g = R.dailyGoal(S), wm = R.weeklyMissions(S, td);
   const xpd = R.idx(S).xpByDay, hit = range(ws, 7).filter((d) => d <= td && (xpd[d] || 0) >= g.goal).length;
-  return `<div class="${inside ? 'wk-ch' : 'card c12'}"><${inside ? 'h3' : 'header><h2'} title="Os 5 desafios = 🏆 semana LENDÁRIA (+50 XP). Semana passada lendária = 👑 +25% nos hábitos.">🏆 Desafios da semana</${inside ? 'h3' : 'h2></header'}>
-    <div class="bars">${wc.list.map((c) => c.key === 'prazo'
-      ? `<div class="bar-row"><span>${c.icon} ${c.name}</span><b class="num ${c.done ? 'good' : ''}" style="font-size:8px">${c.done ? '✓ +50' : esc(c.live || '—')}</b>${segBar(wc.dueTotal ? wc.dueOk / wc.dueTotal : 0, c.done ? 'good sm' : 'sm')}</div>`
-      : pbar(`${c.icon} ${c.name} · +${c.xp}`, c.value, c.goal)).join('')}${pbar('🏆 LENDÁRIA · +50', wc.n, 5)}
-      ${pbar('🔥 Dias batendo a meta (' + g.goal + ' XP)', hit, 5)}${pbar('📌 Missões da semana', wm.done, 3)}</div></div>`;
+  const item = (nome, v, goal, done, txt) => `<div class="wkm ${done ? 'ok' : ''}"><span>${nome}</span><b>${txt ?? `${v}/${goal}`}</b><i style="width:${goal ? Math.min(100, Math.round((v / goal) * 100)) : 0}%"></i></div>`;
+  const rows = [...wc.list.map((c) => (c.key === 'prazo' ? item(`${c.icon} ${c.name}`, wc.dueOk, wc.dueTotal, c.done, c.done ? '✓' : c.live || '—') : item(`${c.icon} ${c.name}`, c.value, c.goal, c.value >= c.goal))),
+    item('🔥 Dias na meta', hit, 5, hit >= 5), item('📌 Missões da semana', wm.done, 3, wm.done >= 3)];
+  return `<div class="wk-mini" title="Os 5 desafios = 🏆 semana LENDÁRIA (+50 XP). Semana passada lendária = 👑 +25% nos hábitos."><h3>🏆 desafios da semana <small>${wc.n}/5${wc.n >= 5 ? ' · LENDÁRIA' : ''}</small></h3><div class="wk-grid">${rows.join('')}</div></div>`;
 }
 
 const RIT_ICON = { pessoa: '👥', rotina: '🔁', trabalho: '💼' };
