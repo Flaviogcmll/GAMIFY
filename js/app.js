@@ -6,6 +6,8 @@ import { extendQuebrar } from './quebrar.js';
 import { showParada } from './bau.js';
 import { maybeDiaShare } from './engrenagem.js';
 import { extendLista } from './lista.js';
+import { ateField, diasField, ligarCampos } from './campos.js';
+import { extendTrilha, trilhaTopo, trilhaFim, marcar as trilhaMarca } from './trilha.js';
 import { maybeFazedor, extendFazedor } from './fazedor.js';
 import { vilaReage, vilaViva } from './vila.js';
 import { checkAvisos } from './planos.js';
@@ -155,7 +157,8 @@ function render() {
   try { pragaPaint(); banners.push(pragaBanner()); } catch (err) { console.error(err); }
   const y = scrollY, refocus = captureFocus(), sideY = $main.querySelector('.side')?.scrollTop || 0, redraft = captureDrafts();
   let bodyHtml;
-  try { bodyHtml = sceneBanner(cur, ui) + ROUTES.find((r) => r[0] === cur)[3](ui); } catch (err) {
+  $main.dataset.route = cur; // v10.5: o CSS sabe em que aba está
+  try { trilhaMarca(cur); bodyHtml = trilhaTopo(cur) + sceneBanner(cur, ui) + ROUTES.find((r) => r[0] === cur)[3](ui) + trilhaFim(cur); } catch (err) {
     console.error(err);
     bodyHtml = `<div class="banner bad"><b>Erro ao desenhar esta aba:</b> ${esc(String(err?.message || err))}<br><small>${esc(String(err?.stack || '').split('\n').slice(1, 4).join(' · '))}</small><br>Recarregue com Ctrl+Shift+R. Se continuar, me mande esta mensagem.</div>`;
   }
@@ -263,7 +266,7 @@ document.addEventListener('change', async (e) => { // arquivo de backup escolhid
 });
 const PX_SEL = 'h1,h2,h3,.btn,.px,.tabs a,.chip,.lv,.coin small,.rar,.band,.seg button,.stat small,label.lbl,.hab .hn,.bottom a,.logo,.item .ip,.k,.timer-chip,.ftab th,.tl th,.rot th,.medal .mn';
 const plain = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-const ACT_TIP = { check: 'Marcar como feita', 'edit-task': 'Abrir a tarefa', 'edit-block': 'Abrir o bloco', 'edit-boss': 'Abrir o boss', jump: 'Ir até a tarefa', explain: 'O que é isso? Toque pra ver', del: 'Apagar', close: 'Fechar', 'to-breakdown': 'Mandar pra uma janela', 'go-block': 'Ir até o bloco', habit: 'Toque: ✓ fiz → − folga → vazio', collapse: 'Recolher ou abrir', 'rot-cell': 'Escrever o que fazer nesse horário', 'day-status': 'Ver os buffs e debuffs desse dia' };
+const ACT_TIP = { check: 'Marcar como feita', 'edit-task': 'Abrir a tarefa', 'edit-block': 'Abrir o bloco', 'edit-boss': 'Abrir o boss', jump: 'Ir até a tarefa', explain: 'O que é isso? Toque pra ver', del: 'Apagar', close: 'Fechar', 'go-block': 'Ir até o bloco', habit: 'Toque: ✓ fiz → − folga → vazio', collapse: 'Recolher ou abrir', 'rot-cell': 'Escrever o que fazer nesse horário', 'day-status': 'Ver os buffs e debuffs desse dia' };
 function tips(root) {
   for (const el of root.querySelectorAll('[data-act], button, .chip')) {
     if (el.title) continue;
@@ -344,7 +347,7 @@ function rebuildText(text, { star, home, money, xp, kind }) {
   return t.trim();
 }
 // v9.5 (pedido do dono): a COR vem do PRAZO sozinha. Na janela só dá pra escolher AUTOMÁTICA, AGUARDANDO ou PARADO
-const swatches = (cur, withNone = false, due = null) => { void withNone; const auto = R.autoCor(S, due), nm = { red: 'PRA HOJE', yellow: 'ESSA SEMANA', green: 'MAIS PRA FRENTE', '': 'SEM PRAZO' }[auto], tone = { red: 'urg', yellow: 'atencao', green: 'ok', '': 'none' }[auto];
+const swatches = (cur, due = null) => { const auto = R.autoCor(S, due), nm = { red: 'PRA HOJE', yellow: 'ESSA SEMANA', green: 'MAIS PRA FRENTE', '': 'SEM PRAZO' }[auto], tone = { red: 'urg', yellow: 'atencao', green: 'ok', '': 'none' }[auto];
   const k0 = cur === 'wait' || cur === 'black' ? cur : '';
   return `<div class="swatches">${[['', `AUTOMÁTICA: ${nm}`, tone, 'A cor sai do prazo: hoje ou atrasada PRA HOJE, até 7 dias ESSA SEMANA, depois MAIS PRA FRENTE'], ['wait', 'AGUARDANDO', 'espera', 'Depende de outra pessoa ou de outra coisa'], ['black', 'PARADO', 'neutro', 'Parado de propósito']].map(([k, n, tn, tip]) => `<label class="csw" title="${tip}"><input type="radio" name="color" value="${k}" ${k0 === k ? 'checked' : ''}><i data-tone="${tn}"></i><span>${n}</span></label>`).join('')}</div>`; };
 /** marcador redondo (checkbox ou radio) com legenda ao passar o mouse */
@@ -364,7 +367,7 @@ function editTask(id) {
     <textarea class="inp mtitle" id="t-text" name="text" rows="2" aria-label="Texto" autofocus>${esc(t.text.replace(MARK_RE.star, '').replace(MARK_RE.home, '').replace(MARK_RE.xp, '').replace(/💰/g, '$').replace(/^(⚔|↳|>)\s*/, '').trim())}</textarea>${(t.pragaLog || []).length ? `<p class="meta" title="Motivos que você escreveu ao remarcar um TREM TRAPAIADO">🐛 ${t.pragaLog.map((x) => `${esc(x.d.slice(8))}/${esc(x.d.slice(5, 7))}: ${esc(x.why)}`).join(' · ')}</p>` : ''}
     <div class="msplit">
       <div><label class="lbl">Status</label><div class="pills">${[['', '○ ABERTA', 'Ainda por fazer'], ['done', '✓ FEITA', 'Concluída (ganha o XP)'], ['cancel', '✕ CANCELADA', 'Não vale mais: sem XP e sem punição']].map(([k, n, tip]) => `<button type="button" class="pill ${st === k ? 'on' : ''}" data-act="set-status" data-id="${id}" data-st="${k}" title="${tip}"><span>${n}</span></button>`).join('')}</div></div>
-      <div><label class="lbl">Cor</label>${swatches(color, true, t.due)}</div></div>
+      <div><label class="lbl">Cor</label>${swatches(color, t.due)}</div></div>
     ${t.block ? '' : `<label class="lbl" for="t-cat">Assunto <span class="meta">· o grupo dela na TODAS (sem assunto = CAIXA DE ENTRADA)</span></label><select class="inp" id="t-cat" name="cat">${R.assuntos(S).map(([k, n]) => `<option value="${k}" ${R.catOf(S, t) === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`}
     <div class="waitbox"><label class="lbl" for="t-who">⏳ Aguardando quem ou o quê</label><div class="row">
       <input class="inp grow" id="t-who" name="who" value="${esc(t.who || '')}" list="who-list" placeholder="PREFEITURA, CLIENTE, FULANO…" autocomplete="off"><datalist id="who-list">${R.people(S).map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
@@ -372,9 +375,9 @@ function editTask(id) {
     <label class="lbl" for="t-due">Prazo <span class="meta">· ⏰ horário (opcional: aparece no MEU DIA da AGENDA)</span></label><div class="row"><input class="inp" type="date" id="t-due" name="due" value="${t.due || ''}" style="width:auto"><input class="inp" type="time" name="at" value="${esc(t.at || '')}" style="width:auto" aria-label="Horário">
       ${[['HOJE', td], ['AMANHÃ', addDays(td, 1)], ['+3', addDays(td, 3)], ['PRÓX. SEG', nextMon], ['SEM', '']].map(([n, d]) => `<button type="button" class="pill" data-act="due-quick" data-d="${d}"><span>${n}</span></button>`).join('')}
       ${t.due ? `<span class="minfo" title="${t.due < td ? `Atrasada: concluir agora paga ${Math.round(Math.max(R.C.LATE_MIN, 1 - R.C.LATE_DAY * diffDays(t.due, td)) * 100)}% do XP. ` : ''}Empurrar o prazo custa ${A.reschedBase({ ...t, due: '0' }, '9')} XP${A.freeResched() ? ' (a 1ª da semana é grátis)' : ''}. Antecipar é de graça.">${t.due < td ? '⏰' : 'ⓘ'}${t.rs ? ` remarcada ${t.rs}x` : ''}</span>` : ''}</div>
-    ${R.isOpen(t) ? `<label class="lbl">📅 Trabalhar também em <span class="meta">· tarefa de vários dias: ela aparece no MEU DIA em cada dia marcado</span></label><div class="pills dias">${Array.from({ length: 8 }, (_, i) => addDays(td, i)).map((d) => pill('checkbox', 'dias', d, (t.dias || []).includes(d), `${DOW[weekday(d)].slice(0, 3).toUpperCase()} ${d.slice(8)}`, fmtDM(d))).join('')}</div>` : ''}
+    ${R.isOpen(t) ? diasField(t) : ''}
     ${p.step && t.block ? ((opts) => opts ? `<label class="lbl" for="t-parent">↳ Passo de <span class="meta">· escolha de qual tarefa (ou de qual passo) ele é: passo do passo do passo, sem limite</span></label><select class="inp" id="t-parent" name="parentSel">${opts}</select>` : '')(((own) => S.quests.tasks.filter((x) => x.block === t.block && x.id !== t.id && R.isOpen(x) && !own.has(x.id)).sort((a, z) => a.ord - z.ord).map((x) => { let dep = 0; for (let y = x; y?.parent && dep < 8; dep++) y = S.quests.tasks.find((k) => k.id === y.parent); return `<option value="${x.id}" ${x.id === t.parent ? 'selected' : ''}>${'· '.repeat(dep)}${esc(x.text.replace(/^\s*(↳|>)\s*/, '').slice(0, 60))}</option>`; }).join(''))(new Set(A.descendants(t).map((x) => x.id)))) : ''}
-    ${R.isOpen(t) ? `<label class="lbl" for="t-ate">⏸ Parada até <span class="meta">· escolha PARADO na cor e a data em que ela volta sozinha (ex.: um projeto só pro meio do ano)</span></label><input class="inp" type="date" id="t-ate" name="ate" value="${t.ate || ''}" min="${addDays(td, 1)}" style="width:auto">` : ''}
+    ${R.isOpen(t) ? ateField(t, color === 'black', 'ela') : ''}
     ${R.reschedLocked(S, t) && R.isOpen(t) ? `<div class="boxlock"><b>🔒 Já remarcada ${t.rs}x.</b> Pra empurrar de novo, marque um horário e quanto tempo (time box). Ou cancele: se não vale fazer, tudo bem.
       <div class="row" style="margin-top:6px"><label>⏰ às <input class="inp" type="time" name="box_at" value="${esc(t.box?.at || '')}" style="width:auto;display:inline-block"></label>
       ${['08:00', '10:00', '14:00', '16:00', '19:00'].map((h) => `<button type="button" class="pill" data-act="set-field" data-name="box_at" data-v="${h}"><span>${h}</span></button>`).join('')}</div><div class="row" style="margin-top:6px">
@@ -388,7 +391,7 @@ function editTask(id) {
     ${(t.duck || []).length ? `<p class="meta" style="margin:8px 0 0">🦆 ${esc([t.duck.at(-1).tried, t.duck.at(-1).nok].filter(Boolean).join(' · ').slice(0, 140))} <a href="#" data-act="duck" data-id="${id}">explicar de novo</a></p>` : ''}
     ${imgSection(t)}
     <div class="actions"><div class="left">
-      ${route() !== 'quests' || !document.querySelector(`.board li.task[data-id="${id}"]`) ? `<button type="button" class="btn sm" data-act="jump" data-id="${id}" title="Vai até o lugar dela no QUESTS e pisca">📍 ONDE ELA ESTÁ</button>` : ''}${R.isOpen(t) ? `<button type="button" class="btn sm" data-act="foco-open" data-id="${id}" title="Esconde o resto do app: só esta tarefa, os passos e o cronômetro">▶ MODO FOCO</button>` : ''}${t.block && !p.step ? `<button type="button" class="btn sm" data-act="add-step" data-id="${id}">+ ↳ PASSO</button>` : ''}<button type="button" class="btn sm" data-act="sos" data-id="${id}">${px('sos', 10)} TRAVEI</button>${t.link ? `<button type="button" class="btn sm" data-act="unlink" data-id="${id}" title="Separa a tarefa do bloco ligado a ela">↯ DESVINCULAR</button>` : ''}<button type="button" class="btn sm danger" data-act="del-task" data-id="${id}">APAGAR</button></div>
+      ${route() !== 'quests' || !document.querySelector(`.board li.task[data-id="${id}"]`) ? `<button type="button" class="btn sm" data-act="jump" data-id="${id}" title="Vai até o lugar dela no QUESTS e pisca">📍 ONDE ELA ESTÁ</button>` : ''}${R.isOpen(t) ? `<button type="button" class="btn sm" data-act="foco-open" data-id="${id}" title="Esconde o resto do app: só esta tarefa, os passos e o cronômetro">▶ MODO FOCO</button>` : ''}${t.block && !p.step ? `<button type="button" class="btn sm" data-act="add-step" data-id="${id}">+ ↳ PASSO</button>` : ''}<button type="button" class="btn sm" data-act="sos" data-id="${id}">${px('sos', 10)} TRAVEI</button><button type="button" class="btn sm danger" data-act="del-task" data-id="${id}">APAGAR</button></div>
       <button type="button" class="btn" data-close>FECHAR</button><button class="btn pri">SALVAR</button></div></form>`, { wide: true });
   fillImgs();
 }
@@ -409,10 +412,10 @@ function editBlock(id) {
     <div class="msplit">
       <div><label class="lbl">Andamento</label>${segBar(items.length ? done / items.length : 0, 'good sm')}<p class="meta" style="margin:6px 0 0">${done}/${items.length} feitas${open.length ? ` · ${open.length} em aberto` : ''}</p>
         ${open.length && b.st !== 'done' ? `<button type="button" class="btn sm" data-act="done-all" data-id="${id}" title="Concluir todas as tarefas deste bloco" style="margin-top:6px">✓ CONCLUIR TUDO</button>` : ''}</div>
-      <div><label class="lbl">Cor</label>${swatches(color, true, R.blockDue(S, b))}</div></div>
+      <div><label class="lbl">Cor</label>${swatches(color, R.blockDue(S, b))}</div></div>
     <label class="lbl" for="b-due">◆ Prazo final <span class="meta">· só do bloco: as subtarefas têm o prazo que você der a cada uma</span></label><div class="row"><input class="inp" type="date" id="b-due" name="due" value="${b.due || ''}" style="width:auto">
       ${[['HOJE', td], ['AMANHÃ', addDays(td, 1)], ['+3', addDays(td, 3)], ['PRÓX. SEG', nextMon], ['SEM', '']].map(([n, d]) => `<button type="button" class="pill" data-act="due-quick" data-d="${d}"><span>${n}</span></button>`).join('')}</div>
-    ${b.st !== 'done' ? `<label class="lbl" for="b-ate">⏸ Parado até <span class="meta">· escolha PARADO na cor e a data em que ele volta sozinho (ex.: um boss só pro meio do ano)</span></label><input class="inp" type="date" id="b-ate" name="ate" value="${b.ate || ''}" min="${addDays(td, 1)}" style="width:auto">` : ''}
+    ${b.st !== 'done' ? ateField(b, color === 'black', 'ele') : ''}
     <label class="lbl">Marcadores <span class="meta">· os mesmos da tarefa</span></label><div class="pills">${pill('checkbox', 'prio', null, !!b.prio, '🐸 SAPO (prioridade)', 'O bloco que importa agora: o PRIMO cobra ele primeiro')}${pill('checkbox', 'star', null, /⭐/.test(b.title), '⭐ chato', 'O bloco que você vive adiando')}${pill('checkbox', 'home', null, /🛡/.test(b.title), '🛡 casa', 'Casa e família')}${pill('checkbox', 'money', null, /💰/.test(b.title) || R.projectValue(b.title) > 0, '$ dinheiro', 'Mexe com dinheiro: ganha o 💰 PAGAMENTOS (quanto entrou e quanto falta)')}${pill('checkbox', 'goal', null, p.goal, '🎯 meta', 'Uma meta grande (vale mais XP)')}</div>
     <label class="lbl">XP <span class="meta">· quanto vale FECHAR o bloco (AUTO = pelo tipo da janela)</span></label><div class="pills xpset">${[['', 'AUTO'], [50, '50'], [100, '100'], [200, '200'], [300, '300'], [500, '500']].map(([v, n]) => `<button type="button" class="pill ${String(xpFix) === String(v) ? 'on' : ''}" data-act="xp-preset" data-v="${v}"><span>${n}</span></button>`).join('')}<input class="inp" type="number" min="1" name="xp" value="${xpFix}" placeholder="outro" aria-label="XP fixo" style="width:76px"></div>
     <label class="lbl" for="b-group">📦 Mudar de lugar <span class="meta">· a janela onde o bloco mora (BOSSES = vira boss)</span></label><select class="inp" id="b-group" name="group">${Object.entries(R.GROUPS).map(([g, i]) => `<option value="${g}" ${b.group === g && !R.winOf(S, b) ? 'selected' : ''}>${i.name}</option>`).join('')}${R.windows(S).map((w) => `<option value="win:${w.id}" ${b.win === w.id ? 'selected' : ''}>▣ ${esc(w.name)}</option>`).join('')}</select>
@@ -653,7 +656,7 @@ const norm = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g,
 function findHits(q) {
   const n = norm(q).trim(); if (n.length < 2) return [];
   const out = [];
-  for (const t of S.quests.tasks) if (R.isOpen(t) && !t.mother && norm(t.text).includes(n)) out.push({ k: 'task', id: t.id, text: t.text.replace(/\s*\(\d+\s*XP\)/i, ''), sub: t.block ? R.findBlock(S, t.block)?.title || '' : R.COR_NAMES[R.corOf(S, t)] || '', due: t.due });
+  for (const t of S.quests.tasks) if (R.isOpen(t) && norm(t.text).includes(n)) out.push({ k: 'task', id: t.id, text: t.text.replace(/\s*\(\d+\s*XP\)/i, ''), sub: t.block ? R.findBlock(S, t.block)?.title || '' : R.COR_NAMES[R.corOf(S, t)] || '', due: t.due });
   for (const b of S.quests.blocks) if (b.st !== 'done' && norm(b.title).includes(n)) out.push({ k: 'block', id: b.id, text: '▣ ' + b.title, sub: R.winOf(S, b)?.name || R.GROUPS[b.group]?.short || 'bloco', due: b.due });
   for (const r of S.core.rituals || []) if (norm(r.name).includes(n)) out.push({ k: 'rit', id: r.id, text: '🔁 ' + r.name, sub: 'ritual', due: null });
   return out.sort((a, z) => (a.due || '9').localeCompare(z.due || '9')).slice(0, 14);
@@ -691,16 +694,7 @@ const ACTIONS = {
   // v7.1: menu ≡ do QUESTS
   qsort: (d) => { const tab = $main.querySelector('.qbar .seg button.on')?.dataset.tab || 'listas'; qsortOf(ui, tab); ui.qsort[tab] = ui.qsort[tab] === d.v ? '' : d.v; try { localStorage.setItem('gamify-ui:qsort', JSON.stringify(ui.qsort)); } catch { /* */ } sfx('tab'); render(); },
 
-  // v5.16: a setinha ⤴ pergunta pra qual janela a tarefa vai (vira um bloco lá)
-  'to-breakdown': (d) => {
-    const wins = [['bd', R.GROUPS.bd.short, '🧩'], ['tr', R.GROUPS.tr.short, '📐'], ['cap', R.GROUPS.cap.short, '🧲'], ['gs', R.GROUPS.gs.short, '🗂'], ...R.windows(S).map((w) => ['w:' + w.id, w.name, '▣']), ['boss', 'BOSSES', '👹']];
-    openModal(`<h2>✨ virar bloco em qual janela?</h2><p class="muted">A tarefa vira um BLOCO lá (os passos ↳ dela viram as tarefas do bloco). Dá pra desfazer no ↩.</p>
-      <div class="pickgrid">${wins.map(([k, n, ic]) => `<button class="pick" data-act="send-to" data-id="${d.id}" data-to="${k}"><span class="pi">${ic}</span>${esc(n)}</button>`).join('')}</div>
-      <div class="actions"><button class="btn" data-close>CANCELAR</button></div>`);
-  },
-  'send-to': (d) => { closeModal(); const r = A.taskToBlock(d.id, d.to); if (r?.error) { sfx('error'); toast(esc(r.error), 'bad'); return; } sfx('upgrade'); if (r?.block) jumpBlock(r.block.id); },
-  unlink: (d) => { A.unlinkTask(d.id); closeModal(); },
-  'edit-task': (d) => { const t = S.quests.tasks.find((x) => x.id === d.id), lb = t?.mother && t.link && R.findBlock(S, t.link); if (lb && lb.group !== 'bs') editBlock(lb.id); else editTask(d.id); }, // v8.4: a tarefa-mãe É o bloco: abre a mesma janela
+  'edit-task': (d) => editTask(d.id),
   'set-status': (d) => { A.setStatus(d.id, d.st); closeModal(); },
   'due-quick': (d, e, el) => { el.closest('form').due.value = d.d; },
   'move-task': (d) => A.moveTask(d.id, +d.dir),
@@ -711,6 +705,8 @@ const ACTIONS = {
   prio: (d) => { const t = S.quests.tasks.find((x) => x.id === d.id); A.updateTask(d.id, { prio: !t.prio }); },
   sort: (d) => { if (d.area) { (ui.lsort ||= {})[d.area] = ui.lsort[d.area] === 'win' ? 'date' : 'win'; toast(ui.lsort[d.area] === 'win' ? '⇅ Agrupado por janela (toque de novo: por data).' : '⇅ Por data.'); render(); } else A.sortContainer({ area: d.area, block: d.block }); sfx('tab'); },
   jump: (d) => { if (ui.mm) ui.mm = false; jump(d.id); },
+  'cancel-block': async (d) => { const b = S.quests.blocks.find((x) => x.id === d.id), n = S.quests.tasks.filter((t) => t.block === d.id && R.isOpen(t)).length;
+    if (b && await ask('Cancelar o bloco?', `"${R.blockName(b)}" fecha sem XP${n ? ` e as ${n} tarefa(s) abertas dele viram canceladas` : ''}. Vai pro ARQUIVO como cancelado. Dá pra desfazer com ↩.`, '✕ CANCELAR O BLOCO', true, quem('boi-nilton', 4, 'Parar a obra? Fica registrado que foi decisão, não esquecimento.'), 'VOLTAR')) { A.cancelBlock(d.id); sfx('tab'); } },
   'done-all': async (d) => { const b = S.quests.blocks.find((x) => x.id === d.id), n = S.quests.tasks.filter((t) => t.block === d.id && R.isOpen(t)).length;
     if (b && n && await ask('Concluir tudo?', `Marca as ${n} tarefa(s) abertas de "${b.title}" como feitas (dá pra desfazer com ↩).`, 'CONCLUIR TUDO')) A.doneAll(d.id); },
   'jump-block': (d) => jumpBlock(d.id),
@@ -948,7 +944,7 @@ const FORMS = {
     if (col === 'wait' || (!wasWait && (patch.who || patch.dep))) { if (open) patch.st = 'wait'; } // roxo (ou disse quem segura): vai pra AGUARDANDO
     else { patch.color = col || undefined; if (wasWait) { patch.st = ''; patch.who = undefined; patch.dep = undefined; } } // outra cor: sai do AGUARDANDO
     if (f.querySelector('[name=dias]')) { const ds = [...f.querySelectorAll('[name=dias]:checked')].map((x) => x.value); patch.dias = ds.length ? ds : undefined; } // v10.4: vários dias no MEU DIA
-    if (f.ate) patch.ate = f.ate.value && (patch.color === 'black' || (!patch.color && t.color === 'black')) ? f.ate.value : undefined; // v10.4: PARADO até a data
+    if (f.ate) patch.ate = col === 'black' && f.ate.value ? f.ate.value : undefined; // v10.4: PARADO até a data (v10.5: vazio = SEM PRAZO)
     if (f.pin) patch.pin = f.pin.value || undefined;
     // v9.1: o prazo passa pelo caminho único de remarcar (remarcar.js): ele resolve bloco, time box e custo numa janela só
     if (f.cat && (f.cat.value || '') !== (t.cat || '')) A.setCat(t.id, f.cat.value); // v9.4: assunto
@@ -977,7 +973,7 @@ const FORMS = {
     if (+f.xp?.value > 0) title += ` (${+f.xp.value}XP)`;
     const patch = { title: title.trim(), due: f.due.value || null, group: gw ? gw.base : gv, win: gw ? gw.id : undefined, prio: f.prio?.checked || undefined };
     if (b.st !== 'done') { if (col === 'wait') patch.st = 'wait'; else { patch.st = ''; patch.color = col; } }
-    if (f.ate) patch.ate = f.ate.value && (patch.color === 'black') ? f.ate.value : undefined; // v10.4: PARADO até a data (volta sozinho)
+    if (f.ate) patch.ate = patch.color === 'black' && f.ate.value ? f.ate.value : undefined; // v10.4: PARADO até a data (v10.5: vazio = SEM PRAZO)
     A.updateBlock(b.id, patch);
     closeModal();
   },
@@ -1042,6 +1038,8 @@ extendLobo(ACTIONS);
 extendPagamentos(ACTIONS); // v9.9 pagamentos no bloco
 extendQuebrar(ACTIONS, FORMS); // v10.2 QUEBRAR A META COM O PRIMO
 extendLista(ACTIONS, FORMS); // v10.2 LISTA RÁPIDA
+extendTrilha(ACTIONS, render); // v10.5 TRILHA DO DIA
+ligarCampos(); // v10.5: PARADO ATÉ e APARECE NO MEU DIA EM
 extendFazedor(FORMS); // v10.3 DO APRENDEDOR AO FAZEDOR
 vilaViva(); // v9.9: de vez em quando um morador comenta o estado da vila
 extendOrganiza(ACTIONS, FORMS); // depois do extendPrimo: a linha do lobo abre a janela do termômetro

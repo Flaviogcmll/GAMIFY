@@ -67,7 +67,7 @@ export const COR_NAMES = { urg: 'PRA HOJE', chega: 'ESSA SEMANA', estavel: 'MAIS
 export const COR_COLOR = { urg: 'red', chega: 'yellow', estavel: 'green', semcor: '', parado: 'black' };
 const COLOR_COR = { red: 'urg', yellow: 'chega', green: 'estavel', black: 'parado', purple: 'wait' };
 /** a cor que vale pra uma tarefa das listas: a do bloco ligado (tarefa-mãe) ou a dela */
-export function colorOfTask(s, t) { if (t?.link) { const b = findBlock(s, t.link); if (b) return b.color || ''; } return t?.color || ''; }
+export function colorOfTask(s, t) { return t?.color || ''; }
 /** v10.2 (pedido do dono): está aguardando? A própria tarefa (AGUARDANDO, alguém, dependência) OU qualquer "pai" dela: passo de subtarefa aguardando também aguarda */
 export function waiting(s, t) {
   for (let x = t, n = 0; x && n < 12; n++) {
@@ -79,7 +79,6 @@ export function waiting(s, t) {
 /** em que lista (por cor) a tarefa mora */
 export function corOf(s, t) {
   if (waiting(s, t)) return 'wait';
-  if (t.link && findBlock(s, t.link)?.st === 'wait') return 'wait';
   return COLOR_COR[colorOfTask(s, t)] || 'semcor';
 }
 // ───── NOMES PERSONALIZÁVEIS: só o texto muda; as chaves (hoje, bd, tr…) e as regras continuam as mesmas ─────
@@ -1319,7 +1318,7 @@ export const ym = (d = today()) => d.slice(0, 7);
 export function migrationCandidates(s, td = today()) {
   if (!neuroOn(s, 'mig')) return [];
   const old = addDays(td, -30), far = addDays(td, 7), m = ym(td);
-  return openTasks(s).filter((t) => !t.block && !t.link && !t.mother && t.st !== 'wait' && !t.who && !t.dep && t.mig !== m
+  return openTasks(s).filter((t) => !t.block && t.st !== 'wait' && !t.who && !t.dep && t.mig !== m
     && (!t.due || ((t.created || td) <= old && t.due > far))).sort((a, b) => (a.created || '').localeCompare(b.created || ''));
 }
 /** a migração deste mês ainda não foi oferecida e tem o que migrar */
@@ -1349,7 +1348,7 @@ export function hojeOverflow(s, td = today()) {
   const hoje = openTasks(s).filter((t) => !t.block && t.st !== 'wait' && !t.who && !t.dep && t.due && t.due <= td);
   if (!neuroOn(s, 'cheio') || hoje.length <= max) return null;
   const score = (t) => (t.prio ? 400 : 0) + (parse(t.text).star ? 200 : 0) + (t.st === 'doing' ? 300 : 0) + taskXp(s, t).xp;
-  const movable = hoje.filter((t) => t.due === td && !t.prio && t.st !== 'doing' && !t.link && !reschedLocked(s, t)).sort((a, b) => score(a) - score(b));
+  const movable = hoje.filter((t) => t.due === td && !t.prio && t.st !== 'doing' && !reschedLocked(s, t)).sort((a, b) => score(a) - score(b));
   return { count: hoje.length, max, suggest: movable.slice(0, hoje.length - max) };
 }
 
@@ -1457,7 +1456,7 @@ function pragaCalc(s, td) {
     list.push({ id, kind, text, days: Math.max(1, days), phase });
   };
   for (const t of openTasks(s)) {
-    if (!t.due || t.due >= td || waiting(s, t) || t.mother) continue;
+    if (!t.due || t.due >= td || waiting(s, t)) continue;
     if (t.block && findBlock(s, t.block)?.color === 'black') continue;
     add(t.id, 'task', String(t.text).replace(/\s*\(\d+\s*XP\)/i, ''), addDays(t.due, 1), t.lambe ? 99 : 0); // v10.2: remarcada 4+ vezes (depois da v10.2) e atrasou = LAMBEHOMI na hora
     if (t.lambe) list[list.length - 1].marcada = true;
@@ -1465,7 +1464,9 @@ function pragaCalc(s, td) {
   for (const r of s.core?.rituals || []) {
     const st = ritualStatus(r, td);
     if (st.left == null || st.left >= 0) continue;
-    add(r.id, 'ritual', '🔁 ' + r.name, addDays(st.next, 1)); // v7.7: ritual atrasado começa na fase 1 como as tarefas
+    const push = ritPush(r); // v10.5 (pedido do dono): no ritual, adiamento e dia de atraso contam igual; somou 4 = LAMBEHOMI e PRAGA
+    add(r.id, 'ritual', '🔁 ' + r.name, addDays(st.next, 1), push);
+    if (list[list.length - 1].phase >= 4) list[list.length - 1].marcada = true;
   }
   if (!list.length) return none;
   list.sort((a, b) => b.phase - a.phase || b.days - a.days);
@@ -1551,7 +1552,9 @@ export function moscasOf(s, t, td = today()) {
   return n ? { n, title: `🪰 Remarcada ${t.rs} vez${t.rs > 1 ? 'es' : ''}: cada remarcação junta uma mosca${t.rs >= 3 ? ' (travou: pra empurrar de novo precisa de time box)' : ''}.` } : { n: 0, title: '' };
 }
 /** v9.5: as moscas de um ritual (quantas vezes você empurrou o dia dele; zera quando faz) */
-export const moscasRit = (r) => { const n = Math.min(3, r?.rs || 0); return n ? { n, title: `🪰 Ritual empurrado ${r.rs} vez${r.rs > 1 ? 'es' : ''}` } : { n: 0, title: '' }; };
+/** v10.5: adiamentos do ritual que contam pro LAMBEHOMI (os de antes da v10.5 ficaram de fora: anistia em r.lambeBase) */
+export const ritPush = (r) => Math.max(0, (r?.rs || 0) - (r?.lambeBase || 0));
+export const moscasRit = (r) => { if (ritPush(r) >= LAMBE_RS) return { n: 'aur', title: `🪰 LAMBEHOMI À ESPREITA: ritual empurrado ${r.rs} vezes. Se atrasar, vem a PRAGA.` }; const n = Math.min(3, r?.rs || 0); return n ? { n, title: `🪰 Ritual empurrado ${r.rs} vez${r.rs > 1 ? 'es' : ''}: cada adiamento conta como um dia de atraso` } : { n: 0, title: '' }; };
 
 // ───────────────────────── v8: o LOBO (GUARANÁ ⇄ LAMBEHOMI, o mesmo bicho em dois estados) ─────────────────────────
 // O ciclo infinito, como a lua: GUARANÁ calmo (tudo em dia) → emburrado/isolado (existe TREM TRAPAIADO: é o aviso)

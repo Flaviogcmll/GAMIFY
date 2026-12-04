@@ -3,10 +3,9 @@ import { isCollapsed } from '../v3.js';
 // Regra de ouro da loja: COMPRE ANTES DE FAZER. Fez sem comprar? Paga depois com multa (R.DEBT_MULT).
 import { S } from '../store.js';
 import * as R from '../rules.js';
-import { esc, today, fmtDM, fmtN, addDays, lightNow } from '../util.js';
+import { esc, today, fmtDM, fmtN, lightNow } from '../util.js';
 import { segBar } from '../ui.js';
 import { px } from '../icons.js';
-import { tiles } from '../telas.js';
 
 const kspr = (i, sheet = 'dungeon') => `<span class="kicon" style="background-image:url(assets/${sheet}.png);background-position:${-(i % 12) * 48}px ${-Math.floor(i / 12) * 48}px"></span>`;
 const RAR_ICON = { comum: 113, raro: 116, epico: 115, lendario: 114 };
@@ -122,28 +121,16 @@ function hist() {
 
 export function viewShop(ui) {
   const tot = R.totals(S), shop = R.shopState(S), tab = TABS.some(([k]) => k === ui.ltab) ? ui.ltab : 'loja';
-  const goalIt = S.loja.taverna.find((i) => i.id === S.loja.goal);
   const nb = R.bag(S).length, dn = lightNow() === 'noite' ? 'noite' : 'dia'; // v7.0: pela hora real
   const fx = shop.mult === 1 ? 'x1' : 'x' + shop.mult.toFixed(2).replace('.', ',');
   // v6: a FEIRA tem barracas (ALQUIMISTA em cima, FERREIRO embaixo), cada uma com o seu banner; outros vendedores entram aqui
-  const vitrine = (key, title, sub, body) => { const ck = 'c:shop:' + key, shut = isCollapsed(ck); return `<section class="vitrine ${shut ? 'shut' : ''}" data-v="${key}"><header class="vit-h" data-act="collapse" data-k="${ck}" title="Toque pra recolher ou abrir" style="--img:url('${new URL(`assets/topo/${key === 'tav' ? 'shop' : 'ferreiro'}-${dn}.webp`, document.baseURI).href}')"><div><h2><span class="chev">${shut ? '▸' : '▾'}</span> ${title}</h2><p>${sub}</p></div></header>${shut ? '' : `<div class="vit-b">${body}</div>`}</section>`; };
+  const vitrine = (key, title, sub, body) => { const ck = 'c:shop:' + key, shut = isCollapsed(ck); return `<section class="vitrine ${shut ? 'shut' : ''}" data-v="${key}"><header class="vit-h" data-act="collapse" data-k="${ck}" title="Toque pra recolher ou abrir" style="--img:url('${new URL(`assets/topo/${key === 'tav' ? 'shop' : 'ferreiro'}-${dn}.webp`, document.baseURI).href}')"><div><h2><span class="chev">${shut ? '▸' : '▾'}</span> ${title}</h2><p>${sub}</p></div><span class="vit-fx ${shop.mult > 1 ? 'caro' : ''}" title="Preço de hoje: índice x${shop.econ.toFixed(2).replace('.', ',')} (sua média de 14 dias)${shop.status.list.filter((x) => x.shop).map((x) => ' · ' + x.name).join('')}">${fx}</span></header>${shut ? '' : `<div class="vit-b">${body}</div>`}</section>`; }; // v10.5: o PREÇO DE HOJE mora discreto no banner
   const body = tab === 'mochila' ? mochila() : tab === 'forjados' ? forjados() : tab === 'ouro' ? ouro() : tab === 'hist' ? hist()
     : vitrine('tav', '🧪 ALQUIMISTA', 'Os prazeres do dia a dia. Compre ANTES de aproveitar: vai pra SACOLA.', taverna(tot, shop))
       + vitrine('fer', '⚒ FERREIRO', 'Conquistas da vida real: XP + gold. Cada nível destrava itens novos. Uma BARRACA por categoria.', barracas(tot, shop, ui));
-  const td7 = today(), days7 = Array.from({ length: 7 }, (_, i) => addDays(td7, -i)), xbd = R.idx(S).xpByDay;
-  const week = { got: days7.reduce((a, d) => a + (xbd[d] || 0), 0), spent: (S.loja.purchases || []).filter((p) => days7.includes(p.date)).reduce((a, p) => a + (p.xp || 0), 0) };
   return `<div class="page-title"><div><h1><em>feira</em>.</h1></div></div>
     ${shop.locked ? `<div class="banner bad">🔒 Loja trancada: ${shop.overdue} tarefas atrasadas. Resolva ou remarque TODAS e ela abre. <a href="#agenda">ver prazos →</a></div>` : ''}
-    ${tiles([
-      { label: '📥 Ganho 7 dias', value: fmtN(week.got), tone: 'ok', tip: 'XP que você ganhou nos últimos 7 dias' },
-      { label: '📤 Gasto 7 dias', value: fmtN(week.spent), tone: week.spent > week.got ? 'urg' : 'neutro', sub: week.got ? `${Math.round((week.spent / week.got) * 100)}% do ganho` : '', tip: 'XP gasto na FEIRA nos últimos 7 dias. Gastar menos do que ganha = saldo crescendo.' },
-      { label: '✨ Saldo', value: fmtN(tot.balance), cls: 'gold', tone: 'premio', tip: 'XP pra gastar na ALQUIMISTA e no FERREIRO' },
-      { label: '$ Gold', value: fmtN(tot.gold), cls: 'gold', tone: 'premio', tip: `Dinheiro de verdade que entrou (${fmtN(tot.goldIn)} no total). Usado no FERREIRO.` },
-      { label: '🎟 Tickets', value: tot.tickets, cls: 'tk', tone: 'premio', tip: 'Cada ticket troca por um item da ALQUIMISTA sem gastar XP (itens caros pedem mais de um).' },
-      { label: '📈 Preço hoje', value: fx, tone: shop.mult > 1 ? 'urg' : 'ok', tip: `Os preços acompanham o seu ritmo: índice x${shop.econ.toFixed(2).replace('.', ',')} (sua média de 14 dias)${shop.status.list.filter((x) => x.shop).map((x) => ' · ' + x.name).join('')}` },
-      goalIt ? { label: '★ Meta', value: `<span class="lastm">${esc(goalIt.name)}</span>`, sub: segBar(tot.balance / R.tavernaPrice(S, goalIt), 'sm'), tone: 'premio', tip: 'O item que você está juntando XP pra comprar' } : { label: '★ Meta', value: '—', tone: 'neutro', tip: 'Toque na ☆ de um item pra marcar como meta' },
-    ])}
-    <div class="seg shoptabs" style="margin-bottom:16px">${TABS.map(([k, n]) => `<button class="${tab === k ? 'on' : ''}" data-act="ltab" data-tab="${k}">${n}${k === 'mochila' && nb ? ` (${nb})` : ''}</button>`).join('')}</div>
+    <div class="seg shoptabs feira-tabs" style="margin-bottom:16px">${TABS.map(([k, n]) => `<button class="${tab === k ? 'on' : ''}" data-act="ltab" data-tab="${k}">${n}${k === 'mochila' && nb ? ` (${nb})` : ''}</button>`).join('')}</div>
     ${body}`;
 }
 export { mmss };

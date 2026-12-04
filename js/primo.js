@@ -258,11 +258,12 @@ export function primoMood() {
 /** v7.2: os COMANDOS moram no cartão do PRIMO. Todo comando gera uma frase dele. */
 const CMDS = [
   ['focus', '🔥', 'FOCO', 'Fogueira de foco (pomodoro)'], ['review', '☀', 'REVISAR', 'O PRIMO revisa o dia com você: hábitos de ontem, atrasadas e a primeira de hoje'],
-  ['sos', '🆘', 'SOS', 'Travou? Começa pelo menor pedaço'], ['distribute', '📅', 'DISTRIBUIR', 'Dá dias novos às atrasadas e às tarefas sem prazo, pelo seu ritmo'],
+  ['sos', '🆘', 'SOS', 'Travou? Começa pelo menor pedaço'], ['listas', '📝', 'LISTA', 'Lista rápida: mercado, mala, o que levar… e manda pro WhatsApp'], ['distribute', '📅', 'DISTRIBUIR', 'Dá dias novos às atrasadas e às tarefas sem prazo, pelo seu ritmo'],
   ['trip', '✈', 'VIAGEM', 'Viagem ou visitas: congela o jogo enquanto você está fora'], ['rest-day', '🏕', 'DESCANSO', 'Doença ou dia puxado: os hábitos de hoje viram folga'],
   ['archive-now', '🔄', 'ATUALIZAR', 'Arquiva o que já foi feito e recalcula tudo'], ['backup-download', '⬇', 'BACKUP', 'Baixa um arquivo com todos os seus dados'],
 ];
 const CMD_LINES = {
+  listas: ['Uma coisa por linha, primo. Depois manda pro grupo.', 'Lista feita é cabeça leve.'],
   focus: ['Fogueira acesa. Eu seguro a BRASINHA, cê segura o foco.', 'Vinte e cinco minutinhos, sô. O trem não se derruba sozinho.'],
   review: ['Bora revisar o dia, uai. Coisa rápida.', 'Senta aqui que a gente olha a lida de hoje.'],
   sos: ['Travou? Respira. Me fala o menor pedaço que a gente começa por ele.', 'Até casa de tijolo começa com um tijolo só, sô.'],

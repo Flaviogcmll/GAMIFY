@@ -16,9 +16,9 @@ import { markBtns } from './planos.js';
 
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } } };
 const clean = (t) => String(t?.text || '').replace(/\s*\(\d+\s*XP\)/i, '').replace(/^\s*(↳|>)\s*/, '');
-const loose = () => S.quests.tasks.filter((t) => !t.mother && !t.link && R.isOpen(t) && t.st !== 'wait' && t.color !== 'black'); // v9.5: tarefas de verdade (em qualquer janela)
+const loose = () => S.quests.tasks.filter((t) => R.isOpen(t) && t.st !== 'wait' && t.color !== 'black'); // v9.5: tarefas de verdade (em qualquer janela)
 // v9.5: a cor vem do prazo; organizar = dar um PRAZO (HOJE, AMANHÃ, +7 ou uma data)
-const orgRow = (t) => { const td = today(), b = t.block && R.findBlock(S, t.block); return `<div class="li org-row"><div class="lt">${esc(clean(t))}<small>${b ? esc(R.blockName(b)) + ' · ' : ''}${t.due ? fmtDM(t.due) : 'sem prazo'}</small></div><span class="row org-acts">${[['HOJE', td], ['AMANHÃ', addDays(td, 1)], ['+7', addDays(td, 7)]].map(([n, d]) => `<button class="btn sm ghost" data-act="org-due" data-id="${t.id}" data-d="${d}">${n}</button>`).join('')}<input class="inp pc-date" type="date" data-org-due="${t.id}" min="${td}" aria-label="Outro dia"><button class="btn sm ghost" data-act="org-semdata" data-id="${t.id}" title="Fica sem prazo DE PROPÓSITO: a mosca não chama mais por ela">∅ SEM DATA</button>${markBtns(t)}</span></div>`; };
+const orgRow = (t) => { const td = today(), b = t.block && R.findBlock(S, t.block); return `<div class="li org-row"><div class="lt">${esc(clean(t))}<small>${b ? esc(R.blockName(b)) + ' · ' : ''}${t.due ? fmtDM(t.due) : 'sem prazo'}</small></div><span class="row org-acts">${[['HOJE', td], ['AMANHÃ', addDays(td, 1)], ['+7', addDays(td, 7)]].map(([n, d]) => `<button class="btn sm ghost" data-act="org-due" data-id="${t.id}" data-d="${d}">${n}</button>`).join('')}<input class="inp pc-date" type="date" data-org-due="${t.id}" min="${td}" aria-label="Outro dia">${markBtns(t)}</span></div>`; };
 
 // ───── 4) LIMITE DE URGENTE ─────
 /** v9.5: pra onde uma tarefa vai (toda tarefa mora numa janela, dentro de um bloco). Opções: os blocos de cada janela + "📥 AVULSAS" da janela */
@@ -48,7 +48,7 @@ export function askDestino(text, pre = '') {
   });
 }
 // ───── v9.5: MUDANÇA DE CASA: a TODAS saiu; as tarefas soltas (sem bloco) precisam de um lugar. O app pergunta, você escolhe. ─────
-export const soltas = () => S.quests.tasks.filter((t) => !t.block && !t.mother && !t.link && (R.isOpen(t) || t.st === 'sent'));
+export const soltas = () => S.quests.tasks.filter((t) => !t.block && (R.isOpen(t) || t.st === 'sent'));
 function mudancaHtml() {
   const list = soltas();
   return `<div class="org mudanca">${quem('cajulina', 4, 'A janela TODAS fechou. Essas aqui ficaram sem casa: me diz pra onde cada uma vai que eu carimbo a mudança.')}
@@ -59,7 +59,7 @@ function mudancaHtml() {
 }
 export function openMudanca() { openModal(mudancaHtml(), { wide: true }); }
 export const URG_MAX = 5;
-const urgentes = () => R.openTasks(S).filter((t) => !t.mother && t.st !== 'wait' && R.colorOfTask(S, t) === 'red');
+const urgentes = () => R.openTasks(S).filter((t) => t.st !== 'wait' && R.colorOfTask(S, t) === 'red');
 function urgHtml() {
   const list = urgentes();
   return `<div class="org">${quem('rosemia', 4, sorte([`Menino, tem ${list.length} PRA HOJE. Urgente demais é urgente nenhum. Escolhe o que pode ir pra semana que vem.`, `As cartas não mentem: ${list.length} URGENTE não cabe num dia. Alivia aí.`]))}
@@ -77,7 +77,7 @@ export function checkUrgLimit() {
 
 // ───── 5) SEM RUMO (sem cor ou sem assunto) há 3+ dias ─────
 const SEM_DIAS = 3;
-const semRumo = () => loose().filter((t) => !t.due && !t.semData && t.created && t.created <= addDays(today(), -SEM_DIAS)); // v9.5: sem PRAZO há 3+ dias
+const semRumo = () => loose().filter((t) => !t.due && t.created && t.created <= addDays(today(), -SEM_DIAS)); // v9.5: sem PRAZO há 3+ dias
 function orgHtml(list, titulo) {
   return `<div class="org">${quem('cajulina', 2, sorte(['Tem papel sem data na mesa, sô. Me diz quando que eu carimbo.', 'Sem prazo fica sem rumo. Bora dar um dia pra cada?']))}
     <h2>${titulo}</h2><p class="meta">Dê um prazo: a cor vem sozinha (hoje ou atrasada PRA HOJE, até 7 dias ESSA SEMANA, depois MAIS PRA FRENTE).</p>
@@ -142,7 +142,7 @@ export function maybeOrganiza() {
 }
 
 // v10.2 (pedido do dono): DECIDIR. A mosca-guia leva até a tarefa que precisa de decisão (liberada ou sem prazo esquecida) e abre isto.
-// Uma escolha só, rápida: prazo (HOJE / AMANHÃ / +7 / outro dia), SEM DATA de propósito, AGUARDAR ou LARGAR.
+// Uma escolha só, rápida: prazo (HOJE / AMANHÃ / +7 / outro dia), AGUARDAR ou LARGAR.
 export function openDecidir(id) {
   const t = S.quests.tasks.find((x) => x.id === id);
   if (!t || !R.isOpen(t) || modalOpen()) return;
@@ -151,14 +151,12 @@ export function openDecidir(id) {
   openModal(`<div class="decidir">${quem('cajulina', 2, fala)}<h2>${t.liberada ? '🔓 liberada' : '🪰 sem prazo há tempo'}</h2>
     <p class="dc-t"><b>${esc(clean(t))}</b>${b ? `<small>${esc(R.blockName(b))}</small>` : ''}</p>
     <label class="lbl">Quando?</label><div class="row" style="gap:6px;flex-wrap:wrap">${[['HOJE', td], ['AMANHÃ', addDays(td, 1)], ['+7 DIAS', addDays(td, 7)]].map(([n, d]) => `<button class="btn sm pri" data-act="dc-due" data-id="${t.id}" data-d="${d}">${n}</button>`).join('')}<input class="inp" type="date" data-dc-due="${t.id}" min="${td}" aria-label="Outro dia" style="width:auto"></div>
-    <label class="lbl">Ou</label><div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-act="dc-sem" data-id="${t.id}" title="Não chama mais mosca">∅ SEM DATA (de propósito)</button><button class="btn sm" data-act="dc-wait" data-id="${t.id}">⏳ AGUARDAR</button><button class="btn sm danger" data-act="dc-drop" data-id="${t.id}">✕ LARGAR</button></div>
+    <label class="lbl">Ou</label><div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" data-act="dc-wait" data-id="${t.id}">⏳ AGUARDAR</button><button class="btn sm danger" data-act="dc-drop" data-id="${t.id}">✕ LARGAR</button></div>
     <div class="actions"><button class="btn" data-act="edit-task" data-id="${t.id}">ABRIR A TAREFA</button><button class="btn" data-close>DEPOIS</button></div></div>`);
 }
 export function extendOrganiza(ACTIONS, FORMS) {
   Object.assign(ACTIONS, {
-    'org-semdata': (d) => { A.setSemData(d.id, true); sfx('tab'); toast('∅ Fica sem data, de propósito. A mosca não chama mais por ela.'); redrawOrg(); },
     'dc-due': async (d) => { closeModal(); await setDue(d.id, d.d); },
-    'dc-sem': (d) => { closeModal(); A.setSemData(d.id, true); sfx('tab'); toast('∅ Sem data, de propósito. Tá decidido.'); },
     'dc-wait': (d) => { closeModal(); A.setStatus(d.id, 'wait'); sfx('tab'); },
     'dc-drop': (d) => { closeModal(); A.setStatus(d.id, 'cancel'); sfx('tab'); toast('✕ Largou. Às vezes não fazer também é decidir. (↩ desfaz)'); },
     'org-cor': (d) => { A.setCor(d.id, d.cor); sfx('tab'); redrawOrg(); },

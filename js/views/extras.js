@@ -12,7 +12,6 @@ import { isCollapsed } from '../v3.js';
 import { vitrine, quem, sorte } from '../elenco.js';
 
 import { settingsV35 } from '../v35.js';
-import { weekSummary } from '../pstate.js';
 
 import { rulesEditor, shopEditor } from '../v4.js';
 
@@ -38,12 +37,6 @@ function metaCard() {
   const avg = vals.reduce((a, b) => a + b, 0) / Math.max(1, days.filter((d) => (xp[d] || 0) > 0).length), sug = Math.max(20, Math.round((avg * 0.9) / 10) * 10), cur = R.dailyGoal(S).goal;
   return `<div class="card c12"><header><h2>🎯 Meta do dia sugerida</h2></header><p class="meta" style="margin:0 0 8px">Sua média nos dias ativos das últimas 4 semanas: <b>${Math.round(avg)} XP</b>. Meta ideal: um pouco abaixo da média, pra bater quase sempre.</p>
     <div class="row"><span>Hoje: <b>${cur} XP</b> → sugerida: <b>${sug} XP</b></span><button class="btn sm pri" data-act="goal-apply" data-v="${sug}" ${sug === cur ? 'disabled' : ''}>USAR ${sug} XP</button></div></div>`;
-}
-// ───────────── RESUMO DA SEMANA (o PRIMO conta como foi) ─────────────
-export function resumoSemana() {
-  const ws = weekStart(today()), cur = weekSummary(ws), prev = weekSummary(addDays(ws, -7));
-  const row = (t, x) => (x ? `<div class="li"><div class="lt">${esc(x.text)}<small>${t}</small></div></div>` : '');
-  return `<div class="wk-res"><h3>📖 Resumo da semana</h3><div class="list">${row('esta semana (até agora)', cur)}${row('semana passada', prev)}${!cur && !prev ? '<div class="empty">Conclua tarefas e volte aqui: o PRIMO resume pra você.</div>' : ''}</div></div>`;
 }
 // ───────────── PESO (fica junto do baú) ─────────────
 function pesoCard() {
