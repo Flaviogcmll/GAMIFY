@@ -2542,3 +2542,7 @@ form.qb .qb-soltas .chip { cursor: var(--cur-hand, pointer); }
 
 /* v10.6: no celular o nome da rotina no MEU DIA quebra linha em vez de cortar */
 @media (max-width: 600px) { .dia-h .dia-rot, .dia-grid.rot-look .dia-rot { white-space: normal; overflow: visible; text-overflow: clip; } }
+/* v10.6: botões da FEIRA = só o título, centralizado, na cor de prêmio */
+.feira-tiles .stat small:empty { display: none; }
+.feira-tiles .stat { padding: 16px 10px 12px; }
+.feira-tiles .stat b { font-size: 12px; }
