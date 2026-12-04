@@ -280,7 +280,7 @@ export function extend(ACTIONS, render) {
     collapse: (d, e, el) => { // v6.3: o título que você tocou fica parado no mesmo lugar da tela (o cartão não "pula")
       const y0 = (el || document.querySelector(`[data-k="${CSS.escape(d.k)}"]`))?.getBoundingClientRect().top;
       // v6.4: a página não encolhe enquanto você está na aba (senão, perto do fim, o navegador puxa a tela e o cartão "vai pra baixo")
-      const mn = document.getElementById('main'); if (mn) { mn.style.minHeight = Math.max(mn.offsetHeight, parseFloat(mn.style.minHeight) || 0) + 'px'; mn.dataset.keepFor = location.hash; }
+      const mn = document.getElementById('main'); if (mn) { mn.style.minHeight = mn.offsetHeight + 'px'; mn.dataset.keepFor = location.hash; }
       toggleCollapse(d.k); render(); sfx('swish');
       // v7.7: corrige já e de novo quando imagens, gráficos e o mapa terminam de assentar (eles mudam a altura DEPOIS do redesenho e empurravam o cartão)
       const fix = () => { const h = document.querySelector(`[data-k="${CSS.escape(d.k)}"]`); if (!h || y0 == null) return; const dy = h.getBoundingClientRect().top - y0; if (Math.abs(dy) > 1) window.scrollBy(0, dy); };
@@ -288,7 +288,7 @@ export function extend(ACTIONS, render) {
       // v9.0 (pedido do dono: linhas pulando, mais no PERKS): em vez de corrigir em 150/450/900 ms (cada correção era um pulo visível),
       // um ResizeObserver corrige ANTES de a tela ser pintada sempre que a altura muda, durante 1,2 s
       const ro = new ResizeObserver(() => { if (!moved) fix(); }); ro.observe(document.body); const mn2 = document.getElementById('main'); if (mn2) ro.observe(mn2);
-      setTimeout(() => ro.disconnect(), 1200);
+      setTimeout(() => { ro.disconnect(); trimKeep(); }, 1200);
     },
     qtab: (d) => { const ui = window.__ui; if ((document.querySelector('.qbar .seg button.on')?.dataset.tab || ui.qtab || 'listas') === d.tab && !ui.mm) ui.mm = true; else { ui.mm = false; ui.qtab = d.tab; } render(); sfx('tab'); }, // v6: tocar de novo na janela aberta = memento mori
     'mm-off': () => { window.__ui.mm = false; render(); sfx('tab'); },
@@ -370,3 +370,14 @@ export function chapterCard(ch) {
 
 // v6.4: ao trocar de aba, a página volta a ter a altura do conteúdo
 window.addEventListener('hashchange', () => { const mn = document.getElementById('main'); if (mn && mn.dataset.keepFor !== location.hash) { mn.style.minHeight = ''; delete mn.dataset.keepFor; } });
+// v10.6 (pedidos do dono: "ao recolher a FILA no celular sobe o resto" e o "espaço vazio" no fim): a altura guardada não fica mais pra sempre.
+// Ela encolhe até o conteúdo de verdade, mas nunca acima do que está na tela agora (então nada pula); rolar pra cima vai soltando o resto.
+function trimKeep() {
+  const mn = document.getElementById('main'); if (!mn?.style.minHeight) return;
+  const top = mn.getBoundingClientRect().top, pad = parseFloat(getComputedStyle(mn).paddingBottom) || 0;
+  const content = Math.max(0, ...[...mn.children].map((c) => c.getBoundingClientRect().bottom - top)) + pad, need = innerHeight - top;
+  const keep = Math.max(content, need);
+  if (keep < mn.offsetHeight - 1) { if (keep <= content + 1) { mn.style.minHeight = ''; delete mn.dataset.keepFor; } else mn.style.minHeight = keep + 'px'; }
+}
+let trimRaf = 0;
+window.addEventListener('scroll', () => { if (trimRaf || !document.getElementById('main')?.style.minHeight) return; trimRaf = requestAnimationFrame(() => { trimRaf = 0; trimKeep(); }); }, { passive: true });

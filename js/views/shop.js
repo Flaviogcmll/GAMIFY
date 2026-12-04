@@ -5,6 +5,7 @@ import { S } from '../store.js';
 import * as R from '../rules.js';
 import { esc, today, fmtDM, fmtN, lightNow } from '../util.js';
 import { segBar } from '../ui.js';
+import { tiles } from '../telas.js';
 import { px } from '../icons.js';
 
 const kspr = (i, sheet = 'dungeon') => `<span class="kicon" style="background-image:url(assets/${sheet}.png);background-position:${-(i % 12) * 48}px ${-Math.floor(i / 12) * 48}px"></span>`;
@@ -19,6 +20,7 @@ const FER_ICON = { ARQUITETURA: '📐', CASA: '🏠', EU: '🪞', JOGOS: '🎮',
 const kFer = (it) => (it.icon || FER_ICON[it.cat] ? `<span class="eico">${it.icon || FER_ICON[it.cat]}</span>` : (() => { const [i, sh] = CAT_ICON[it.cat] || [102, 'dungeon']; return kspr(i, sh); })());
 // v7.4: SACOLA (era MOCHILA), CARTEIRA (era BAÚ DE OURO), NOTA FISCAL (era REGISTRO). As chaves internas não mudam.
 const TABS = [['loja', '🎪 BARRACAS'], ['mochila', '🛍 SACOLA'], ['forjados', '⚒ FORJADOS'], ['ouro', '$ CARTEIRA'], ['hist', '🧾 NOTA FISCAL']];
+/** v10.6 (pedido do dono): os botões da FEIRA no mesmo estilo dos quadrinhos das outras abas, cada um com o seu número */
 const mmss = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${String((s / 60) | 0).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 
 function taverna(tot, shop) {
@@ -121,7 +123,7 @@ function hist() {
 
 export function viewShop(ui) {
   const tot = R.totals(S), shop = R.shopState(S), tab = TABS.some(([k]) => k === ui.ltab) ? ui.ltab : 'loja';
-  const nb = R.bag(S).length, dn = lightNow() === 'noite' ? 'noite' : 'dia'; // v7.0: pela hora real
+  const dn = lightNow() === 'noite' ? 'noite' : 'dia'; // v7.0: pela hora real
   const fx = shop.mult === 1 ? 'x1' : 'x' + shop.mult.toFixed(2).replace('.', ',');
   // v6: a FEIRA tem barracas (ALQUIMISTA em cima, FERREIRO embaixo), cada uma com o seu banner; outros vendedores entram aqui
   const vitrine = (key, title, sub, body) => { const ck = 'c:shop:' + key, shut = isCollapsed(ck); return `<section class="vitrine ${shut ? 'shut' : ''}" data-v="${key}"><header class="vit-h" data-act="collapse" data-k="${ck}" title="Toque pra recolher ou abrir" style="--img:url('${new URL(`assets/topo/${key === 'tav' ? 'shop' : 'ferreiro'}-${dn}.webp`, document.baseURI).href}')"><div><h2><span class="chev">${shut ? '▸' : '▾'}</span> ${title}</h2><p>${sub}</p></div><span class="vit-fx ${shop.mult > 1 ? 'caro' : ''}" title="Preço de hoje: índice x${shop.econ.toFixed(2).replace('.', ',')} (sua média de 14 dias)${shop.status.list.filter((x) => x.shop).map((x) => ' · ' + x.name).join('')}">${fx}</span></header>${shut ? '' : `<div class="vit-b">${body}</div>`}</section>`; }; // v10.5: o PREÇO DE HOJE mora discreto no banner
@@ -130,7 +132,7 @@ export function viewShop(ui) {
       + vitrine('fer', '⚒ FERREIRO', 'Conquistas da vida real: XP + gold. Cada nível destrava itens novos. Uma BARRACA por categoria.', barracas(tot, shop, ui));
   return `<div class="page-title"><div><h1><em>feira</em>.</h1></div></div>
     ${shop.locked ? `<div class="banner bad">🔒 Loja trancada: ${shop.overdue} tarefas atrasadas. Resolva ou remarque TODAS e ela abre. <a href="#agenda">ver prazos →</a></div>` : ''}
-    <div class="seg shoptabs feira-tabs" style="margin-bottom:16px">${TABS.map(([k, n]) => `<button class="${tab === k ? 'on' : ''}" data-act="ltab" data-tab="${k}">${n}${k === 'mochila' && nb ? ` (${nb})` : ''}</button>`).join('')}</div>
+    ${tiles(TABS.map(([k, n]) => ({ label: '', value: n, cls: 'gold', act: 'ltab', data: { tab: k }, on: tab === k, tone: k === 'ouro' || k === 'loja' ? 'premio' : 'neutro' }))).replace('stats tiles', 'stats tiles feira-tiles')}
     ${body}`;
 }
 export { mmss };

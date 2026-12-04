@@ -7,7 +7,6 @@ import { showParada } from './bau.js';
 import { maybeDiaShare } from './engrenagem.js';
 import { extendLista } from './lista.js';
 import { ateField, diasField, ligarCampos } from './campos.js';
-import { extendTrilha, trilhaTopo, trilhaFim, marcar as trilhaMarca } from './trilha.js';
 import { maybeFazedor, extendFazedor } from './fazedor.js';
 import { vilaReage, vilaViva } from './vila.js';
 import { checkAvisos } from './planos.js';
@@ -158,7 +157,7 @@ function render() {
   const y = scrollY, refocus = captureFocus(), sideY = $main.querySelector('.side')?.scrollTop || 0, redraft = captureDrafts();
   let bodyHtml;
   $main.dataset.route = cur; // v10.5: o CSS sabe em que aba está
-  try { trilhaMarca(cur); bodyHtml = trilhaTopo(cur) + sceneBanner(cur, ui) + ROUTES.find((r) => r[0] === cur)[3](ui) + trilhaFim(cur); } catch (err) {
+  try { bodyHtml = sceneBanner(cur, ui) + ROUTES.find((r) => r[0] === cur)[3](ui); } catch (err) {
     console.error(err);
     bodyHtml = `<div class="banner bad"><b>Erro ao desenhar esta aba:</b> ${esc(String(err?.message || err))}<br><small>${esc(String(err?.stack || '').split('\n').slice(1, 4).join(' · '))}</small><br>Recarregue com Ctrl+Shift+R. Se continuar, me mande esta mensagem.</div>`;
   }
@@ -1038,7 +1037,6 @@ extendLobo(ACTIONS);
 extendPagamentos(ACTIONS); // v9.9 pagamentos no bloco
 extendQuebrar(ACTIONS, FORMS); // v10.2 QUEBRAR A META COM O PRIMO
 extendLista(ACTIONS, FORMS); // v10.2 LISTA RÁPIDA
-extendTrilha(ACTIONS, render); // v10.5 TRILHA DO DIA
 ligarCampos(); // v10.5: PARADO ATÉ e APARECE NO MEU DIA EM
 extendFazedor(FORMS); // v10.3 DO APRENDEDOR AO FAZEDOR
 vilaViva(); // v9.9: de vez em quando um morador comenta o estado da vila
