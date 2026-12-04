@@ -1073,6 +1073,8 @@ const APP_FEITOS = [
   'tmx7rn47ftd1l', 'tmx7ru626dvwy', 'tmx7rxfjhizbe', 'tmx7s0dlfh7v6', 'tmx7shjt8p6v3', 'tmx7solc1okhu', 'tmx7uxmqfdkcx',
   // v10.5
   'tmx8b1gdtfffd', 'tmx8b3lwcp9eg', 'tmx8b90ln1g2b', 'tmx8bb2y1ulz4', 'tmx8bgcnuui20', 'tmx8bglp7gvgc', 'tmx8bhyld0sm1', 'tmx8bqcm2g2um', 'tmx8brggmrtxy', 'tmx8btym1m9e4', 'tmx8bvys2g0d1', 'tmx8bw6a09k2e', 'tmx8bz5k8a7p9', 'tmx8c6q5042yu',
+  // v10.6
+  'tmx8to09a8jgj', 'tmx0liixp29xb', 'tmwzq15pf31zh',
 ];
 /** v9.9: todo bloco na janela BOSSES tem o boss dele (antes, mandar um bloco pra lá não fazia ele aparecer). Roda dentro de um commit. */
 function ensureBosses() {

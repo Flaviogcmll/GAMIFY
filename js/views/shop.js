@@ -5,6 +5,7 @@ import { S } from '../store.js';
 import * as R from '../rules.js';
 import { esc, today, fmtDM, fmtN, lightNow } from '../util.js';
 import { segBar } from '../ui.js';
+import { tiles } from '../telas.js';
 import { px } from '../icons.js';
 
 const kspr = (i, sheet = 'dungeon') => `<span class="kicon" style="background-image:url(assets/${sheet}.png);background-position:${-(i % 12) * 48}px ${-Math.floor(i / 12) * 48}px"></span>`;
@@ -19,6 +20,14 @@ const FER_ICON = { ARQUITETURA: '📐', CASA: '🏠', EU: '🪞', JOGOS: '🎮',
 const kFer = (it) => (it.icon || FER_ICON[it.cat] ? `<span class="eico">${it.icon || FER_ICON[it.cat]}</span>` : (() => { const [i, sh] = CAT_ICON[it.cat] || [102, 'dungeon']; return kspr(i, sh); })());
 // v7.4: SACOLA (era MOCHILA), CARTEIRA (era BAÚ DE OURO), NOTA FISCAL (era REGISTRO). As chaves internas não mudam.
 const TABS = [['loja', '🎪 BARRACAS'], ['mochila', '🛍 SACOLA'], ['forjados', '⚒ FORJADOS'], ['ouro', '$ CARTEIRA'], ['hist', '🧾 NOTA FISCAL']];
+/** v10.6 (pedido do dono): os botões da FEIRA no mesmo estilo dos quadrinhos das outras abas, cada um com o seu número */
+const FEIRA_TILE = {
+  loja: (tot) => ({ value: fmtN(tot.balance), cls: 'gold', sub: 'XP pra gastar', tip: 'As barracas do ALQUIMISTA e do FERREIRO' }),
+  mochila: (tot, nb) => ({ value: nb, sub: nb === 1 ? 'item guardado' : 'itens guardados', tip: 'O que você comprou e ainda não usou' }),
+  forjados: () => ({ value: S.loja.purchases.filter((p) => p.kind === 'ferreiro').length, sub: 'conquistas da vida', tip: 'Tudo que você já forjou no FERREIRO' }),
+  ouro: (tot) => ({ value: fmtN(tot.gold), cls: 'gold', sub: 'ferro', tip: 'O dinheiro de verdade que entrou' }),
+  hist: () => ({ value: S.loja.purchases.filter((p) => p.kind !== 'resumo' && (p.date || '').startsWith(today().slice(0, 7))).length, sub: 'compras no mês', tip: 'Tudo que você comprou, mês a mês' }),
+};
 const mmss = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${String((s / 60) | 0).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 
 function taverna(tot, shop) {
@@ -130,7 +139,7 @@ export function viewShop(ui) {
       + vitrine('fer', '⚒ FERREIRO', 'Conquistas da vida real: XP + gold. Cada nível destrava itens novos. Uma BARRACA por categoria.', barracas(tot, shop, ui));
   return `<div class="page-title"><div><h1><em>feira</em>.</h1></div></div>
     ${shop.locked ? `<div class="banner bad">🔒 Loja trancada: ${shop.overdue} tarefas atrasadas. Resolva ou remarque TODAS e ela abre. <a href="#agenda">ver prazos →</a></div>` : ''}
-    <div class="seg shoptabs feira-tabs" style="margin-bottom:16px">${TABS.map(([k, n]) => `<button class="${tab === k ? 'on' : ''}" data-act="ltab" data-tab="${k}">${n}${k === 'mochila' && nb ? ` (${nb})` : ''}</button>`).join('')}</div>
+    ${tiles(TABS.map(([k, n]) => ({ label: n, act: 'ltab', data: { tab: k }, on: tab === k, tone: k === 'ouro' || k === 'loja' ? 'premio' : 'neutro', ...FEIRA_TILE[k](tot, nb) })))}
     ${body}`;
 }
 export { mmss };
