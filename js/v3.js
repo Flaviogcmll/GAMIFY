@@ -1,4 +1,5 @@
 // v3 — companheiro, cenários por aba, fogueira de foco, arrastar com dedo/mouse, recolher e arquivo com filtro.
+import { selHas, selCount, selIds, blockModal, stepInto, dropMany } from './selecao.js';
 import { vozDaAba } from './vozes.js';
 import { fig, ANFITRIAO, quem } from './elenco.js';
 import { historyCard, dropTaskSmart } from './v4.js';
@@ -138,9 +139,10 @@ function targetAt(x, y, kind) {
   if (kind === 'task') {
     const li = el.closest('li.task'), zone = el.closest('[data-drop-cat],[data-drop-area],[data-drop-block],[data-drop-cor]');
     if (!zone) { const grp = el.closest('.group[data-win]'); return grp && !el.closest('article.block') ? { toBlock: grp, zone: grp } : null; } // v9.9: solta fora de qualquer bloco = vira bloco nesta janela
-    const other = li && li.dataset.id !== drag.id ? li : null;
+    const other = li && li.dataset.id !== drag.id && !drag.multi?.includes(li.dataset.id) ? li : null; // v10.7: nem em cima de uma das selecionadas
     // v9.0 (pedido do dono): soltar EM CIMA de outra subtarefa do bloco (metade de baixo da linha) = vira passo ↳ dela
-    if (other && zone.dataset.dropBlock && !other.classList.contains('step')) { const r = other.getBoundingClientRect(); if (y > r.top + r.height * 0.4) return { nest: other, zone }; }
+    // v10.7 (pedido do dono): soltar em cima de um PASSO também vale (passo do passo do passo, arrastando)
+    if (other && zone.dataset.dropBlock) { const r = other.getBoundingClientRect(); if (y > r.top + r.height * 0.4) return { nest: other, zone }; }
     return { li: other, zone };
   }
   const art = el.closest('article.block'), col = el.closest('.group[data-group]');
@@ -159,7 +161,7 @@ function targetAt(x, y, kind) {
   }
   // v9.0 (pedido do dono): soltar um bloco DENTRO de outro bloco aberto (na lista de tarefas dele) = vira subtarefa dele
   const body = el.closest('article.block:not(.collapsed) .bbody'), host = body?.closest('article.block[data-drop-block]');
-  if (host && host.dataset.dropBlock !== drag.id && !host.classList.contains('boss-b')) return { merge: host, zone: col };
+  if (host && host.dataset.dropBlock !== drag.id) return { merge: host, zone: col }; // v10.7: nos BOSSES também (pedido do dono: mesmas funções em todas as janelas)
   return col ? { li: art && art.dataset.dropBlock !== drag.id ? art : null, zone: col, mc } : null;
 }
 document.addEventListener('pointerdown', (e) => {
@@ -178,6 +180,12 @@ document.addEventListener('pointermove', (e) => {
     drag.on = true;
     sfx('pick');
     drag.ghost = drag.src.cloneNode(true); drag.ghost.className += ' drag-ghost'; drag.ghost.style.width = drag.src.offsetWidth + 'px';
+    // v10.7 (pedido do dono): arrastar uma das SELECIONADAS leva todas: o fantasma vira uma pilha com o número
+    if (drag.kind === 'task' && selHas(drag.id) && selCount() > 1) {
+      drag.multi = selIds(); if (!drag.multi.includes(drag.id)) drag.multi.unshift(drag.id);
+      drag.ghost.classList.add('multi'); drag.ghost.dataset.n = drag.multi.length;
+      drag.multi.forEach((id) => document.querySelectorAll(`li.task[data-id="${id}"]`).forEach((li) => li.classList.add('dragging', 'gather')));
+    }
     document.body.appendChild(drag.ghost); drag.src.classList.add('dragging');
   }
   drag.ghost.style.left = e.clientX - 20 + 'px'; drag.ghost.style.top = e.clientY - 14 + 'px';
@@ -193,6 +201,7 @@ document.addEventListener('pointerup', () => {
   if (!drag) return;
   const d = drag; drag = null;
   d.ghost?.remove(); d.src?.classList.remove('dragging');
+  document.querySelectorAll('li.task.gather').forEach((li) => li.classList.remove('dragging', 'gather'));
   document.querySelectorAll('.drop-before,.drop-zone,.drop-nest,.drop-after').forEach((x) => x.classList.remove('drop-before', 'drop-zone', 'drop-nest', 'drop-after'));
   if (!d.on || !d.target) return;
   const z = d.target.zone;
@@ -204,6 +213,13 @@ document.addEventListener('pointerup', () => {
       else A.setCor(t.id, z.dataset.dropCor);
       sfx('drop'); return;
     }
+  }
+  if (d.multi) { // v10.7: várias juntas
+    if (d.target.toBlock) blockModal(d.target.toBlock.dataset.win, d.multi);
+    else if (d.target.nest) stepInto(d.target.nest.dataset.id, d.multi);
+    else if (z.dataset.dropBlock) dropMany(d.multi, { block: z.dataset.dropBlock, before: d.target.li?.dataset.id });
+    else { sfx('error'); toast('Várias juntas: solte num bloco, em cima de uma tarefa (vira passo) ou fora dos blocos (vira bloco).', 'bad'); }
+    return;
   }
   if (d.target.toBlock) {
     const t = S.quests.tasks.find((x) => x.id === d.id), key = d.target.toBlock.dataset.win;
@@ -304,7 +320,7 @@ export function extend(ACTIONS, render) {
     'save-money': () => openModal(`<form data-v3form="save"><h2>💰 guardei</h2><p class="muted">Quanto você GUARDOU de verdade (a outra metade do projeto, por exemplo)? Isso dá dano no boss do capítulo.</p><input class="inp" name="v" type="number" min="1" step="1" placeholder="R$" autofocus aria-label="Valor"><input class="inp" name="n" placeholder="de onde (ex.: FABIANA NOV)" style="margin-top:8px" aria-label="Origem"><div class="actions"><button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">GUARDAR</button></div></form>`),
     'weekly-pick': () => {
       const sunday = new Date().getDay() === 0, target = sunday ? addDays(today(), 1) : today();
-      const cur = new Set(R.weeklyMissions(S, target).ids), list = R.openTasks(S).filter((t) => t.st !== 'wait').sort((a, b) => (cur.has(b.id) - cur.has(a.id)) || (R.parse(b.text).star - R.parse(a.text).star) || (a.due || '9').localeCompare(b.due || '9'));
+      const cur = new Set(R.weeklyMissions(S, target).ids), list = R.openTasks(S).filter((t) => t.st !== 'wait').sort((a, b) => (cur.has(b.id) - cur.has(a.id)) || (R.parse(b).star - R.parse(a).star) || (a.due || '9').localeCompare(b.due || '9'));
       openModal(`<form data-v3form="weekly" data-target="${target}"><h2>📌 3 missões da ${sunday ? 'próxima semana' : 'semana'}</h2><input class="inp" data-v4filter=".wk-list" placeholder="🔍 buscar missão…" aria-label="Buscar missão" style="margin-bottom:8px"><div class="list wk-list" style="max-height:52vh;overflow:auto">${list.map((t) => `<label class="li" style="cursor:var(--cur-hand,pointer)"><span class="lt"><input type="checkbox" name="w" value="${t.id}" ${cur.has(t.id) ? 'checked' : ''}> ${esc(t.text)}<small>${esc(t.block ? R.findBlock(S, t.block)?.title || '' : R.AREAS[t.area])}${t.due ? ' · ' + fmtDM(t.due) : ''}</small></span></label>`).join('')}</div><div class="actions"><button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">SALVAR</button></div></form>`, { wide: true });
     },
     focus: () => focusModal(),

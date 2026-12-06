@@ -28,25 +28,39 @@ function grid(ui) {
       if (weekday(d) === 6) cls += ' sat';
       if (future) cls += ' future';
       const tip = cls.includes('forg') ? '🛡 falha perdoada (1 por semana)' : cls.includes('fail') ? 'falhou' : '';
-      return `${i === 7 ? '<td class="sep"></td>' : ''}<td class="c ${cls}" ${future ? '' : `data-act="habit" data-d="${d}" data-h="${h.id}"`} title="${tip}">${v === 'x' ? '✓' : v === '-' ? '–' : cls.includes('forg') ? '🛡' : ''}</td>`;
+      return `${i === 7 ? '<td class="sep"></td>' : ''}<td class="c ${cls}" ${future ? '' : `data-act="habit" data-d="${d}" data-h="${h.id}"`} title="${h.id === 'rd' ? RD_TIP : tip}">${v === 'x' ? '✓' : v === '-' ? '–' : cls.includes('forg') ? '🛡' : ''}</td>`;
     }).join('');
-    let info = '';
-    if (h.id === 'rd') info = `total: ${R.totalX(S, 'rd')} · +${R.C.RD_XP} cada`;
-    else {
-      const sk = R.streak(S, h.id, td);
-      info = `🔥${sk.streak} ${sk.mult > 1 ? `x${String(sk.mult).replace('.', ',')}` : ''}${sk.cost7 ? ` <span title="Costura: faltou um dia sozinho nos últimos 7. A sequência continua; o bônus desce um degrau. Duas faltas SEGUIDAS é que quebram.">🧵</span>` : ''} · <span title="recorde: maior sequência que você já fez">🏆${R.bestStreak(S, h.id, td)}</span> · <span title="Em média, 66 dias de repetição pra um hábito ficar automático (varia de 18 a 254). Pouco todo dia vence muito de vez em quando.">⚒ ${sk.forged ? 'FORJADO' : `${sk.total}/66`}</span>`;
-    }
-    return `<tr><th class="hn" title="${esc(h.name)}">${h.icon} <span class="hname">${esc(h.name)}</span></th>${cells}<td class="info">${info}</td></tr>`;
+    return `<tr><th class="hn" title="${h.id === 'rd' ? RD_TIP : esc(h.name)}">${h.icon} <span class="hname">${esc(h.name)}</span></th>${cells}</tr>`;
   }).join('');
   const xpRow = days.map((d, i) => `${i === 7 ? '<td class="sep"></td>' : ''}<td style="text-align:center;font:700 12px var(--f-display);color:var(--accent-2)">${S.marks.days[d]?.xp || ''}</td>`).join('');
   const stRow = days.map((d, i) => `${i === 7 ? '<td class="sep"></td>' : ''}<td style="text-align:center;font-size:12px;cursor:var(--cur-hand,pointer)" data-act="day-status" data-d="${d}" title="${R.dayStatus(S, d).list.map((x) => x.name).join(', ')}">${d <= td ? R.dayStatus(S, d).list.filter((x) => x.key !== 'sabado').map((x) => x.icon).join('') : ''}</td>`).join('');
   // v9.0 (pedido do dono): HÁBITOS e RITUAIS ganharam banner (com personagem), como a REFLEXÃO
   return vitrine({ k: 'c:survival:habitos', v: 'habitos', title: '✓ HÁBITOS', sub: 'Toque na casinha: ✓ fiz → – folga → vazio. 66 dias forjam um hábito.', topo: topoOf('survival'), host: ['eve-la', 3, 'EVE LÃ: cuidar de si também é tarefa'], shut: isCollapsed('c:survival:habitos'), body: `
       <div class="row hweek-nav"><button class="btn sm" data-act="hweek" data-dir="-1" aria-label="Semana anterior">◄</button><span class="meta">${fmtDM(days[0])} – ${fmtDM(days[6])}</span><button class="btn sm" data-act="hweek" data-dir="1" aria-label="Próxima semana" ${(ui.hweek || 0) >= 0 ? 'disabled' : ''}>►</button></div>
-    <div class="grid2w"><table class="hg"><thead><tr><th></th>${head}<th></th></tr></thead><tbody>${body}
-      <tr><th class="hn dim">XP DO DIA</th>${xpRow}<td></td></tr><tr><th class="hn dim">STATUS <span class="meta">(toque)</span></th>${stRow}<td></td></tr></tbody></table></div>
-    <div class="hleg" title="Toque na casinha: ✓ fiz → – folga → vazio"><span class="chip soon">✓ fez</span><span class="chip late">✕ falhou</span><span class="chip calm">🛡 perdoada</span><span class="chip">🔥 sequência · 🏆 recorde</span></div>
+    <div class="grid2w"><table class="hg"><thead><tr><th></th>${head}</tr></thead><tbody>${body}
+      <tr><th class="hn dim">XP DO DIA</th>${xpRow}</tr><tr><th class="hn dim">STATUS <span class="meta">(toque)</span></th>${stRow}</tr></tbody></table></div>
+    ${streaks(td)}
   ${weekCard(today(), ui)}` }); // v10.5 (pedido do dono): o RESUMO DA SEMANA saiu; os DESAFIOS ficaram pequenos, em duas colunas
+}
+
+/** v10.7 (pedido do dono): o que vale como REDENÇÃO (aparece ao passar o mouse e na janela dela) */
+export const RD_OPTS = ['1 AULA DE CURSO', 'MEDITAÇÃO', 'YOGA', 'ALONGAMENTO'];
+const RD_TIP = `⚔ REDENÇÃO: faça 1 destas: ${RD_OPTS.join(', ').toLowerCase()}. Vale +${R.C.RD_XP} XP e cura ☠ envenenado e 🌫 neblina.`;
+
+/** v10.7 (pedido do dono: "deixar as streaks mais aparentes, difícil entender aqueles números"): um cartão por hábito, com
+ *  as palavras escritas (no celular a coluna de números nem aparecia). A legenda fez/falhou/perdoado saiu (pedido do dono). */
+function streaks(td) {
+  const card = (h) => {
+    if (h.id === 'rd') return `<div class="stk" title="${RD_TIP}"><span class="stk-n">${h.icon} ${R.totalX(S, 'rd')}</span><small>redenções no total</small><small>+${R.C.RD_XP} XP cada</small></div>`;
+    const sk = R.streak(S, h.id, td), best = R.bestStreak(S, h.id, td), pct = Math.min(100, Math.round((sk.total / R.C.FORGE) * 100));
+    const mult = sk.mult > 1 ? `<small class="stk-b" title="Bônus de XP deste hábito agora (7 dias seguidos = x1,5 · 14 = x2)">bônus x${String(sk.mult).replace('.', ',')}</small>` : `<small title="7 dias seguidos = bônus x1,5 · 14 = x2">${sk.streak < 7 ? `faltam ${7 - sk.streak} p/ bônus` : ''}</small>`;
+    return `<div class="stk ${sk.streak ? 'on' : ''}" title="${esc(h.name)}: ${sk.streak} dia(s) seguido(s) · recorde ${best} · ${sk.forged ? 'FORJADO' : `${sk.total} de ${R.C.FORGE} dias pra forjar`}">
+      <span class="stk-h">${h.icon} ${esc(h.name)}</span><span class="stk-n">🔥 ${sk.streak}<small> dia${sk.streak === 1 ? '' : 's'} seguido${sk.streak === 1 ? '' : 's'}</small></span>
+      ${mult}${sk.cost7 ? '<small title="Costura: faltou um dia sozinho nos últimos 7. A sequência continua; o bônus desce um degrau. Duas faltas SEGUIDAS é que quebram.">🧵 costurada</small>' : ''}
+      <small title="A maior sequência que você já fez">🏆 recorde ${best}</small>
+      <span class="stk-f" title="Em média, 66 dias de repetição pra um hábito ficar automático. Pouco todo dia vence muito de vez em quando."><i style="width:${pct}%"></i><em>${sk.forged ? '⚒ FORJADO' : `⚒ ${sk.total}/${R.C.FORGE} p/ forjar`}</em></span></div>`;
+  };
+  return `<div class="stks">${[...S.core.habits, { id: 'rd', icon: '⚔', name: 'REDENÇÃO' }].map(card).join('')}</div>`;
 }
 
 export function viewSurvival(ui) {
@@ -65,7 +79,7 @@ function weekCard(td, ui) {
   const item = (nome, v, goal, done, txt) => `<div class="wkm ${done ? 'ok' : ''}"><span>${nome}</span><b>${txt ?? `${v}/${goal}`}</b><i style="width:${goal ? Math.min(100, Math.round((v / goal) * 100)) : 0}%"></i></div>`;
   const rows = [...wc.list.map((c) => (c.key === 'prazo' ? item(`${c.icon} ${c.name}`, wc.dueOk, wc.dueTotal, c.done, c.done ? '✓' : c.live || '—') : item(`${c.icon} ${c.name}`, c.value, c.goal, c.value >= c.goal))),
     item('🔥 Dias na meta', hit, 5, hit >= 5), item('📌 Missões da semana', wm.done, 3, wm.done >= 3)];
-  return `<div class="wk-mini" title="Os 5 desafios = 🏆 semana LENDÁRIA (+50 XP). Semana passada lendária = 👑 +25% nos hábitos."><h3>🏆 desafios da semana <small>${wc.n}/5${wc.n >= 5 ? ' · LENDÁRIA' : ''}</small></h3><div class="wk-grid">${rows.join('')}</div></div>`;
+  return `<div class="wk-mini" title="Os ${wc.list.length} desafios = 🏆 semana LENDÁRIA (+50 XP). Semana passada lendária = 👑 +25% nos hábitos."><h3>🏆 desafios da semana <small>${wc.n}/${wc.list.length}${wc.legendary ? ' · LENDÁRIA' : ''}</small></h3><div class="wk-grid">${rows.join('')}</div></div>`;
 }
 
 const RIT_ICON = { pessoa: '👥', rotina: '🔁', trabalho: '💼' };

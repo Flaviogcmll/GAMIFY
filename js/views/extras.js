@@ -63,7 +63,7 @@ export function reflexaoBanner() {
   const hist = [...S.core.sundays].sort((a, b) => (a.date < b.date ? 1 : -1));
   const avg = (x) => { const v = Object.values(x.notes || {}).map(Number).filter((n) => !isNaN(n)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
   const daysTo = (7 - weekday(td)) % 7;
-  const form = target && !already ? `<div class="card c12"><header><h2>🎁 Abrir o baú ${target !== td ? '(atrasado, de domingo)' : 'de hoje'}</h2><span class="meta">10 minutos</span></header>
+  const form = target && !already ? `<div class="card c12" data-gk="bau"><header><h2>🎁 Abrir o baú ${target !== td ? '(atrasado, de domingo)' : 'de hoje'}</h2><span class="meta">10 minutos</span></header>
     <form data-form="sunday" autocomplete="off">
       <p class="muted" style="margin:0 0 6px;font-size:13.5px">Nota de 1 a 10 pra cada área da vida nesta semana.</p>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px">
@@ -78,10 +78,10 @@ export function reflexaoBanner() {
       <div style="margin-top:6px"><label class="lbl" for="sun-text">Notas da semana</label><input class="inp" name="text" id="sun-text"></div>
       <div class="row" style="justify-content:space-between;margin-top:14px"><span class="muted">Baú: <b class="acc num" id="sun-preview">50</b> XP</span><button class="btn pri">🎁 ABRIR BAÚ</button></div>
     </form></div>`
-    : `<div class="card c12"><header><h2>🎁 Baú de domingo</h2></header>
+    : `<div class="card c12" data-gk="bau"><header><h2>🎁 Baú de domingo</h2></header>
       <p style="font-size:17px;margin:4px 0">${already ? '✔ Baú desta semana já aberto.' : `O baú abre ${daysTo === 0 ? 'hoje' : `em ${daysTo} dia(s)`} (domingo).`}</p>
       <p class="muted">Todo domingo: nota de 1 a 10 pra cada área + os 3 rituais = abre o baú (50 XP, dobra com os 3 rituais, +10 por nota ≥ 8). A média vira o buff da semana: ≥ 8 ✨ INSPIRADO (+20%), &lt; 5 😩 CANSADO (-10%).</p></div>`;
-  const table = `<div class="card c12"><header><h2>Histórico</h2><span class="meta">${hist.length} baús</span></header><div style="overflow-x:auto">
+  const table = `<div class="card c12" data-gk="hist"><header><h2>Histórico</h2><span class="meta">${hist.length} baús</span></header><div style="overflow-x:auto">
     <table class="hg" style="min-width:${ms.length * 70 + 360}px"><thead><tr><th class="hn">DATA</th>${ms.map((m) => `<th>${esc(m)}</th>`).join('')}<th>MÉDIA</th><th>BUFF</th><th>XP</th><th class="hn">NOTAS</th></tr></thead>
     <tbody>${hist.map((x) => { const a = avg(x); return `<tr><th class="hn">${fmtDM(x.date)}</th>${ms.map((m) => `<td style="text-align:center">${x.notes?.[m] ?? ''}</td>`).join('')}
       <td style="text-align:center"><b class="num">${a == null ? '' : a.toFixed(1).replace('.', ',')}</b></td><td style="text-align:center">${a == null ? '' : a >= 8 ? '✨' : a < 5 ? '😩' : '⚖'}</td>

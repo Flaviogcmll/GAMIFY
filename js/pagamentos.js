@@ -10,7 +10,7 @@ import { sfx } from './audio.js';
 import { quem, sorte } from './elenco.js';
 
 /** é bloco de dinheiro? ($ no título, valor no título, ou já tem pagamento anotado) */
-export const isMoney = (b) => !!b && (/💰/.test(b.title) || R.projectValue(b.title) > 0 || !!b.pay);
+export const isMoney = (b) => !!b && (R.parse(b).money || R.projectValue(b.title) > 0 || !!b.pay);
 /** v10.1 (pedido do dono: "tem pagamento que é MENSAL, tipo o da Fabiana"): bloco com "/ MES" no título (ex. "1900$ / MES DIA 05") é mensal */
 export const isMonthly = (b) => /\/\s*M[EÊ]S/i.test(b?.title || '');
 const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];

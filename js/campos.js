@@ -6,9 +6,11 @@ import { esc, today, addDays, weekday, fmtDM } from './util.js';
 const MES = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
 const SEMANAS = 9; // o calendário mostra as próximas 9 semanas
 
-/** ⏸ PARADO ATÉ (x = tarefa ou bloco; parado = a cor PARADO está marcada agora) */
-export const ateField = (x, parado, quem = 'ela') => `<div class="ate-box" ${parado ? '' : 'hidden'}>
-  <label class="lbl">⏸ Parad${quem === 'ela' ? 'a' : 'o'} até <span class="meta">· ${quem} volta sozinh${quem === 'ela' ? 'a' : 'o'} no dia escolhido</span></label>
+/** ⏸ PARADO ATÉ / ⏳ AGUARDANDO ATÉ (x = tarefa ou bloco; cor = a cor marcada agora: 'black' PARADO ou 'wait' AGUARDANDO).
+ *  v10.7 (pedido do dono): o AGUARDANDO também ganhou data: chegou o dia, para de aguardar sozinho e avisa na tela. */
+const ateLbl = (cor, quem) => `${cor === 'wait' ? '⏳ Aguardando até' : `⏸ Parad${quem === 'ela' ? 'a' : 'o'} até`} <span class="meta">· ${quem} volta sozinh${quem === 'ela' ? 'a' : 'o'} no dia escolhido</span>`;
+export const ateField = (x, cor, quem = 'ela') => `<div class="ate-box" data-quem="${quem}" ${cor === 'black' || cor === 'wait' ? '' : 'hidden'}>
+  <label class="lbl">${ateLbl(cor, quem)}</label>
   <div class="row" style="gap:6px;flex-wrap:wrap"><input class="inp" type="date" name="ate" value="${x.ate || ''}" min="${addDays(today(), 1)}" style="width:auto" aria-label="Parado até"><button type="button" class="btn sm ghost ate-sem ${x.ate ? '' : 'on'}" title="Fica parado até você mudar a cor">∞ SEM PRAZO</button></div></div>`;
 
 const chips = (ds) => ds.length ? ds.map((d) => `<span class="chip">${fmtDM(d)}</span>`).join('') : '<span class="meta">só no dia do prazo</span>';
@@ -28,7 +30,8 @@ export function diasField(t) {
 export function ligarCampos() {
   document.addEventListener('change', (e) => {
     const f = e.target.form; if (!f) return;
-    if (e.target.name === 'color') { const box = f.querySelector('.ate-box'); if (box) box.hidden = e.target.value !== 'black'; }
+    if (e.target.name === 'color') { const box = f.querySelector('.ate-box'); if (box) { box.hidden = e.target.value !== 'black' && e.target.value !== 'wait'; box.querySelector('.lbl').innerHTML = ateLbl(e.target.value, box.dataset.quem); } }
+    if (e.target.name === 'cycle') { const vb = f.querySelector('.volta-box'); if (vb) vb.hidden = !e.target.checked; } // v10.7 🔁 volta sozinha
     if (e.target.name === 'ate') f.querySelector('.ate-sem')?.classList.toggle('on', !e.target.value);
     if (e.target.name === 'dias') { const s = f.querySelector('.dias-sel'); if (s) s.innerHTML = chips([...f.querySelectorAll('[name=dias]:checked')].map((x) => esc(x.value))); }
   });

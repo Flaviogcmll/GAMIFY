@@ -7,6 +7,7 @@ import { uid, today, addDays, diffDays, weekStart, weekday, fmtDM } from './util
 
 let feedbackFn = () => {};
 export const onFeedback = (fn) => { feedbackFn = fn; };
+export const notify = (fb) => feedbackFn({ quiet: true, ...fb }); // v10.7: avisos que não vêm de uma ação (ex.: liberou enquanto o app estava fechado)
 
 // ───────────────────────── DESFAZER / REFAZER (Ctrl+Z) ─────────────────────────
 // Cada ação guarda uma foto dos 4 documentos ANTES de mexer. Desfazer = voltar a foto (só salva o que mudou).
@@ -136,8 +137,18 @@ function pragaWeek(docs, seen) {
   }
   docs.push('core');
 }
+let BATCH = 0; // v10.7: várias mudanças num ↩ só (seleção múltipla)
+/** v10.7: roda várias ações e guarda UM desfazer pra todas (as mensagens de cada uma ficam caladas; `msg` = a mensagem final) */
+export function batch(label, fn, msg) {
+  const pre = snapNow(); let r;
+  BATCH++; try { r = fn(); } finally { BATCH--; }
+  const post = snapNow();
+  if (UDOCS.some((d) => post[d] !== pre[d])) { UNDO.push({ label, pre, t: Date.now() }); if (UNDO.length > 40) UNDO.shift(); REDO.length = 0; undoEvt(); }
+  if (msg) feedbackFn({ msg, quiet: true });
+  return r;
+}
 export function commit(docs, fn, opts = {}) {
-  const pre = opts.noUndo ? null : snapNow();
+  const pre = opts.noUndo || BATCH ? null : snapNow();
   const before = R.totals(S);
   const pgBefore = opts.quiet ? [] : R.praga(S).list; // v6.5: o que estava infectado antes desta mudança
   touched.clear();
@@ -174,7 +185,7 @@ export function commit(docs, fn, opts = {}) {
   feedbackFn({
     xp: after.earned - before.earned, spent: after.spent - before.spent, gold: after.gold - before.gold,
     tickets: after.tickets - before.tickets, levelUp: after.level > before.level ? after : null,
-    achievements: extra.achievements, at: opts.at, msg: res?.msg, released: lsync.released, voltou: lsync.voltou, quiet: !!opts.quiet, praga: cured, ...(res?.feedback || {}),
+    achievements: extra.achievements, at: opts.at, msg: BATCH ? null : res?.msg, released: lsync.released, voltou: lsync.voltou, aguardou: lsync.aguardou, voltouCiclo: lsync.voltouCiclo, quiet: !!opts.quiet, praga: cured, ...(res?.feedback || {}),
   });
   return res;
 }
@@ -368,6 +379,20 @@ export function startup() {
   if (!S.core.migrations.includes('v10-link-off')) { for (const t of q.tasks) for (const k of ['link', 'linked', 'mother']) if (k in t) { delete t[k]; changedQ = true; } for (const b of q.blocks) if ('src' in b) { delete b.src; changedQ = true; } S.core.migrations.push('v10-link-off'); changedCore = true; } // v10.5 (código limpo): as marcas das tarefas ligadas (saíram na v9.7) somem até do histórico
   if (!S.core.migrations.includes('v10-semdata-off')) { for (const t of q.tasks) if ('semData' in t) { delete t.semData; changedQ = true; } S.core.migrations.push('v10-semdata-off'); changedCore = true; } // v10.5: o "SEM DATA de propósito" saiu (pedido do dono)
   if (!S.core.migrations.includes('v10-ritual-lambe')) { for (const r of S.core.rituals || []) if (r.rs) r.lambeBase = r.rs; S.core.migrations.push('v10-ritual-lambe'); changedCore = true; } // v10.5: adiamentos antigos dos rituais não contam pro LAMBEHOMI (anistia)
+  if (!S.core.migrations.includes('v10-marks')) { // v10.7 (pedido do dono): ⭐ 🛡 💰 🎯 ⚔ saem do texto/título e viram campos (como o 🐸 SAPO)
+    for (const x of [...q.tasks.map((t) => [t, 'text']), ...q.blocks.map((b) => [b, 'title'])]) {
+      const [o, f] = x, r = stripMarks(o[f], { mini: f === 'text' }); // bloco não é mini-boss: o ⚔ no começo do título fica
+      if (!Object.keys(r.mk).length) continue;
+      Object.assign(o, r.mk); o[f] = r.text || o[f]; changedQ = true;
+    }
+    for (const bo of q.bosses || []) { const r = stripMarks(bo.text, { mini: false }), blk = q.blocks.find((b) => b.id === bo.block); if (!Object.keys(r.mk).length || !r.text) continue; bo.text = r.text; if (blk) Object.assign(blk, r.mk); changedQ = true; } // o nome do boss também
+    S.core.migrations.push('v10-marks'); changedCore = true;
+  }
+  if (!S.core.migrations.includes('v10-youtube')) { // v10.7 (pedido do dono): VÍDEO NO YOUTUBE pela metade (ele vê vários no dia)
+    const it = (S.loja?.taverna || []).find((x) => x.id === 'v008' || /V[IÍ]DEO NO YOUTUBE/i.test(x.name));
+    if (it && it.xp >= 40) { it.xp = Math.round(it.xp / 2); S._lojaChanged = true; }
+    S.core.migrations.push('v10-youtube'); changedCore = true;
+  }
   if (ensureBosses()) changedQ = true; // v9.9: bloco nos BOSSES sem boss (mandado pra lá antes) ganha o boss dele
   if (!S.core.migrations.includes('v9-tres-off')) { delete S.core.tres; S.core.migrations.push('v9-tres-off'); changedCore = true; } // v9.9: o AS 3 DO DIA saiu (pedido do dono: usar os marcadores que já existem)
   // (v9-subdue, a herança do prazo do bloco, foi desfeita na v9.3: ver v9-subdue-off acima)
@@ -443,7 +468,7 @@ export function startup() {
     changedQ = changedCore = true;
   }
   // as listas são pela data: ao abrir (e na virada do dia) cada tarefa vai pra lista certa
-  if (syncLists().changed) changedQ = true;
+  { const ls0 = syncLists(); if (ls0.changed) changedQ = true; S._startFb = ls0; } // v10.7: o que liberou/voltou ao abrir também avisa na tela
   S._epoch++;
   // 💥 prazos estourados: conta cada tarefa aberta que passou do prazo (uma vez por prazo; viagem não conta)
   S._blowNew = 0; S._blowHit = false;
@@ -478,11 +503,21 @@ const maxOrd = () => Math.max(0, ...S.quests.tasks.map((t) => t.ord || 0), ...S.
 /** LISTAS automáticas: grava em t.area a lista que a DATA manda (hoje, amanha, semana, depois, sem, wait)
  *  e libera quem estava esperando uma tarefa que já foi concluída, cancelada ou arquivada. Roda a cada alteração e ao abrir. */
 function syncLists() {
-  const td = today(), released = [], voltou = [];
+  const td = today(), released = [], voltou = [], aguardou = [], voltouCiclo = [];
   let changed = false;
   const byId = new Map(S.quests.tasks.map((t) => [t.id, t])), blk = new Map(S.quests.blocks.map((b) => [b.id, b]));
+  if (rehomeBlocks()) changed = true; // v10.7: nenhum bloco fica numa janela apagada
   // v10.4 (pedido do dono): PARADO ATÉ uma data. Chegou o dia, sai dos PARADOS sozinho e volta a aparecer (a cor volta a sair do prazo)
-  for (const x of [...S.quests.blocks, ...S.quests.tasks]) if (x.ate && x.ate <= td) { if (x.color === 'black' && x.st !== 'done' && x.st !== 'cancel') { delete x.color; voltou.push({ id: x.id, text: x.title || x.text }); } delete x.ate; changed = true; }
+  for (const x of [...S.quests.blocks, ...S.quests.tasks]) if (x.ate && x.ate <= td) {
+    if (x.st === 'wait') { x.st = ''; delete x.who; delete x.dep; aguardou.push({ id: x.id, text: x.title || x.text }); } // v10.7: ⏳ AGUARDANDO ATÉ: chegou o dia
+    else if (x.color === 'black' && x.st !== 'done' && x.st !== 'cancel') { delete x.color; voltou.push({ id: x.id, text: x.title || x.text }); }
+    delete x.ate; changed = true;
+  }
+  for (const t of S.quests.tasks) if (t.st === 'sent' && t.backAt && t.backAt <= td) { voltaBack(t, td); voltouCiclo.push({ id: t.id, text: t.text }); changed = true; } // v10.7: 🔁 voltou sozinha, prazo hoje (grátis)
+  for (const b of S.quests.blocks) if (b.dep && b.st !== 'done') { // v10.7: o BLOCO também espera outra tarefa/bloco (libera quando ela termina)
+    const d = byId.get(b.dep) || blk.get(b.dep);
+    if (!d || d.st === 'done' || d.st === 'cancel') { delete b.dep; if (!b.who && b.st === 'wait') b.st = ''; released.push({ id: b.id, text: b.title }); changed = true; }
+  }
   for (const b of S.quests.blocks) { // o bloco também: pelo prazo dele ou da subtarefa mais perto
     if (b.st === 'done' || b.color === 'black') continue;
     const c = R.autoCor(S, R.blockDue(S, b), td); if ((b.color || '') !== c) { b.color = c; changed = true; }
@@ -499,7 +534,7 @@ function syncLists() {
     const k = R.isOpen(t) || t.st === 'sent' ? R.listOf(t, td) : R.AREAS[t.area] ? t.area : R.AREA_FROM_OLD[t.area] || 'sem';
     if (t.area !== k) { t.area = k; changed = true; }
   }
-  return { changed, released, voltou };
+  return { changed, released, voltou, aguardou, voltouCiclo };
 }
 const container = (t) => S.quests.tasks.filter((x) => (t.block ? x.block === t.block : !x.block && x.area === t.area));
 
@@ -511,16 +546,18 @@ export function normalizeText(text) {
   return t;
 }
 
-export function addTask({ text, area = 'hoje', block = null, due = null, parent = null, after = null, color = null }) {
+export function addTask({ text, area = 'hoje', block = null, due = null, parent = null, after = null, color = null, marks = null }) {
   // v10.2: ">>" (ou "↳↳") = passo do último passo; ">>>" = passo do passo do passo… sem limite
   const lv = /^\s*([>↳](?:\s*[>↳])*)/.exec(String(text || '')), lvl = lv ? lv[1].replace(/\s/g, '').length : 0;
   if (lvl) text = '↳ ' + String(text).slice(lv[0].length).trim();
   text = normalizeText(text);
+  { const sm = stripMarks(text); text = sm.text; marks = { ...sm.mk, ...(marks || {}) }; } // v10.7: ⭐/🛡/$/🎯/⚔ digitados viram marcadores (campos)
   if (!text) return null;
   area = R.AREA_FROM_OLD[area] || area;
   return commit(['quests'], () => {
     // adicionar numa lista já dá a data daquela lista (HOJE = hoje, AMANHÃ = amanhã…); em AGUARDANDO a tarefa nasce aguardando
     const t = { id: uid('t'), area: block ? 'block' : area, text, st: !block && area === 'wait' ? 'wait' : '', due: due || (block ? null : R.dueForList(area, today())), created: today(), ord: maxOrd() + 1 };
+    for (const k of R.MARK_KEYS) if (marks[k]) t[k] = true;
     if (block) {
       t.block = block;
       const bl = B(block);
@@ -557,6 +594,10 @@ function completeTask(t, d, auto = false) {
     t.rounds = [...(t.rounds || []), { doneAt: d, xp: r.xp, onTime: r.onTime, early: r.early }];
     t.st = 'sent';
     t.sentAt = d;
+    // v10.7 (pedido do dono): fez = o prazo desta rodada acabou. Enquanto espera o retorno, ela fica SEM prazo (sem mosca, sem custo);
+    // se tiver "volta sozinha", já sabe o dia em que volta
+    if (t.due) t.sentDue = t.due; t.due = null; delete t.autoUrg; delete t.box;
+    const back = R.nextVolta(t.volta, d); if (back) t.backAt = back; else delete t.backAt;
     S._epoch++;
     return [];
   }
@@ -574,7 +615,7 @@ function completeTask(t, d, auto = false) {
   return extra;
 }
 function uncompleteTask(t) {
-  if (t.st === 'sent' && t.rounds?.length) { t.rounds.pop(); delete t.sentAt; }
+  if (t.st === 'sent' && t.rounds?.length) { t.rounds.pop(); delete t.sentAt; if (t.sentDue) t.due = t.sentDue; delete t.sentDue; delete t.backAt; }
   removeLoot(t);
   t.st = '';
   for (const k of ['doneAt', 'xp', 'onTime', 'early', 'auto', 'cancelAt']) delete t[k];
@@ -620,7 +661,7 @@ function addLoot(t, d) {
 }
 /** v10.2 BAÚ NA PARADA: marco ⚔ concluído ou bloco grande passando da metade (uma vez por bloco) → baú pequeno garantido */
 function addParada(t, d) {
-  const p = R.parse(t.text), b = t.block && B(t.block);
+  const p = R.parse(t), b = t.block && B(t.block);
   let ev = null;
   if (p.mini) ev = { kind: 'marco', key: t.id, title: t.text.replace(/^\s*⚔\s*/, '').replace(/\s*\(\d+\s*XP\)/i, '') };
   else if (b && !b.meio && b.st !== 'done') {
@@ -640,7 +681,7 @@ function addParada(t, d) {
 }
 function removeLoot(t) {
   const n = (S.core.bonus || []).length, bl = t.block && B(t.block);
-  const hadMeio = !R.parse(t.text).mini && (S.core.bonus || []).some((b) => b.kind === 'parada' && b.taskId === t.id);
+  const hadMeio = !R.parse(t).mini && (S.core.bonus || []).some((b) => b.kind === 'parada' && b.taskId === t.id);
   S.core.bonus = (S.core.bonus || []).filter((b) => !((b.kind === 'loot' || b.kind === 'parada') && b.taskId === t.id));
   if (hadMeio && bl) delete bl.meio; // v10.2: desmarcou a que passou da METADE: o baú dela sai e pode cair de novo
   if (S.core.bonus.length !== n) touch('core');
@@ -700,12 +741,21 @@ export function toggleDone(id, at) {
     return { feedback: { closedBlock: b, autoDone: auto, task: t, loot, parada, sent: t.st === 'sent', boss: S._bossDown || undefined } };
   }, { at });
 }
+/** v10.7 ⚔ HORDA VENCIDA (MEU DIA): limpou os 5+ TREM do dia = bônus pequeno, 1 vez por dia */
+export function hordaVencida(n) {
+  if (n < 5 || (S.core.bonus || []).some((b) => b.kind === 'horda' && b.date === today())) return null;
+  const xp = Math.min(50, n * 5);
+  commit(['core'], () => { (S.core.bonus ||= []).push({ id: uid('hd'), date: today(), kind: 'horda', xp, label: `⚔ horda de ${n} TREM vencida` }); });
+  return { xp };
+}
 /** 🔁 VAI E VOLTA: voltou com correções (nova rodada) ou foi aprovado (encerra) */
-export function cycleBack(id) {
+/** v10.7 (pedido do dono): VOLTOU = nova rodada com prazo NOVO GRÁTIS (não conta como adiamento: sem mosca, sem custo; mudar no mesmo dia também é grátis) */
+export function cycleBack(id, due = null) {
   const t = T(id);
   if (!t) return;
-  return commit(['quests'], () => { t.st = ''; delete t.sentAt; t.due = t.due && t.due >= today() ? t.due : addDays(today(), 2); return { msg: `↩ ${t.text}: ${(t.rounds || []).length + 1}ª rodada` }; });
+  return commit(['quests'], () => { voltaBack(t, due || addDays(today(), 2)); return { msg: `↩ ${t.text}: ${(t.rounds || []).length + 1}ª rodada${t.due ? ` · prazo ${fmtDM(t.due)}` : ''}` }; });
 }
+function voltaBack(t, due) { t.st = ''; delete t.sentAt; delete t.sentDue; delete t.backAt; t.due = due; t.dueSet = today(); delete t.autoUrg; }
 export function cycleApprove(id) {
   const t = T(id);
   if (!t) return;
@@ -739,10 +789,16 @@ export function reschedBase(t, newDue) {
 export const freeResched = () => !S.core.freeResched?.[weekStart(today())];
 export const reschedCost = (t, newDue) => (reschedBase(t, newDue) && freeResched() ? 0 : reschedBase(t, newDue));
 const useFree = () => { (S.core.freeResched ||= {})[weekStart(today())] = true; };
+/** mais um adiamento: conta a mosca, a 4ª chama o LAMBEHOMI (v10.2) e, v10.7 (pedido do dono), a partir do 2º a tarefa vira ⭐ CHATA sozinha
+ *  (só uma vez: se você tirar a ⭐ na mão, ela não volta) */
+function bumpRs(t) {
+  t.rs = (t.rs || 0) + 1; if (t.rs >= R.LAMBE_RS) t.lambe = true;
+  if (t.rs >= 2 && !t.star && !t.starOff) { t.star = true; t.starAuto = true; S._autoStar = t; }
+}
 function chargeResched(t, cost) {
   const id = uid('p');
   S.loja.purchases.push({ id, date: today(), item: `REMARCAR · ${String(t.text).replace(/^(↳|>)\s*/, '').slice(0, 40)}`, kind: 'remarca', qty: 1, xp: cost, gold: 0, tickets: 0, status: 'used', usedAt: today(), taskId: t.id });
-  t.rs = (t.rs || 0) + 1; if (t.rs >= R.LAMBE_RS) t.lambe = true; /* v10.2: só a 4ª remarcação feita daqui pra frente chama o LAMBEHOMI */
+  bumpRs(t);
   return id;
 }
 export function updateTask(id, patch) {
@@ -757,7 +813,7 @@ export function updateTask(id, patch) {
   return commit(cost || rescue ? ['quests', 'loja', 'core'] : free ? ['quests', 'core'] : ['quests'], () => {
     if (rescue) S.core.rescue = today();
     if (cost) { chargeResched(t, cost); }
-    if (free) { useFree(); t.rs = (t.rs || 0) + 1; if (t.rs >= R.LAMBE_RS) t.lambe = true; /* v10.2: só a 4ª remarcação feita daqui pra frente chama o LAMBEHOMI */ }
+    if (free) { useFree(); bumpRs(t); }
     if ('text' in patch) patch.text = normalizeText(patch.text);
     if ('due' in patch && patch.due && !t.due) t.dueSet = today(); // v8.8: prazo posto hoje (antes não tinha): mudar hoje é de graça
     if (patch.block !== undefined || patch.area !== undefined) {
@@ -1049,6 +1105,7 @@ export function taskToBlock(id, dest = 'bd') {
   return commit(['quests'], () => {
     const title = t.text.replace(/\s*\(\d+\s*XP\)/i, '').replace(/^\s*(↳|>|⚔)\s*/, '').trim();
     const blk = { id: uid('k'), group, ...(win ? { win: win.id } : {}), title, color: 'green', st: t.st === 'wait' ? 'wait' : '', due: t.due || null, created: today(), ord: maxOrd() + 1 };
+    for (const k of ['star', 'home', 'money', 'goal']) if (t[k]) blk[k] = true; // v10.7: os marcadores vão junto
     S.quests.blocks.push(blk);
     for (const k of S.quests.tasks.filter((x) => x.parent === t.id)) { k.block = blk.id; delete k.parent; k.text = k.text.replace(/^\s*(↳|>)\s*/, ''); }
     S.quests.tasks = S.quests.tasks.filter((x) => x !== t);
@@ -1075,6 +1132,11 @@ const APP_FEITOS = [
   'tmx8b1gdtfffd', 'tmx8b3lwcp9eg', 'tmx8b90ln1g2b', 'tmx8bb2y1ulz4', 'tmx8bgcnuui20', 'tmx8bglp7gvgc', 'tmx8bhyld0sm1', 'tmx8bqcm2g2um', 'tmx8brggmrtxy', 'tmx8btym1m9e4', 'tmx8bvys2g0d1', 'tmx8bw6a09k2e', 'tmx8bz5k8a7p9', 'tmx8c6q5042yu',
   // v10.6
   'tmx8to09a8jgj', 'tmx0liixp29xb', 'tmwzq15pf31zh',
+  // v10.7
+  'tmx9pk4n9tadu', 'tmx9pqrx6bk2i', 'tmx9pxaqtc0j6', 'tmx9q233ng6e3', 'tmx9q9ul2967x', 'tmx9qcxikwjuu', 'tmx9qh789wh80', 'tmx9qkskgacot', 'tmx9qr4c3kjvc',
+  'tmx9qsomy7fal', 'tmx9qw0hc2geb', 'tmx9r0t5x2or4', 'tmx9r2sash069', 'tmx9r4n8bfawc', 'tmx9rbnyte9pd', 'tmx9rfscjbpz5', 'tmx9rg6cy9tfz', 'tmx9rmci7ofj6',
+  'tmx9rqz3gj963', 'tmx9sayxc5o8e', 'tmx9sd0r20x27', 'tmx9se391kl3o', 'tmx9sjduapc72', 'tmxadk2psse0e', 'tmxadnc2lno56', 'tmxaptcsrvs7a', 'tmxapucbm2mxn',
+  'tmxav8exu82en',
 ];
 /** v9.9: todo bloco na janela BOSSES tem o boss dele (antes, mandar um bloco pra lá não fazia ele aparecer). Roda dentro de um commit. */
 function ensureBosses() {
@@ -1174,12 +1236,46 @@ export function saveWindow({ id, name, base }) {
     return { window: w };
   }, { label: 'janela' });
 }
-/** apaga a janela: os blocos dela NÃO são apagados, voltam pra janela do tipo-base */
-export function deleteWindow(id) {
+/** leva um bloco pra uma janela: 'g:<tipo>' (de fábrica) ou 'w:<id>' (sua) */
+function blockTo(b, dest) {
+  const w = dest?.startsWith('w:') && R.windows(S).find((x) => x.id === dest.slice(2));
+  if (w) { b.win = w.id; b.group = w.base; return true; }
+  const g = dest?.startsWith('g:') && dest.slice(2);
+  if (g && R.WINDOW_BASES.includes(g)) { delete b.win; b.group = g; return true; }
+  return false;
+}
+/** v10.7: pra onde vão os blocos que ficaram sem janela visível (a 1ª janela que sobrou) */
+const fallbackDest = (skip) => { const g = R.liveGroups(S).find((x) => x !== skip); if (g) return 'g:' + g; const w = R.windows(S).find((x) => 'w:' + x.id !== skip); return w ? 'w:' + w.id : null; };
+/** v10.7: bloco de uma janela de fábrica apagada (criado por um caminho antigo) muda pra uma janela visível */
+function rehomeBlocks() {
+  const hid = S.core.hiddenGroups || [];
+  if (!hid.length) return false;
+  let ch = false;
+  for (const b of S.quests.blocks) if (!b.win && hid.includes(b.group)) { const d = fallbackDest(); if (d && blockTo(b, d)) ch = true; }
+  return ch;
+}
+/** apaga a janela: os blocos dela NÃO são apagados, vão pra `dest` (ou pra janela do tipo-base) */
+export function deleteWindow(id, dest) {
   return commit(['core', 'quests'], () => {
     S.core.windows = (S.core.windows || []).filter((w) => w.id !== id);
-    for (const b of S.quests.blocks) if (b.win === id) delete b.win;
+    for (const b of S.quests.blocks) if (b.win === id) { delete b.win; if (dest !== 'g:' + b.group) blockTo(b, dest); }
+    rehomeBlocks();
   }, { label: 'janela apagada' });
+}
+/** v10.7 (pedido do dono): apagar também GERAL, TRABALHO, CAPTAÇÕES e GESTÃO (BOSSES nunca). A janela some da barra;
+ * os blocos dela vão pra `dest`. O tipo-base continua existindo por dentro (as regras de XP dependem dele). */
+export function hideGroup(g, dest) {
+  if (!R.WINDOW_BASES.includes(g)) return;
+  if (R.liveGroups(S).length + R.windows(S).length <= 1) return { error: 'Precisa sobrar pelo menos uma janela além dos BOSSES.' };
+  return commit(['core', 'quests'], () => {
+    S.core.hiddenGroups = [...new Set([...(S.core.hiddenGroups || []), g])];
+    dest = dest && dest !== 'g:' + g ? dest : fallbackDest('g:' + g);
+    for (const b of S.quests.blocks) if (!b.win && b.group === g) blockTo(b, dest);
+  }, { label: 'janela apagada' });
+}
+/** traz de volta uma janela de fábrica apagada (vazia; os blocos que saíram ficam onde estão) */
+export function showGroup(g) {
+  return commit(['core'], () => { S.core.hiddenGroups = (S.core.hiddenGroups || []).filter((x) => x !== g); if (!S.core.hiddenGroups.length) delete S.core.hiddenGroups; }, { label: 'janela de volta' });
 }
 /** marca (ou limpa) o dia em que você vai fazer o ritual */
 /** v9.1: o horário do ritual (aparece no MEU DIA, na hora certa, todo dia que ele cair). '' tira */
@@ -1224,6 +1320,28 @@ export function buyTaverna(itemId, useTicket, at) {
     S.loja.purchases.push({ id: uid('p'), date: today(), item: it.name, itemId, kind: 'taverna', qty: 1, xp: useTicket ? 0 : price, gold: 0, tickets: useTicket ? tk : 0, status: instant ? 'used' : 'bag', usedAt: instant ? today() : undefined });
     return { feedback: { bought: it.name, bag: !instant } };
   }, { at });
+}
+/** v10.7 TOQUE DE RECOLHER: paga RECOLHER_XP e ganha RECOLHER_MIN minutos de app depois da hora de dormir (pode ficar devendo) */
+export function payCurfew() {
+  const c = R.curfewState(S);
+  if (!c) return;
+  return commit(['loja', 'core'], () => {
+    S.loja.purchases.push({ id: uid('p'), date: today(), item: `TOQUE DE RECOLHER · +${R.RECOLHER_MIN} MIN`, kind: 'recolher', qty: 1, xp: R.RECOLHER_XP, gold: 0, tickets: 0, status: 'used', usedAt: today() });
+    S.core.recolher = { ...(S.core.recolher || {}), night: c.night, until: Math.max(Date.now(), c.paid ? c.until : 0) + R.RECOLHER_MIN * 60e3 };
+    return { msg: `🌙 +${R.RECOLHER_MIN} min de app (−${R.RECOLHER_XP} XP). O PRIMO bocejou alto.` };
+  }, { label: 'toque de recolher' });
+}
+/** v10.7: acordado 1 h depois da hora de dormir = a loja compra DORMIR ATÉ TARDE sozinha (uma vez por noite; sem saldo, fica devendo) */
+export function autoSleepLate() {
+  const c = R.curfewState(S);
+  if (!c?.auto) return;
+  const it = S.loja.taverna.find((x) => x.id === R.RECOLHER_ITEM) || S.loja.taverna.find((x) => /DORMIR AT[EÉ] TARDE/i.test(x.name));
+  const price = Math.round(it?.xp || 180), name = it?.name || 'DORMIR ATÉ TARDE'; // pedido do dono: sempre o preço BASE (sem os aumentos do dia)
+  return commit(['loja', 'core'], () => {
+    S.loja.purchases.push({ id: uid('p'), date: today(), item: name, itemId: it?.id, kind: 'taverna', auto: 'recolher', qty: 1, xp: price, gold: 0, tickets: 0, status: 'bag' });
+    S.core.recolher = { ...(S.core.recolher || {}), night: c.night, auto: c.night };
+    return { feedback: { bought: name, bag: true, autoSleep: price } };
+  }, { label: 'dormir até tarde (automático)' });
 }
 export function buyMystery(useTicket) {
   const shop = R.shopState(S), tot = R.totals(S);
@@ -1313,7 +1431,7 @@ export function applyPlan(plan) {
       const b = reschedBase({ ...t, due: p.from ?? t.due }, p.to);
       if (!p.from) t.dueSet = today(); // v8.8: ganhou prazo hoje: mudar hoje é de graça
       t.due = p.to;
-      if (b && free) { free = false; useFree(); t.rs = (t.rs || 0) + 1; if (t.rs >= R.LAMBE_RS) t.lambe = true; /* v10.2: só a 4ª remarcação feita daqui pra frente chama o LAMBEHOMI */ } else if (b) pids.push(chargeResched(t, b));
+      if (b && free) { free = false; useFree(); bumpRs(t); } else if (b) pids.push(chargeResched(t, b));
     }
     S.core.lastPlan = plan.map((p) => ({ id: p.id, from: p.from, to: p.to }));
     S.core.lastPlanPids = pids;
@@ -1521,7 +1639,7 @@ export function dropTask(id, { area, block, before }) {
   return commit(cost ? ['quests', 'loja'] : free ? ['quests', 'core'] : ['quests'], () => {
     if (toList) {
       if (cost) chargeResched(t, cost);
-      if (free) { useFree(); t.rs = (t.rs || 0) + 1; if (t.rs >= R.LAMBE_RS) t.lambe = true; /* v10.2: só a 4ª remarcação feita daqui pra frente chama o LAMBEHOMI */ }
+      if (free) { useFree(); bumpRs(t); }
       if (area === 'wait') { if (R.isOpen(t)) t.st = 'wait'; }
       else { if (t.st === 'wait') { t.st = ''; delete t.who; delete t.dep; } t.due = nd; }
     }
@@ -1774,7 +1892,7 @@ export function emptyArchive(list) {
         const cs = R.completions(t);
         for (const c of cs) { const k = c.doneAt; if (!k) continue; const x = (L.days[k] ||= [0, 0]); x[0] += c.xp || 0; x[1] += 1; }
         if (t.approved && t.bonusXp && t.doneAt) { const x = (L.days[t.doneAt] ||= [0, 0]); x[0] += t.bonusXp; }
-        const p = R.parse(t.text);
+        const p = R.parse(t);
         L.done = (L.done || 0) + cs.length; L.onTime = (L.onTime || 0) + cs.filter((c) => c.onTime).length; L.early = (L.early || 0) + cs.filter((c) => c.early).length;
         L.star = (L.star || 0) + (p.star ? cs.length : 0); L.home = (L.home || 0) + (p.home ? cs.length : 0); L.archived = (L.archived || 0) + 1;
       }
@@ -1943,17 +2061,24 @@ export function delScratch(id) {
 /** v6: o mapa é de balões e setas ({ nodes, links }); o formato antigo (texto) ainda é aceito e vira balões ao abrir */
 /** v9.9 (pedido do dono: usar os MARCADORES que já existem): liga/desliga um marcador da tarefa.
  *  k = 'prio' (🐸 SAPO, fica em t.prio) · 'star' (⭐ chata x2) · 'home' (🛡 casa) · 'money' (💰 dinheiro); os 3 últimos moram no texto */
-export const MARKS = { prio: '🐸 SAPO', star: '⭐ CHATA', home: '🛡 CASA', money: '$ DINHEIRO' };
-export const hasMark = (t, k) => (k === 'prio' ? !!t.prio : k === 'star' ? /⭐/.test(t.text) : k === 'home' ? /🛡/.test(t.text) : /💰/.test(t.text));
+export const MARKS = { prio: '🐸 SAPO', star: '⭐ CHATA', home: '🛡 CASA', money: '$ DINHEIRO', goal: '🎯 META', mini: '⚔ MINI-BOSS', quick: '⚡ RÁPIDA' };
+/** v10.7 (pedido do dono): todos os marcadores moram em campos, nenhum preso ao título. Vale pra tarefa e pra bloco. */
+export const hasMark = (t, k) => (k === 'prio' ? !!t.prio : !!R.parse(t)[k]);
 export function toggleMark(id, k) {
-  const t = T(id); if (!t) return;
+  const t = T(id) || B(id); if (!t) return;
   return commit(['quests'], () => {
-    if (k === 'prio') { if (t.prio) delete t.prio; else t.prio = true; return; }
-    const on = hasMark(t, k), sym = { star: '⭐', home: '🛡', money: '💰' }[k];
-    if (on) t.text = t.text.replace(new RegExp(k === 'money' ? '\\s*💰' : sym + '\\s*', 'g'), '').trim();
-    else if (k === 'money') t.text = t.text.trim() + ' 💰';
-    else { const pre = (t.text.match(/^(⚔|↳)\s*/) || [''])[0]; t.text = pre + sym + ' ' + t.text.slice(pre.length); }
+    if (hasMark(t, k)) { delete t[k]; if (k === 'star') t.starOff = true; } // tirou a ⭐ na mão: o adiamento não põe de novo
+    else t[k] = true;
   });
+}
+/** tira os símbolos de marcador do texto/título e devolve quais estavam lá (usado na migração v10-marks e ao salvar o texto) */
+export function stripMarks(text, { mini = true } = {}) {
+  let x = String(text || ''); const mk = {};
+  const pre = (x.match(/^\s*(↳|>)\s*/) || [''])[0]; x = x.slice(pre.length);
+  if (mini && /^\s*⚔\uFE0F?\s*/u.test(x)) { mk.mini = true; x = x.replace(/^\s*⚔\uFE0F?\s*/u, ''); }
+  for (const [k, re] of [['star', /⭐\uFE0F?\s*/gu], ['home', /🛡\uFE0F?\s*/gu], ['goal', /🎯\uFE0F?\s*/gu]]) if (re.test(x)) { mk[k] = true; x = x.replace(re, ''); }
+  if (/(?<!\d\s*)💰/u.test(x)) { mk.money = true; x = x.replace(/\s*(?<!\d\s*)💰\s*/gu, ' '); } // "3000💰" e "1900 💰" são VALOR: ficam no texto
+  return { text: (pre + x).replace(/\s{2,}/g, ' ').trim(), mk };
 }
 // v9.9 PAGAMENTOS NO BLOCO (pagamentos.js): b.pay = { total?, got: [{ id, d, v }] }
 export function payAdd(bid, v, d = today()) { const b = B(bid); if (!b || !(+v > 0)) return; return commit(['quests'], () => { (b.pay ||= { got: [] }).got ||= []; b.pay.got.push({ id: uid('pg'), d, v: +v }); }); }
