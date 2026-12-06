@@ -1336,7 +1336,7 @@ export function autoSleepLate() {
   const c = R.curfewState(S);
   if (!c?.auto) return;
   const it = S.loja.taverna.find((x) => x.id === R.RECOLHER_ITEM) || S.loja.taverna.find((x) => /DORMIR AT[EÉ] TARDE/i.test(x.name));
-  const price = it ? R.tavernaPrice(S, it) : 180, name = it?.name || 'DORMIR ATÉ TARDE';
+  const price = Math.round(it?.xp || 180), name = it?.name || 'DORMIR ATÉ TARDE'; // pedido do dono: sempre o preço BASE (sem os aumentos do dia)
   return commit(['loja', 'core'], () => {
     S.loja.purchases.push({ id: uid('p'), date: today(), item: name, itemId: it?.id, kind: 'taverna', auto: 'recolher', qty: 1, xp: price, gold: 0, tickets: 0, status: 'bag' });
     S.core.recolher = { ...(S.core.recolher || {}), night: c.night, auto: c.night };
