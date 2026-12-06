@@ -44,6 +44,8 @@ export async function setDue(id, due, { extra = {}, reopen } = {}) {
   const back = (ok) => { if (!ok && asked && reopen) setTimeout(reopen, 60); return ok; }; // v9.7: salvou = a janela NÃO volta (parecia que não tinha salvo); desistiu = volta pra você continuar
   if ((t.due || null) === due && !extra.box) return true;
   // 2) travada (remarcada 3x ou mais): só empurra com time box. Pede aqui mesmo.
+  // v10.8 (pedido do dono): se ela JÁ tem time box combinado, remarcar de qualquer lugar reaproveita o mesmo horário (sem perguntar de novo)
+  if (due && t.due && due > t.due && R.reschedLocked(S, t) && !extra.box && t.box?.at) extra = { ...extra, box: { ...t.box }, at: t.box.at };
   if (due && t.due && due > t.due && R.reschedLocked(S, t) && !extra.box) {
     asked = true;
     const hours = ['08:00', '10:00', '14:00', '16:00', '19:00'];

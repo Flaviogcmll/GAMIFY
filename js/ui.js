@@ -110,6 +110,8 @@ const CHECK = { done: '✓', doing: '▶', wait: '…', sent: '✉', cancel: '�
 export const mkPre = (x, p = R.parse(x)) => ['mini', 'star', 'home', 'quick', 'goal'].filter((k) => p[k] && !(k === 'mini' && /^\s*⚔/.test(x.text ?? x.title ?? ''))).map((k) => `<i class="tmk tmk-${k}" title="${MK_TIP[k]}">${MK_ICON[k]}</i>`).join('');
 export const mkPost = (x, p = R.parse(x)) => (p.money && !/💰/.test(x.text ?? x.title ?? '') ? ' <i class="tmk tmk-money" title="dinheiro: x1,5">$</i>' : '');
 const MK_ICON = { mini: '⚔', star: '⭐', home: '🛡', quick: '⚡', goal: '🎯' };
+/** v10.8: marcadores de um RITUAL (🐸 ⭐ ⚡ 🛡 🎯 $), pra pôr depois do nome */
+export const ritMk = (r) => `${r.prio ? '<i class="tmk" title="SAPO: prioridade">🐸</i>' : ''}${['star', 'quick', 'home', 'goal'].filter((k) => r[k]).map((k) => `<i class="tmk tmk-${k}" title="${MK_TIP[k]}">${MK_ICON[k]}</i>`).join('')}${r.money ? '<i class="tmk tmk-money" title="dinheiro">$</i>' : ''}`;
 const MK_TIP = { mini: 'mini-boss: vale mais XP', star: 'chata: vale x2', home: 'casa e família', quick: 'menos de 15 min', goal: 'meta' };
 /** uma linha de tarefa: [check] texto [prazo] [xp] — arrastável no PC */
 export function taskRow(t, opts = {}) {

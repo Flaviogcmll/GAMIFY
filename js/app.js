@@ -54,6 +54,7 @@ import { extendBujo, afterRenderBujo } from './bujo.js';
 import { extendSelecao, selPaint, selRange, selToggle } from './selecao.js';
 import { perksGo, applyCursor, CURSOR_KEY } from './telas.js';
 import { extendMapa } from './mapa.js';
+import { ROT, rotParts } from './views/rotina.js';
 import { extendPraga, extendPraga2, pragaPaint, pragaBanner, banhoSal, pragaGuide, salToast } from './praga.js';
 import { renderPostit } from './postit.js';
 
@@ -129,34 +130,41 @@ function header() {
         <button class="btn sm" data-act="fullscreen" title="Tela cheia (F11)" aria-label="Tela cheia">⛶</button></div></div>`;
 }
 // v10.7 (pedido do dono: animações mais fluidas): FLIP. Antes do redesenho guarda onde cada linha de tarefa e cada bloco estava;
-// depois, quem mudou de lugar desliza do lugar velho pro novo e quem é novo aparece subindo. Só na mesma aba e só o que está na tela.
+// depois, quem mudou de LUGAR desliza do lugar velho pro novo.
+// v10.8 (bug do dono: "os blocos dão um pulo ao abrir/recolher e ao dar Enter"): só anima quem trocou de VIZINHANÇA (outro pai ou
+// outra posição entre os irmãos). Quem só foi empurrado porque algo acima cresceu ou encolheu fica parado. Tarefa nova não anima.
 let flipRoute = '';
+const flipKey = (el) => el.dataset.id || 'b' + el.dataset.dropBlock;
+/** "onde ele mora": o pai (bloco/lista) e quem vem antes dele */
+function flipSlot(el) {
+  const host = el.parentElement?.closest('[data-drop-block], .group, .lists, .side') || null;
+  let prev = el.previousElementSibling; while (prev && !prev.matches('li.task[data-id], article.block[data-drop-block], .mitem')) prev = prev.previousElementSibling;
+  const pk = prev ? (prev.matches('.mitem') ? flipKey(prev.querySelector('article.block') || prev) : flipKey(prev)) : '';
+  return (host ? (host.dataset.dropBlock || host.dataset.win || host.className) : '') + '|' + pk;
+}
 function flipCapture(cur) {
   if (cur !== flipRoute || matchMedia('(prefers-reduced-motion: reduce)').matches) { flipRoute = cur; return null; }
   const m = new Map(), vh = innerHeight;
   for (const el of $main.querySelectorAll('li.task[data-id], article.block[data-drop-block]')) {
     const r = el.getBoundingClientRect();
     if (r.bottom < -200 || r.top > vh + 200 || !r.height) continue;
-    m.set((el.dataset.id || 'b' + el.dataset.dropBlock), r);
+    m.set(flipKey(el), { r, slot: flipSlot(el.closest('.mitem') && el.matches('article.block') ? el.closest('.mitem') : el) });
     if (m.size > 160) break;
   }
   return m.size ? m : null;
 }
 function flipPlay(m) {
   if (!m) return;
-  const vh = innerHeight; let fresh = 0;
+  const vh = innerHeight;
   for (const el of $main.querySelectorAll('li.task[data-id], article.block[data-drop-block]')) {
-    const k = el.dataset.id || 'b' + el.dataset.dropBlock, old = m.get(k);
+    const old = m.get(flipKey(el));
+    if (!old) continue;
+    if (old.slot === flipSlot(el.closest('.mitem') && el.matches('article.block') ? el.closest('.mitem') : el)) continue; // não mudou de lugar: nada de pulo
     const r = el.getBoundingClientRect();
     if (r.bottom < 0 || r.top > vh || !r.height) continue;
-    if (old) {
-      const dx = old.left - r.left, dy = old.top - r.top;
-      if (Math.abs(dx) < 2 && Math.abs(dy) < 2) continue;
-      if (Math.abs(dy) > vh) continue; // foi pra longe: sem viagem
-      el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' });
-    } else if (el.matches('li.task') && fresh < 12) {
-      el.animate([{ opacity: 0, transform: 'translateY(8px) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: fresh++ * 25, easing: 'ease-out', fill: 'backwards' });
-    }
+    const dx = old.r.left - r.left, dy = old.r.top - r.top;
+    if ((Math.abs(dx) < 2 && Math.abs(dy) < 2) || Math.abs(dy) > vh) continue;
+    el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.2,1)' });
   }
 }
 function recolherView(c) {
@@ -401,6 +409,11 @@ const swatches = (cur, due = null) => { const auto = R.autoCor(S, due), nm = { r
   return `<div class="swatches">${[['', `AUTOMÁTICA: ${nm}`, tone, 'A cor sai do prazo: hoje ou atrasada PRA HOJE, até 7 dias ESSA SEMANA, depois MAIS PRA FRENTE'], ['wait', 'AGUARDANDO', 'espera', 'Depende de outra pessoa ou de outra coisa'], ['black', 'PARADO', 'neutro', 'Parado de propósito']].map(([k, n, tn, tip]) => `<label class="csw" title="${tip}"><input type="radio" name="color" value="${k}" ${k0 === k ? 'checked' : ''}><i data-tone="${tn}"></i><span>${n}</span></label>`).join('')}</div>`; };
 /** marcador redondo (checkbox ou radio) com legenda ao passar o mouse */
 const pill = (type, name, value, on, label, tip) => `<label class="pill" title="${tip}"><input type="${type}" name="${name}" ${value != null ? `value="${value}"` : ''} ${on ? 'checked' : ''}><span>${label}</span></label>`;
+/** v10.8 FICHA SIMPLES (pedido do dono: janelas mais visuais): marcador grande = ícone + nome curto; atalhos de prazo; o resto em ⚙ MAIS OPÇÕES */
+const mkb = (name, on, icon, label, tip) => `<label class="mkb" title="${tip}"><input type="checkbox" name="${name}" ${on ? 'checked' : ''}><b>${icon}</b><small>${label}</small></label>`;
+const quickDue = (td) => [['HOJE', td], ['AMANHÃ', addDays(td, 1)], ['+7', addDays(td, 7)], ['SEM', '']].map(([n, d]) => `<button type="button" class="pill" data-act="due-quick" data-d="${d}"><span>${n}</span></button>`).join('');
+const mais = (hint, body) => `<details class="mais" ${localStorage.getItem('gamify-ui:mais') === '1' ? 'open' : ''}><summary>⚙ MAIS OPÇÕES${hint ? ` <span class="meta">${hint}</span>` : ''}</summary>${body}</details>`;
+addEventListener('toggle', (e) => { if (e.target.matches?.('details.mais')) localStorage.setItem('gamify-ui:mais', e.target.open ? '1' : '0'); }, true);
 /** v10.7 (pedido do dono: "não consigo pôr por que um BLOCO está aguardando; padronizar"): a MESMA caixa de AGUARDANDO na tarefa e no bloco.
  *  x = tarefa ou bloco. Quem segura (pessoa/órgão) e/ou de quem depende (tarefa ou bloco inteiro: libera sozinho quando ele termina). */
 function waitBox(x) {
@@ -436,7 +449,6 @@ function editTask(id) {
   const t = S.quests.tasks.find((x) => x.id === id);
   if (!t) return;
   const p = R.parse(t), now = R.taskXp(S, t), td = today();
-  const nextMon = addDays(td, ((8 - weekday(td)) % 7) || 7);
   const st = t.st === 'done' || t.st === 'cancel' ? t.st : '';
   const color = t.st === 'wait' ? 'wait' : t.color || '';
   const suggestCycle = t.cycle === undefined && /PREFEITURA|APROVA|AN[AÁ]LISE|PROTOCOLO/i.test(t.text);
@@ -445,30 +457,29 @@ function editTask(id) {
     <div class="mhead"><span class="mtype">${p.mini ? '⚔ mini-boss' : p.step ? '↳ passo' : 'tarefa'}</span><span class="mwhere">${esc(where)}</span>
       <span class="chip xp" title="${now.parts.length ? esc(now.parts.join(' · ')) : 'XP desta tarefa'}">${t.st === 'done' ? `+${t.xp}` : now.xp} XP</span></div>
     <textarea class="inp mtitle" id="t-text" name="text" rows="2" aria-label="Texto" autofocus>${esc(t.text.replace(MARK_RE.star, '').replace(MARK_RE.home, '').replace(MARK_RE.xp, '').replace(/💰/g, '$').replace(/^(⚔|↳|>)\s*/, '').trim())}</textarea>${(t.pragaLog || []).length ? `<p class="meta" title="Motivos que você escreveu ao remarcar um TREM TRAPAIADO">🐛 ${t.pragaLog.map((x) => `${esc(x.d.slice(8))}/${esc(x.d.slice(5, 7))}: ${esc(x.why)}`).join(' · ')}</p>` : ''}
+    <div class="ficha">
     <div class="msplit">
       <div><label class="lbl">Status</label><div class="pills">${[['', '○ ABERTA', 'Ainda por fazer'], ['done', '✓ FEITA', 'Concluída (ganha o XP)'], ['cancel', '✕ CANCELADA', 'Não vale mais: sem XP e sem punição']].map(([k, n, tip]) => `<button type="button" class="pill ${st === k ? 'on' : ''}" data-act="set-status" data-id="${id}" data-st="${k}" title="${tip}"><span>${n}</span></button>`).join('')}</div></div>
       <div><label class="lbl">Cor</label>${swatches(color, t.due)}</div></div>
-    ${t.block ? '' : `<label class="lbl" for="t-cat">Assunto <span class="meta">· o grupo dela na TODAS (sem assunto = CAIXA DE ENTRADA)</span></label><select class="inp" id="t-cat" name="cat">${R.assuntos(S).map(([k, n]) => `<option value="${k}" ${R.catOf(S, t) === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`}
-    ${waitBox(t)}
-    <label class="lbl" for="t-due">Prazo <span class="meta">· ⏰ horário (opcional: aparece no MEU DIA da AGENDA)</span></label><div class="row"><input class="inp" type="date" id="t-due" name="due" value="${t.due || ''}" style="width:auto"><input class="inp" type="time" name="at" value="${esc(t.at || '')}" style="width:auto" aria-label="Horário">
-      ${[['HOJE', td], ['AMANHÃ', addDays(td, 1)], ['+3', addDays(td, 3)], ['PRÓX. SEG', nextMon], ['SEM', '']].map(([n, d]) => `<button type="button" class="pill" data-act="due-quick" data-d="${d}"><span>${n}</span></button>`).join('')}
+    <label class="lbl" for="t-due">📅 Prazo <span class="meta">· ⏰ horário opcional (aparece no MEU DIA)</span></label><div class="row"><input class="inp" type="date" id="t-due" name="due" value="${t.due || ''}" style="width:auto"><input class="inp" type="time" name="at" value="${esc(t.at || '')}" style="width:auto" aria-label="Horário">
+      ${quickDue(td)}
       ${t.due ? `<span class="minfo" title="${t.due < td ? `Atrasada: concluir agora paga ${Math.round(Math.max(R.C.LATE_MIN, 1 - R.C.LATE_DAY * diffDays(t.due, td)) * 100)}% do XP. ` : ''}Empurrar o prazo custa ${A.reschedBase({ ...t, due: '0' }, '9')} XP${A.freeResched() ? ' (a 1ª da semana é grátis)' : ''}. Antecipar é de graça.">${t.due < td ? '⏰' : 'ⓘ'}${t.rs ? ` remarcada ${t.rs}x` : ''}</span>` : ''}</div>
-    ${R.isOpen(t) ? diasField(t) : ''}
-    <!-- v10.7 (pedido do dono): o "↳ Passo de" saiu da janela; pra virar passo de outro, arraste em cima dele -->
+    <label class="lbl">Marcadores <span class="meta">· toque pra ligar</span></label><div class="mkrow">${mkb('prio', t.prio, '🐸', 'SAPO', 'A que importa: sobe pro topo da fila e o PRIMO cobra ela primeiro')}${mkb('star', p.star, '⭐', 'CHATA', 'Tarefa que você vive adiando: vale x2 (2 adiamentos e ela vira chata sozinha)')}${mkb('quick', p.quick, '⚡', '15 MIN', 'Menos de 15 min: sobe pro topo do bloco e aparece no ⚡ PEGAR NO TRANCO do MEU DIA')}${mkb('home', p.home, '🛡', 'CASA', 'Casa e família: vale mais')}${mkb('money', p.money, '$', 'DINHEIRO', 'Traz dinheiro: vale x1,5')}${mkb('mini', p.mini, '⚔', 'MINI-BOSS', 'Uma vitória no meio do caminho: vale mais XP, solta fogos e dá o BAÚ NA PARADA')}</div></div>
+    ${waitBox(t)}
     ${R.isOpen(t) ? ateField(t, color, 'ela') : ''}
     ${R.reschedLocked(S, t) && R.isOpen(t) ? `<div class="boxlock"><b>🔒 Já remarcada ${t.rs}x.</b> Pra empurrar de novo, marque um horário e quanto tempo (time box). Ou cancele: se não vale fazer, tudo bem.
-      <div class="row" style="margin-top:6px"><label>⏰ às <input class="inp" type="time" name="box_at" value="${esc(t.box?.at || '')}" style="width:auto;display:inline-block"></label>
+      <div class="row" style="margin-top:6px"><label>⏰ às <input class="inp" type="time" name="box_at" value="${esc(t.box?.at || t.at || '')}" style="width:auto;display:inline-block"></label>
       ${['08:00', '10:00', '14:00', '16:00', '19:00'].map((h) => `<button type="button" class="pill" data-act="set-field" data-name="box_at" data-v="${h}"><span>${h}</span></button>`).join('')}</div><div class="row" style="margin-top:6px">
       <label>por <select class="inp" name="box_min" style="width:auto;display:inline-block">${[15, 25, 50, 90].map((m) => `<option value="${m}" ${(t.box?.min || 25) === m ? 'selected' : ''}>${m} min</option>`).join('')}</select></label></div></div>` : t.box ? `<p class="meta" style="margin:4px 0 0">⏰ time box: ${esc(t.box.at)} · ${t.box.min} min</p>` : ''}
+    ${mais(`${[t.cycle && '🔁 vai e volta', t.dias?.length && `📅 ${t.dias.length} dia(s)`, t.imgs?.length && `🖼 ${t.imgs.length}`, p.xpFix && `${p.xpFix} XP fixo`, p.step && '↳ passo', t.cat && !t.block && 'assunto'].filter(Boolean).join(' · ')}`, `
+  ${t.block ? '' : `<label class="lbl" for="t-cat">Assunto <span class="meta">· o grupo dela na TODAS (sem assunto = CAIXA DE ENTRADA)</span></label><select class="inp" id="t-cat" name="cat">${R.assuntos(S).map(([k, n]) => `<option value="${k}" ${R.catOf(S, t) === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`}
+    ${R.isOpen(t) ? diasField(t) : ''}
     ${R.isOpen(t) ? `<label class="lbl" for="t-move">📦 Mudar de lugar <span class="meta">· outro bloco (de qualquer janela) ou virar um bloco novo</span></label><select class="inp" id="t-move" name="move">${moveOptions(t)}</select>` : ''}
-    <label class="lbl">Marcadores</label><div class="pills">
-      ${pill('radio', 'kind', '', !p.step, '• tarefa', 'Tarefa comum')}${pill('radio', 'kind', 'step', p.step, '↳ passo', 'Ação pequena embaixo de outra')}${pill('checkbox', 'mini', null, p.mini, '⚔ mini-boss', 'Uma vitória no meio do caminho (tarefa ou passo): vale mais XP, solta fogos e dá o BAÚ NA PARADA')}
-      ${pill('checkbox', 'quick', null, p.quick, '⚡ menos de 15 min', 'Tarefa rápida: sobe pro topo do bloco e aparece no ⚡ PEGAR NO TRANCO do MEU DIA')}${pill('checkbox', 'star', null, p.star, '⭐ chata', 'Tarefa que você vive adiando: vale x2 (2 adiamentos e ela vira chata sozinha)')}${pill('checkbox', 'home', null, p.home, '🛡 casa', 'Casa e família: vale mais')}${pill('checkbox', 'money', null, p.money, '$ dinheiro', 'Traz dinheiro: vale x1,5')}
-      ${pill('checkbox', 'prio', null, t.prio, '🐸 SAPO (prioridade)', 'A que importa: sobe pro topo da fila e o PRIMO cobra ela primeiro')}${pill('checkbox', 'cycle', null, t.cycle || suggestCycle, `🔁 vai e volta${suggestCycle ? ' ✨' : ''}`, 'Prefeitura, aprovação, cliente revisando: cada rodada dá XP')}</div>
+    <label class="lbl">Tipo</label><div class="pills">${pill('radio', 'kind', '', !p.step, '• tarefa', 'Tarefa comum')}${pill('radio', 'kind', 'step', p.step, '↳ passo', 'Ação pequena embaixo de outra')}${pill('checkbox', 'cycle', null, t.cycle || suggestCycle, `🔁 vai e volta${suggestCycle ? ' ✨' : ''}`, 'Prefeitura, aprovação, cliente revisando: cada rodada dá XP')}</div>
     ${voltaField(t, t.cycle || suggestCycle)}
     <label class="lbl">XP</label><div class="pills xpset">${[['', 'AUTO'], [5, '5'], [10, '10'], [30, '30'], [60, '60'], [100, '100']].map(([v, n]) => `<button type="button" class="pill ${String(p.xpFix ?? '') === String(v) ? 'on' : ''}" data-act="xp-preset" data-v="${v}"><span>${n}</span></button>`).join('')}<input class="inp" type="number" min="1" name="xp" value="${p.xpFix ?? ''}" placeholder="outro" aria-label="XP fixo" style="width:76px"></div>
     ${(t.duck || []).length ? `<p class="meta" style="margin:8px 0 0">🦆 ${esc([t.duck.at(-1).tried, t.duck.at(-1).nok].filter(Boolean).join(' · ').slice(0, 140))} <a href="#" data-act="duck" data-id="${id}">explicar de novo</a></p>` : ''}
-    ${imgSection(t)}
+    ${imgSection(t)}`)}
     <div class="actions"><div class="left">
       ${route() !== 'quests' || !document.querySelector(`.board li.task[data-id="${id}"]`) ? `<button type="button" class="btn sm" data-act="jump" data-id="${id}" title="Vai até o lugar dela no QUESTS e pisca">📍 ONDE ELA ESTÁ</button>` : ''}${R.isOpen(t) ? `<button type="button" class="btn sm" data-act="foco-open" data-id="${id}" title="Esconde o resto do app: só esta tarefa, os passos e o cronômetro">▶ MODO FOCO</button>` : ''}${t.block && !p.step ? `<button type="button" class="btn sm" data-act="add-step" data-id="${id}">+ ↳ PASSO</button>` : ''}<button type="button" class="btn sm" data-act="sos" data-id="${id}">${px('sos', 10)} TRAVEI</button><button type="button" class="btn sm danger" data-act="del-task" data-id="${id}">APAGAR</button></div>
       <button type="button" class="btn" data-close>FECHAR</button><button class="btn pri">SALVAR</button></div></form>`, { wide: true });
@@ -479,7 +490,7 @@ function editBlock(id) {
   if (!b) return;
   // v10 (pedido do dono: "a janela do bloco tá muito diferente da da tarefa"): MESMA ordem e as MESMAS peças da janela da tarefa:
   // cabeçalho → título → [andamento | cor] → prazo com atalhos → marcadores → XP → mudar de lugar → ações
-  const color = b.st === 'wait' ? 'wait' : b.color, td = today(), nextMon = addDays(td, ((8 - weekday(td)) % 7) || 7);
+  const color = b.st === 'wait' ? 'wait' : b.color, td = today();
   const items = S.quests.tasks.filter((t) => t.block === b.id && t.st !== 'cancel'), open = items.filter(R.isOpen), done = items.length - open.length;
   const p = R.parse(b), xpFix = p.xpFix ?? '';
   const where = R.winOf(S, b)?.name || R.GROUPS[b.group]?.name || '';
@@ -488,18 +499,20 @@ function editBlock(id) {
       <span class="chip xp" title="Fechar o bloco vale isso${R.projectValue(b.title) ? ` · projeto de ${fmtN(R.projectValue(b.title))}` : ''}">${R.blockXp(b)} XP</span></div>
     <textarea class="inp mtitle" id="b-title" name="title" rows="2" aria-label="Título" autofocus>${esc(b.title.replace(/💰/g, '$').replace(/\s*\(\d+\s*XP\)/i, '').replace(/^(\s*(?:🎯|⭐|🛡)\uFE0F?\s*)+/u, ''))}</textarea>
     ${b.pronto ? `<p class="qb-pronto" title="Definido no 🧩 QUEBRAR">🏁 <b>PRONTO QUANDO:</b> ${esc(b.pronto)}</p>` : ''}${b.why ? `<p class="qb-pronto" title="Definido no 🧩 QUEBRAR">💡 <b>POR QUE IMPORTA:</b> ${esc(b.why)}</p>` : ''}
+    <div class="ficha">
     <div class="msplit">
       <div><label class="lbl">Andamento</label>${segBar(items.length ? done / items.length : 0, 'good sm')}<p class="meta" style="margin:6px 0 0">${done}/${items.length} feitas${open.length ? ` · ${open.length} em aberto` : ''}</p>
         ${open.length && b.st !== 'done' ? `<button type="button" class="btn sm" data-act="done-all" data-id="${id}" title="Concluir todas as tarefas deste bloco" style="margin-top:6px">✓ CONCLUIR TUDO</button>` : ''}</div>
       <div><label class="lbl">Cor</label>${swatches(color, R.blockDue(S, b))}</div></div>
+    <label class="lbl" for="b-due">📅 Prazo final <span class="meta">· só do bloco (as subtarefas têm o prazo delas)</span></label><div class="row"><input class="inp" type="date" id="b-due" name="due" value="${b.due || ''}" style="width:auto">
+      ${quickDue(td)}</div>
+    <label class="lbl">Marcadores <span class="meta">· toque pra ligar</span></label><div class="mkrow">${mkb('prio', !!b.prio, '🐸', 'SAPO', 'O bloco que importa agora: o PRIMO cobra ele primeiro')}${mkb('star', p.star, '⭐', 'CHATO', 'O bloco que você vive adiando')}${mkb('home', p.home, '🛡', 'CASA', 'Casa e família')}${mkb('money', p.money || R.projectValue(b.title) > 0, '$', 'DINHEIRO', 'Mexe com dinheiro: ganha o 💰 PAGAMENTOS (quanto entrou e quanto falta)')}${mkb('goal', p.goal, '🎯', 'META', 'Uma meta grande (vale mais XP)')}</div></div>
     ${b.st !== 'done' ? waitBox(b) : ''}
-    <label class="lbl" for="b-due">◆ Prazo final <span class="meta">· só do bloco: as subtarefas têm o prazo que você der a cada uma</span></label><div class="row"><input class="inp" type="date" id="b-due" name="due" value="${b.due || ''}" style="width:auto">
-      ${[['HOJE', td], ['AMANHÃ', addDays(td, 1)], ['+3', addDays(td, 3)], ['PRÓX. SEG', nextMon], ['SEM', '']].map(([n, d]) => `<button type="button" class="pill" data-act="due-quick" data-d="${d}"><span>${n}</span></button>`).join('')}</div>
     ${b.st !== 'done' ? ateField(b, color, 'ele') : ''}
-    <label class="lbl">Marcadores <span class="meta">· os mesmos da tarefa</span></label><div class="pills">${pill('checkbox', 'prio', null, !!b.prio, '🐸 SAPO (prioridade)', 'O bloco que importa agora: o PRIMO cobra ele primeiro')}${pill('checkbox', 'star', null, p.star, '⭐ chato', 'O bloco que você vive adiando')}${pill('checkbox', 'home', null, p.home, '🛡 casa', 'Casa e família')}${pill('checkbox', 'money', null, p.money || R.projectValue(b.title) > 0, '$ dinheiro', 'Mexe com dinheiro: ganha o 💰 PAGAMENTOS (quanto entrou e quanto falta)')}${pill('checkbox', 'goal', null, p.goal, '🎯 meta', 'Uma meta grande (vale mais XP)')}</div>
-    <label class="lbl">XP <span class="meta">· quanto vale FECHAR o bloco (AUTO = pelo tipo da janela)</span></label><div class="pills xpset">${[['', 'AUTO'], [50, '50'], [100, '100'], [200, '200'], [300, '300'], [500, '500']].map(([v, n]) => `<button type="button" class="pill ${String(xpFix) === String(v) ? 'on' : ''}" data-act="xp-preset" data-v="${v}"><span>${n}</span></button>`).join('')}<input class="inp" type="number" min="1" name="xp" value="${xpFix}" placeholder="outro" aria-label="XP fixo" style="width:76px"></div>
+    ${mais(`${[xpFix && `${xpFix} XP fixo`].filter(Boolean).join(' · ')}`, `
+  <label class="lbl">XP <span class="meta">· quanto vale FECHAR o bloco (AUTO = pelo tipo da janela)</span></label><div class="pills xpset">${[['', 'AUTO'], [50, '50'], [100, '100'], [200, '200'], [300, '300'], [500, '500']].map(([v, n]) => `<button type="button" class="pill ${String(xpFix) === String(v) ? 'on' : ''}" data-act="xp-preset" data-v="${v}"><span>${n}</span></button>`).join('')}<input class="inp" type="number" min="1" name="xp" value="${xpFix}" placeholder="outro" aria-label="XP fixo" style="width:76px"></div>
     <label class="lbl" for="b-group">📦 Mudar de lugar <span class="meta">· a janela onde o bloco mora (BOSSES = vira boss)</span></label><select class="inp" id="b-group" name="group">${Object.entries(R.GROUPS).map(([g, i]) => `<option value="${g}" ${b.group === g && !R.winOf(S, b) ? 'selected' : ''}>${i.name}</option>`).join('')}${R.windows(S).map((w) => `<option value="win:${w.id}" ${b.win === w.id ? 'selected' : ''}>▣ ${esc(w.name)}</option>`).join('')}</select>
-    ${b.group !== 'bs' ? `<details class="merge-b"><summary class="meta">↘ virar subtarefa de outro bloco <span class="meta">(ou arraste o bloco pelo ⠿ pra dentro de outro bloco aberto)</span></summary><div class="row" style="margin-top:6px"><select class="inp grow" data-merge-into="${id}" aria-label="Bloco de destino"><option value="">— escolha o bloco —</option>${S.quests.blocks.filter((x) => x.id !== id && x.st !== 'done' && x.group !== 'bs').sort((a, z) => a.title.localeCompare(z.title)).map((x) => `<option value="${x.id}">${esc(x.title)}${R.winOf(S, x) ? ' · ' + esc(R.winOf(S, x).name) : ''}</option>`).join('')}</select></div><p class="meta" style="margin:4px 0 0">O título vira uma tarefa lá dentro e as tarefas daqui viram passos ↳ dela. Dá pra desfazer no ↩.</p></details>` : ''}
+    ${b.group !== 'bs' ? `<details class="merge-b"><summary class="meta">↘ virar subtarefa de outro bloco <span class="meta">(ou arraste o bloco pelo ⠿ pra dentro de outro bloco aberto)</span></summary><div class="row" style="margin-top:6px"><select class="inp grow" data-merge-into="${id}" aria-label="Bloco de destino"><option value="">— escolha o bloco —</option>${S.quests.blocks.filter((x) => x.id !== id && x.st !== 'done' && x.group !== 'bs').sort((a, z) => a.title.localeCompare(z.title)).map((x) => `<option value="${x.id}">${esc(x.title)}${R.winOf(S, x) ? ' · ' + esc(R.winOf(S, x).name) : ''}</option>`).join('')}</select></div><p class="meta" style="margin:4px 0 0">O título vira uma tarefa lá dentro e as tarefas daqui viram passos ↳ dela. Dá pra desfazer no ↩.</p></details>` : ''}`)}
     <div class="actions"><div class="left">${isMoney(b) ? `<button type="button" class="btn sm" data-act="pay-open" data-id="${id}" title="Quanto entrou e quanto falta">💰 PAGAMENTOS</button>` : ''}${b.st !== 'done' ? `<button type="button" class="btn sm" data-act="quebrar" data-id="${id}" title="O PRIMO te ajuda a quebrar em marcos ⚔ e no próximo passo">🧩 QUEBRAR</button>` : ''}${b.st !== 'done' ? `<button type="button" class="btn sm" data-act="review-block" data-id="${id}" title="Olhei e está tudo em ordem (2 dias)">👁 ${R.reviewed(b) ? 'REVISADO ✓' : 'REVISAR'}</button>` : ''}<button type="button" class="btn sm danger" data-act="del-block" data-id="${id}">APAGAR</button></div>
       <button type="button" class="btn" data-close>FECHAR</button><button class="btn pri">SALVAR</button></div></form>`, { wide: true });
 }
@@ -527,18 +540,24 @@ function distribute() {
   draw();
 }
 function editRitual(id) {
-  const r = id ? S.core.rituals.find((x) => x.id === id) : { type: 'pessoa', name: '', every: 7, last: today() };
-  openModal(`<form data-form="ritual" data-id="${id || ''}" autocomplete="off">${quem('tia-mia', 2, sorte(['Ritual é igual chá da tarde: todo dia, sem falta.', 'O que volta sempre merece hora marcada.']))}<h2>${id ? 'ritual' : 'novo ritual'}</h2>
-    <div class="row"><div style="width:150px"><label class="lbl" for="r-type">Tipo</label><select class="inp" id="r-type" name="type"><option value="pessoa" ${r.type === 'pessoa' ? 'selected' : ''}>👥 PESSOA</option><option value="rotina" ${r.type === 'rotina' ? 'selected' : ''}>🔁 ROTINA</option><option value="trabalho" ${r.type === 'trabalho' ? 'selected' : ''}>💼 TRABALHO</option></select></div>
-      <div class="grow"><label class="lbl" for="r-name">O quê / quem</label><input class="inp" id="r-name" name="name" value="${esc(r.name)}" required autofocus></div></div>
+  const r = id ? S.core.rituals.find((x) => x.id === id) : { type: 'pessoa', name: '', every: 7, last: today() }, td = today();
+  const TY = [['pessoa', '👥', 'PESSOA'], ['rotina', '🔁', 'ROTINA'], ['trabalho', '💼', 'TRABALHO']];
+  // v10.8 FICHA SIMPLES: nome grande, tipo em ícones, repetição, dia marcado com atalhos e os MARCADORES (pedido do dono); última vez e notas em ⚙ MAIS OPÇÕES
+  openModal(`<form data-form="ritual" data-id="${id || ''}" autocomplete="off" class="mform">
+    <div class="mhead"><span class="mtype">🔁 ${id ? 'ritual' : 'novo ritual'}</span><span class="mwhere">${id ? esc(R.ritualRepete?.(r) || '') : 'o que se repete'}</span></div>
+    ${quem('tia-mia', 2, sorte(['Ritual é igual chá da tarde: todo dia, sem falta.', 'O que volta sempre merece hora marcada.', 'Marca o SAPO no ritual que pesa: eu cobro ele primeiro.', 'Ritual pequeno feito vale mais que ritual grande sonhado.']))}
+    <input class="inp mtitle" id="r-name" name="name" value="${esc(r.name)}" required autofocus placeholder="o quê / quem" aria-label="O quê / quem">
+    <div class="ficha">
+    <label class="lbl">Tipo</label><div class="mkrow">${TY.map(([k, ic, n]) => `<label class="mkb"><input type="radio" name="type" value="${k}" ${r.type === k ? 'checked' : ''}><b>${ic}</b><small>${n}</small></label>`).join('')}</div>
     <div class="row"><div><label class="lbl" for="r-mode">Repete</label><select class="inp" id="r-mode" name="mode"><option value="every" ${r.every || (!r.dom && !r.doms && !r.wd) ? 'selected' : ''}>A CADA N DIAS</option><option value="wd" ${r.wd ? 'selected' : ''}>DIAS DA SEMANA</option><option value="dom" ${r.dom || r.doms ? 'selected' : ''}>DIAS DO MÊS</option></select></div>
-      <div style="width:96px"><label class="lbl" for="r-every">N dias</label><input class="inp" id="r-every" name="every" type="number" min="1" value="${r.every || 7}"></div>
-      <div style="width:120px"><label class="lbl" for="r-dom">Dias do mês</label><input class="inp" id="r-dom" name="dom" placeholder="5, 15" value="${esc((r.doms || (r.dom ? [r.dom] : [5])).join(', '))}"></div></div>
+      <div class="rp-every" style="width:96px"><label class="lbl" for="r-every">N dias</label><input class="inp" id="r-every" name="every" type="number" min="1" value="${r.every || 7}"></div>
+      <div class="rp-dom" style="width:120px"><label class="lbl" for="r-dom">Dias do mês</label><input class="inp" id="r-dom" name="dom" placeholder="5, 15" value="${esc((r.doms || (r.dom ? [r.dom] : [5])).join(', '))}"></div></div>
     <div class="row wd-pick" title="Escolha os dias (vale quando REPETE = DIAS DA SEMANA)">${['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'].map((n, i) => `<label class="btn sm ghost"><input type="checkbox" name="wd" value="${i}" ${r.wd?.includes(i) ? 'checked' : ''}> ${n}</label>`).join('')}</div>
-    <div class="row">
-      <div class="grow"><label class="lbl" for="r-last">Última vez</label><input class="inp" id="r-last" name="last" type="date" value="${r.last || ''}"></div></div>
-    <label class="lbl" for="r-plan">📅 Vou fazer em (opcional: o dia que você escolheu; aparece na AGENDA)</label><input class="inp" id="r-plan" name="plan" type="date" value="${(id && R.ritualPlan(r)) || ''}" style="width:auto">
-    <label class="lbl" for="r-notes">Notas</label><input class="inp" id="r-notes" name="notes" value="${esc(r.notes || '')}">
+    <label class="lbl" for="r-plan">📅 Vou fazer em <span class="meta">· opcional: o dia que você escolheu (aparece na AGENDA)</span></label><div class="row"><input class="inp" id="r-plan" name="plan" type="date" value="${(id && R.ritualPlan(r)) || ''}" style="width:auto">${[['HOJE', td], ['AMANHÃ', addDays(td, 1)], ['+7', addDays(td, 7)], ['SEM', '']].map(([n, d]) => `<button type="button" class="pill" data-act="set-field" data-name="plan" data-v="${d}"><span>${n}</span></button>`).join('')}</div>
+    <label class="lbl">Marcadores <span class="meta">· toque pra ligar</span></label><div class="mkrow">${mkb('prio', r.prio, '🐸', 'SAPO', 'O ritual que importa: o PRIMO cobra ele primeiro')}${mkb('star', r.star, '⭐', 'CHATO', 'O ritual que você vive adiando')}${mkb('quick', r.quick, '⚡', '15 MIN', 'Rapidinho: menos de 15 minutos')}${mkb('home', r.home, '🛡', 'CASA', 'Casa e família')}${mkb('money', r.money, '$', 'DINHEIRO', 'Mexe com dinheiro')}${mkb('goal', r.goal, '🎯', 'META', 'Faz parte de uma meta grande')}</div></div>
+    ${mais(r.notes ? '📝 tem nota' : '', `
+    <label class="lbl" for="r-last">Última vez</label><input class="inp" id="r-last" name="last" type="date" value="${r.last || ''}" style="width:auto">
+    <label class="lbl" for="r-notes">Notas</label><input class="inp" id="r-notes" name="notes" value="${esc(r.notes || '')}">`)}
     <div class="actions">${id ? `<div class="left"><button type="button" class="btn sm danger" data-act="del-ritual" data-id="${id}">APAGAR</button></div>` : ''}<button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">SALVAR</button></div></form>`);
 }
 function editItem(kind, id, cat) {
@@ -562,20 +581,24 @@ function editBoss(id) {
   const b = S.quests.bosses.find((x) => x.id === id), td = today(), paused = R.bossPaused(b);
   if (!b) return;
   const hp = R.bossHp(S, b), st = paused ? 'pause' : b.st === 'wait' ? 'wait' : b.st === 'done' ? 'done' : '';
+  const blk = b.st !== 'done' && R.findBlock(S, b.block), p = blk ? R.parse(blk) : {};
+  // v10.8 FICHA SIMPLES: situação, prazo e marcadores à vista; XP, janela, pausa e o "por quê" em ⚙ MAIS OPÇÕES
   openModal(`<form data-form="boss" data-id="${id}" autocomplete="off" class="mform">
     <div class="mhead"><span class="mtype">👹 boss</span><span class="mwhere" title="A vida (HP) é o que falta fazer no boss: cada subtarefa feita tira vida. Zerou, ele se resolve.">${hp?.total ? `HP ${fmtN(hp.left)}/${fmtN(hp.total)}` : 'quebre em subtarefas'}</span>
       <span class="chip xp" title="Resolver o boss vale isso + 1 ticket">${fmtN(b.xp)} XP</span></div>
     <input class="inp mtitle" id="bo-text" name="text" value="${esc(b.text)}" aria-label="Meta" autofocus>
-    <div class="msplit">
-      <div><label class="lbl">Situação</label><div class="pills">${b.st === 'done' ? pill('radio', 'st', 'done', true, '✓ RESOLVIDO', 'Já se resolveu') : ''}${pill('radio', 'st', '', st === '', '○ EM ABERTO', 'Na luta')}${pill('radio', 'st', 'wait', st === 'wait', '⏳ AGUARDANDO', 'Depende de outra pessoa')}${b.st !== 'done' ? pill('radio', 'st', 'pause', st === 'pause', '⏸ PAUSADO', `Pausa de até ${R.BOSS_PAUSE_MAX} dias: os prazos andam junto, sem custo, e ele volta sozinho`) : ''}</div></div>
-      <div><label class="lbl" for="bo-xp">XP</label><input class="inp" id="bo-xp" name="xp" type="number" min="1" value="${b.xp}" style="width:120px"></div></div>
-    ${((blk) => blk && b.st !== 'done' ? `${waitBox(blk)}<label class="lbl">Marcadores <span class="meta">· os mesmos da tarefa e do bloco</span></label><div class="pills">${((p) => `${pill('checkbox', 'prio', null, !!blk.prio, '🐸 SAPO (prioridade)', 'O boss que importa agora')}${pill('checkbox', 'star', null, p.star, '⭐ chato', 'O boss que você vive adiando')}${pill('checkbox', 'home', null, p.home, '🛡 casa', 'Casa e família')}${pill('checkbox', 'money', null, p.money, '$ dinheiro', 'Mexe com dinheiro: ganha o 💰 PAGAMENTOS')}${pill('checkbox', 'goal', null, p.goal, '🎯 meta', 'Uma meta grande')}`)(R.parse(blk))}</div>` : '')(R.findBlock(S, b.block))}
-    ${((blk) => blk && b.st !== 'done' ? `<label class="lbl" for="bo-due">◆ Prazo final <span class="meta">· a cor do boss vem dele</span></label><div class="row"><input class="inp" type="date" id="bo-due" name="due" value="${blk.due || ''}" style="width:auto">${[['HOJE', td], ['+7', addDays(td, 7)], ['+30', addDays(td, 30)], ['SEM', '']].map(([n, d]) => `<button type="button" class="pill" data-act="due-quick" data-d="${d}"><span>${n}</span></button>`).join('')}</div>
-    <label class="lbl" for="bo-group">Janela <span class="meta">· tirar dos BOSSES = vira um bloco comum</span></label><select class="inp" id="bo-group" name="group"><option value="bs" selected>👹 BOSSES</option>${Object.entries(R.GROUPS).filter(([g]) => g !== 'bs').map(([g, i]) => `<option value="${g}">${i.name}</option>`).join('')}${R.windows(S).map((w) => `<option value="win:${w.id}">▣ ${esc(w.name)}</option>`).join('')}</select>
-    <div class="row" style="gap:6px;margin-top:8px"><button type="button" class="btn sm" data-act="quebrar" data-id="${blk.id}" title="O PRIMO te ajuda a quebrar em marcos ⚔ e no próximo passo">🧩 QUEBRAR COM O PRIMO</button>${R.reviewed(blk) ? '<span class="chip rev">👁 REVISADO</span>' : `<button type="button" class="btn sm" data-act="review-block" data-id="${blk.id}">👁 MARCAR REVISADO</button>`}${S.quests.tasks.some((t) => t.block === blk.id && R.isOpen(t)) ? `<button type="button" class="btn sm" data-act="done-all" data-id="${blk.id}" title="Concluir todas as subtarefas">✓ CONCLUIR TUDO</button>` : ''}</div>` : '')(R.findBlock(S, b.block))}
+    <div class="ficha">
+    <label class="lbl">Situação</label><div class="pills">${b.st === 'done' ? pill('radio', 'st', 'done', true, '✓ RESOLVIDO', 'Já se resolveu') : ''}${pill('radio', 'st', '', st === '', '○ EM ABERTO', 'Na luta')}${pill('radio', 'st', 'wait', st === 'wait', '⏳ AGUARDANDO', 'Depende de outra pessoa')}${b.st !== 'done' ? pill('radio', 'st', 'pause', st === 'pause', '⏸ PAUSADO', `Pausa de até ${R.BOSS_PAUSE_MAX} dias: os prazos andam junto, sem custo, e ele volta sozinho`) : ''}</div>
+    ${blk ? `<label class="lbl" for="bo-due">📅 Prazo final <span class="meta">· a cor do boss vem dele</span></label><div class="row"><input class="inp" type="date" id="bo-due" name="due" value="${blk.due || ''}" style="width:auto">${[['HOJE', td], ['+7', addDays(td, 7)], ['+30', addDays(td, 30)], ['SEM', '']].map(([n, d]) => `<button type="button" class="pill" data-act="due-quick" data-d="${d}"><span>${n}</span></button>`).join('')}</div>
+    <label class="lbl">Marcadores <span class="meta">· toque pra ligar</span></label><div class="mkrow">${mkb('prio', !!blk.prio, '🐸', 'SAPO', 'O boss que importa agora')}${mkb('star', p.star, '⭐', 'CHATO', 'O boss que você vive adiando')}${mkb('home', p.home, '🛡', 'CASA', 'Casa e família')}${mkb('money', p.money, '$', 'DINHEIRO', 'Mexe com dinheiro: ganha o 💰 PAGAMENTOS')}${mkb('goal', p.goal, '🎯', 'META', 'Uma meta grande')}</div>` : ''}</div>
+    ${blk ? waitBox(blk) : ''}
     ${b.st !== 'done' ? `<div class="pausef"><label class="lbl" for="bo-pause">⏸ volta em</label><input class="inp" type="date" id="bo-pause" name="pause" value="${paused ? b.pause : addDays(td, 7)}" min="${addDays(td, 1)}" max="${addDays(td, R.BOSS_PAUSE_MAX)}" style="width:auto"></div>` : ''}
+    ${blk ? `<div class="row ficha-btns"><button type="button" class="btn sm" data-act="quebrar" data-id="${blk.id}" title="O PRIMO te ajuda a quebrar em marcos ⚔ e no próximo passo">🧩 QUEBRAR COM O PRIMO</button>${R.reviewed(blk) ? '<span class="chip rev">👁 REVISADO</span>' : `<button type="button" class="btn sm" data-act="review-block" data-id="${blk.id}">👁 MARCAR REVISADO</button>`}${S.quests.tasks.some((t) => t.block === blk.id && R.isOpen(t)) ? `<button type="button" class="btn sm" data-act="done-all" data-id="${blk.id}" title="Concluir todas as subtarefas">✓ CONCLUIR TUDO</button>` : ''}</div>` : ''}
+    ${mais(b.why || b.fear ? '💡 tem o seu porquê' : '', `
+    <label class="lbl" for="bo-xp">XP</label><input class="inp" id="bo-xp" name="xp" type="number" min="1" value="${b.xp}" style="width:120px">
+    ${blk ? `<label class="lbl" for="bo-group">📦 Janela <span class="meta">· tirar dos BOSSES = vira um bloco comum</span></label><select class="inp" id="bo-group" name="group"><option value="bs" selected>👹 BOSSES</option>${Object.entries(R.GROUPS).filter(([g]) => g !== 'bs').map(([g, i]) => `<option value="${g}">${i.name}</option>`).join('')}${R.windows(S).map((w) => `<option value="win:${w.id}">▣ ${esc(w.name)}</option>`).join('')}</select>` : ''}
     ${R.neuroOn(S, 'why') ? `<label class="lbl" for="bo-why">💡 Por que isso importa pra mim?</label><textarea class="inp" id="bo-why" name="why" rows="2" maxlength="300" placeholder="opcional">${esc(b.why || '')}</textarea>
-    <label class="lbl" for="bo-fear" title="Quando o boss ficar ${R.BOSS_IDLE_DAYS} dias parado, o PRIMO te lembra destas respostas">⚠ O que acontece se eu NÃO fizer?</label><textarea class="inp" id="bo-fear" name="fear" rows="2" maxlength="300" placeholder="opcional">${esc(b.fear || '')}</textarea>` : ''}
+    <label class="lbl" for="bo-fear" title="Quando o boss ficar ${R.BOSS_IDLE_DAYS} dias parado, o PRIMO te lembra destas respostas">⚠ O que acontece se eu NÃO fizer?</label><textarea class="inp" id="bo-fear" name="fear" rows="2" maxlength="300" placeholder="opcional">${esc(b.fear || '')}</textarea>` : ''}`)}
     <div class="actions"><div class="left"><button type="button" class="btn sm danger" data-act="del-boss" data-id="${id}">APAGAR</button></div><button type="button" class="btn" data-close>FECHAR</button><button class="btn pri">SALVAR</button></div></form>`);
 }
 function redemption() {
@@ -943,10 +966,22 @@ const ACTIONS = {
   'rot-del': async (d) => { const p = S.core.routine.plans[+d.i]; if (!p) return; if (!(await ask('Excluir rotina', `Apagar a rotina ${p.name}? (↩ desfaz)`, 'EXCLUIR', true))) return; const r = A.delRoutinePlan(+d.i); if (r?.error) toast(esc(r.error), 'bad'); ui.rplan = 0; render(); },
   'rot-cell': (d) => {
     const r = S.core.routine, pi = Math.min(ui.rplan ?? r.active ?? 0, r.plans.length - 1), v = r.plans[pi].grid[d.key] || '';
-    const sugg = [...new Set([...(r.atividades || []), ...Object.values(r.plans[pi].grid)])].sort();
-    // v6: as sugestões aparecem na hora, como balõezinhos (antes só apareciam depois de digitar)
-    openModal(`<form data-form="rot-cell" data-key="${d.key}" data-p="${pi}" class="mform"><div class="mhead"><span class="mtype">${esc(d.key.replace('|', ' · '))}${d.key.includes(':') ? '' : 'H'}</span></div><input class="inp mtitle" name="v" value="${esc(v)}" autofocus aria-label="Atividade" placeholder="escreva ou toque numa abaixo"><div class="pills rot-sugg" style="margin-top:10px">${sugg.map((s) => `<button type="button" class="pill" data-act="rot-pick" data-v="${esc(s)}"><span>${esc(s)}</span></button>`).join('')}<button type="button" class="pill" data-act="rot-pick" data-v="" title="Deixar este horário vazio"><span>✕ VAZIO</span></button></div><div class="actions"><button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">SALVAR</button></div></form>`);
+    if (ROT.paint && ROT.clip != null) { A.setRoutineCell(pi, d.key, ROT.clip); sfx('pick'); return; } // v10.8: modo colar: tocar já cola
+    const sugg = [...new Set([...(r.atividades || []), ...Object.values(r.plans[pi].grid).flatMap(rotParts)].map((x) => x.toUpperCase()))].sort();
+    const has = new Set(rotParts(v).map((x) => x.toUpperCase()));
+    // v6: as sugestões aparecem na hora, como balõezinhos. v10.8: toque = só ela; ＋ = junta com a que já está (várias na mesma hora)
+    openModal(`<form data-form="rot-cell" data-key="${d.key}" data-p="${pi}" class="mform"><div class="mhead"><span class="mtype">${esc(d.key.replace('|', ' · '))}${d.key.includes(':') ? '' : 'H'}</span></div><input class="inp mtitle" name="v" value="${esc(v)}" autofocus aria-label="Atividade" placeholder="escreva ou toque numa abaixo">
+      <p class="meta" style="margin:8px 0 0">Toque = só ela nesta hora · <b>＋</b> = junta com a que já está (dá pra pôr várias: "A + B")</p>
+      <div class="pills rot-sugg" style="margin-top:8px">${sugg.map((x) => `<span class="pill rp ${has.has(x) ? 'on' : ''}"><button type="button" data-act="rot-pick" data-v="${esc(x)}">${esc(x)}</button><button type="button" class="rp-add" data-act="rot-join" data-v="${esc(x)}" title="Juntar com a que já está" aria-label="Juntar ${esc(x)}">＋</button></span>`).join('')}<button type="button" class="pill" data-act="rot-pick" data-v="" title="Deixar este horário vazio"><span>✕ VAZIO</span></button></div>
+      <div class="actions"><div class="left"><button type="button" class="btn sm" data-act="rot-copy" data-v="${esc(v)}" title="Copia esta hora: depois é só tocar nas outras horas pra colar">📋 COPIAR</button>${ROT.clip != null && ROT.clip !== v ? `<button type="button" class="btn sm" data-act="rot-pick" data-v="${esc(ROT.clip)}" title="Cola o que você copiou">📥 COLAR: ${esc(ROT.clip || 'VAZIO')}</button>` : ''}</div><button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">SALVAR</button></div></form>`);
   },
+  'rot-join': (d, e, el) => { // v10.8: ＋ junta (ou tira, se já estava) sem fechar a janela
+    const f = el.closest('form'), ps = rotParts(f.v.value), i = ps.findIndex((x) => x.toUpperCase() === d.v.toUpperCase());
+    if (i >= 0) ps.splice(i, 1); else ps.push(d.v);
+    f.v.value = ps.join(' + '); el.closest('.pill')?.classList.toggle('on', i < 0); sfx('pick');
+  },
+  'rot-copy': (d) => { ROT.clip = d.v || ''; ROT.paint = true; closeModal(); sfx('pick'); render(); toast(`📋 Copiado <b>${esc(d.v || 'VAZIO')}</b>. Toque nas horas pra colar; ✓ PRONTO pra parar.`, 'good'); },
+  'rot-clip-off': () => { ROT.paint = false; sfx('tab'); render(); },
   'routine-new': () => A.initRoutine(),
   'rot-neuro': () => { A.addNeuroRoutine(); ui.rplan = S.core.routine.plans.length - 1; sfx('upgrade'); render(); toast('🧠 Criei a rotina NEURO (a sua continua igual). Compare e, se gostar, toque em ★ USAR ESTA COMO PRINCIPAL.', 'good'); },
   'rot-pick': (d, e, el) => { const f = el.closest('form'); f.v.value = d.v; f.requestSubmit(); },
@@ -1100,7 +1135,7 @@ const FORMS = {
     else if (st !== 'pause' && R.bossPaused(b)) A.resumeBoss(b.id);
     closeModal();
   },
-  ritual: (f) => { A.saveRitual({ id: f.dataset.id, type: f.type.value, name: f.name.value, mode: f.mode.value, every: f.every.value, dom: f.dom.value, wd: [...f.querySelectorAll('[name=wd]:checked')].map((x) => x.value), last: f.last.value, plan: f.plan.value, notes: f.notes.value }); closeModal(); },
+  ritual: (f) => { A.saveRitual({ id: f.dataset.id, type: f.type.value, name: f.name.value, mode: f.mode.value, every: f.every.value, dom: f.dom.value, wd: [...f.querySelectorAll('[name=wd]:checked')].map((x) => x.value), last: f.last.value, plan: f.plan.value, notes: f.notes.value, marks: Object.fromEntries(A.RIT_MARKS.map((k) => [k, !!f[k]?.checked])) }); closeModal(); },
   'ritual-plan': (f) => { A.planRitual(f.dataset.id, f.plan.value || null); closeModal(); sfx('tab'); },
   item: (f) => {
     const k = f.dataset.kind;
@@ -1228,6 +1263,21 @@ document.addEventListener('input', (e) => {
   if (q && first) sel.value = first.value;
 });
 document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) navigator.keyboard?.lock?.(['Escape']).catch?.(() => {}); }); // v9.9: entrou na tela cheia (botão ou F11) = o Esc fica com o app
+// v10.8 ROTINA no PC (pedido do dono): arrastar uma hora pra outra COPIA; Ctrl+C / Ctrl+V com o mouse em cima de uma hora
+let rotHover = null;
+const rotPlan = () => { const r = S.core.routine; return Math.min(ui.rplan ?? r.active ?? 0, r.plans.length - 1); };
+document.addEventListener('mouseover', (e) => { rotHover = e.target.closest?.('.rot td[data-key]')?.dataset.key || null; });
+document.addEventListener('dragstart', (e) => { const td = e.target.closest?.('.rot td[data-key]'); if (!td) return; e.dataTransfer.setData('text/plain', S.core.routine.plans[rotPlan()].grid[td.dataset.key] || ''); e.dataTransfer.effectAllowed = 'copy'; td.classList.add('rot-src'); });
+document.addEventListener('dragend', () => document.querySelectorAll('.rot .rot-src, .rot .rot-over').forEach((x) => x.classList.remove('rot-src', 'rot-over')));
+document.addEventListener('dragover', (e) => { const td = e.target.closest?.('.rot td[data-key]'); if (!td) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; document.querySelectorAll('.rot .rot-over').forEach((x) => x !== td && x.classList.remove('rot-over')); td.classList.add('rot-over'); });
+document.addEventListener('drop', (e) => { const td = e.target.closest?.('.rot td[data-key]'); if (!td) return; e.preventDefault(); const v = e.dataTransfer.getData('text/plain'); if (v) { A.setRoutineCell(rotPlan(), td.dataset.key, v); sfx('drop'); } });
+document.addEventListener('keydown', (e) => {
+  if (!rotHover || !(e.ctrlKey || e.metaKey) || !/^[cv]$/i.test(e.key) || modalOpen() || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || getSelection()?.toString()) return;
+  if (!document.querySelector(`.rot td[data-key="${rotHover}"]`)) return;
+  e.preventDefault();
+  if (e.key.toLowerCase() === 'c') { ROT.clip = S.core.routine.plans[rotPlan()].grid[rotHover] || ''; sfx('pick'); toast(`📋 Copiado <b>${esc(ROT.clip || 'VAZIO')}</b> (Ctrl+V cola onde o mouse estiver)`); }
+  else if (ROT.clip != null) { A.setRoutineCell(rotPlan(), rotHover, ROT.clip); sfx('drop'); }
+});
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { if (modalOpen()) { document.activeElement?.blur?.(); closeModal(); } return; } // blur antes: salva o texto em edição
   // v9.9: F11 usa a tela cheia do APP (a do navegador não deixa o app segurar o Esc: o Esc saía da tela cheia em vez de fechar a janela)

@@ -318,9 +318,9 @@ export function extend(ACTIONS, render) {
     },
     'money-del': (d) => { A.deleteSaving(d.id); sfx('tab'); ACTIONS['money-log'](); },
     'save-money': () => openModal(`<form data-v3form="save"><h2>💰 guardei</h2><p class="muted">Quanto você GUARDOU de verdade (a outra metade do projeto, por exemplo)? Isso dá dano no boss do capítulo.</p><input class="inp" name="v" type="number" min="1" step="1" placeholder="R$" autofocus aria-label="Valor"><input class="inp" name="n" placeholder="de onde (ex.: FABIANA NOV)" style="margin-top:8px" aria-label="Origem"><div class="actions"><button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">GUARDAR</button></div></form>`),
-    'weekly-pick': () => {
+    'weekly-pick': () => { // v10.8 (bug do dono: "as avulsas não aparecem"): entram também as AGUARDANDO e as do VAI E VOLTA enviadas
       const sunday = new Date().getDay() === 0, target = sunday ? addDays(today(), 1) : today();
-      const cur = new Set(R.weeklyMissions(S, target).ids), list = R.openTasks(S).filter((t) => t.st !== 'wait').sort((a, b) => (cur.has(b.id) - cur.has(a.id)) || (R.parse(b).star - R.parse(a).star) || (a.due || '9').localeCompare(b.due || '9'));
+      const cur = new Set(R.weeklyMissions(S, target).ids), list = [...R.openTasks(S), ...S.quests.tasks.filter((t) => t.st === 'sent')].sort((a, b) => (cur.has(b.id) - cur.has(a.id)) || (R.parse(b).star - R.parse(a).star) || (a.due || '9').localeCompare(b.due || '9'));
       openModal(`<form data-v3form="weekly" data-target="${target}"><h2>📌 3 missões da ${sunday ? 'próxima semana' : 'semana'}</h2><input class="inp" data-v4filter=".wk-list" placeholder="🔍 buscar missão…" aria-label="Buscar missão" style="margin-bottom:8px"><div class="list wk-list" style="max-height:52vh;overflow:auto">${list.map((t) => `<label class="li" style="cursor:var(--cur-hand,pointer)"><span class="lt"><input type="checkbox" name="w" value="${t.id}" ${cur.has(t.id) ? 'checked' : ''}> ${esc(t.text)}<small>${esc(t.block ? R.findBlock(S, t.block)?.title || '' : R.AREAS[t.area])}${t.due ? ' · ' + fmtDM(t.due) : ''}</small></span></label>`).join('')}</div><div class="actions"><button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">SALVAR</button></div></form>`, { wide: true });
     },
     focus: () => focusModal(),
