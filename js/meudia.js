@@ -8,7 +8,7 @@ import { toast } from './ui.js';
 import { sfx } from './audio.js';
 
 const clean = (t) => String(t || '').replace(/\s*\(\d+\s*XP\)/i, '').replace(/^\s*(↳|>)\s*/, '').replace(/[⭐🛡💰]/g, '').replace(/\s+/g, ' ').trim();
-export const markIcons = (t) => { const p = R.parse(t); return [t.prio && '🐸', p.mini && '⚔', p.star && '⭐', p.quick && '⚡', p.home && '🛡', p.money && '$'].filter(Boolean).join(''); };
+export const markIcons = (t) => { const p = R.parse(t); return [t.prio && '🐸', p.mini && '⚔', p.star && '⭐', p.quick && '⚡', p.home && '🛡', p.goal && '🎯', p.money && '$'].filter(Boolean).join(''); }; // v10.8: serve também pros rituais
 const hourOf = (t) => t.at || t.box?.at || '';
 const toMin = (h) => { const [a, b] = String(h).split(':'); return +a * 60 + (+b || 0); };
 
@@ -17,8 +17,8 @@ export function diaResumo(d = today()) {
   const td = today(), hoje = d === td;
   const tasks = R.openTasks(S).filter((t) => ((t.due && (hoje ? t.due <= d : t.due === d)) || (t.dias || []).includes(d)) && !R.waiting(S, t)); // v10.4: + os dias de trabalho
   const rits = (S.core.rituals || []).filter((r) => { const n = R.ritualStatus(r, td).next; return n && (hoje ? n <= d : n === d); });
-  const timed = [...tasks.filter(hourOf).map((t) => ({ h: hourOf(t), txt: clean(t.text), mk: markIcons(t), late: t.due < d, c: R.colorOfTask(S, t) })), ...rits.filter((r) => r.at).map((r) => ({ h: r.at, txt: '🔁 ' + r.name, mk: '', rit: true }))].sort((a, b) => toMin(a.h) - toMin(b.h));
-  const loose = [...tasks.filter((t) => !hourOf(t)).map((t) => ({ txt: clean(t.text), mk: markIcons(t), late: t.due < d, c: R.colorOfTask(S, t) })), ...rits.filter((r) => !r.at).map((r) => ({ txt: '🔁 ' + r.name, mk: '', rit: true }))];
+  const timed = [...tasks.filter(hourOf).map((t) => ({ h: hourOf(t), txt: clean(t.text), mk: markIcons(t), late: t.due < d, c: R.colorOfTask(S, t) })), ...rits.filter((r) => r.at).map((r) => ({ h: r.at, txt: '🔁 ' + r.name, mk: markIcons(r), rit: true }))].sort((a, b) => toMin(a.h) - toMin(b.h));
+  const loose = [...tasks.filter((t) => !hourOf(t)).map((t) => ({ txt: clean(t.text), mk: markIcons(t), late: t.due < d, c: R.colorOfTask(S, t) })), ...rits.filter((r) => !r.at).map((r) => ({ txt: '🔁 ' + r.name, mk: markIcons(r), rit: true }))];
   const feitas = S.quests.tasks.filter((t) => t.st === 'done' && t.doneAt === d).length;
   const sapo = R.openTasks(S).filter((t) => t.prio && t.st !== 'wait').sort((a, b) => (a.due || '9').localeCompare(b.due || '9'))[0];
   const m = S.marks.days[d]?.h || {}, habs = (S.core.habits || []).map((h) => ({ icon: h.icon, name: h.name, v: m[h.id] || '' }));

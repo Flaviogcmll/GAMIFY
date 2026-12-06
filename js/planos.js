@@ -5,7 +5,7 @@ import { S } from './store.js';
 import * as R from './rules.js';
 import * as A from './actions.js';
 import { esc, today, addDays, fmtDM, weekday, DOW, lightNow, diffDays } from './util.js';
-import { openModal, closeModal, modalOpen, toast } from './ui.js';
+import { openModal, closeModal, modalOpen, toast, ritMk } from './ui.js';
 import { sfx } from './audio.js';
 import { vitrine, fig, NOMES, quem, sorte } from './elenco.js';
 import { askDestino } from './organiza.js';
@@ -83,14 +83,14 @@ export function diaCard(ui, shut = false) {
   for (const r of ritsAt) (bySlot[slotOf(r.at)] ||= []).push({ rit: r });
   const cur = d === td ? [...hours].reverse().find((h) => toMin(h) <= nowM) : null;
   // v9.1: tarefas E rituais funcionam igual: tocar abre (PC) ou escolhe (celular), arrastar muda a hora
-  const chip = (t) => (t.rit ? `<button class="dia-t dia-drag rit" data-act="dia-pick" data-rit="${t.rit.id}" title="Ritual: toque pra ir até ele · arraste pra outra hora ou de volta pra bagunça"><b>${esc(t.rit.at)}</b> 🔁 ${esc(t.rit.name)}</button>`
+  const chip = (t) => (t.rit ? `<button class="dia-t dia-drag rit" data-act="dia-pick" data-rit="${t.rit.id}" title="Ritual: toque pra ir até ele · arraste pra outra hora ou de volta pra bagunça"><b>${esc(t.rit.at)}</b> 🔁 ${esc(t.rit.name)}${ritMk(t.rit)}</button>`
     : `<button class="dia-t dia-drag ${picked === t.id ? 'picked' : ''}" data-act="dia-pick" data-id="${t.id}" data-color="${R.colorOfTask(S, t) || ''}"${podre(t, td)} title="Toque pra abrir · arraste pra outra hora, pra AMANHÃ, pra FEITA ou de volta pra bagunça${podreTip(t, td)}"><b>${esc(hourOf(t))}</b> ${nomeMk(t)}</button>`);
   const rows = hours.map((h) => { const rot = plan?.grid?.[`${wd}|${h}`] || '', items = bySlot[h] || [], past = d < td || (d === td && cur && toMin(h) < toMin(cur));
     return `<div class="dia-h ${h === cur ? 'now' : ''} ${past ? 'past' : ''} ${items.length ? 'has' : ''}" data-dia-h="${esc(h)}"><span class="dia-hh">${esc(h)}${String(h).includes(':') ? '' : 'h'}</span><span class="dia-rot" style="${rot ? tone(rot) : ''}" title="${esc(rot)}">${esc(rot)}</span><span class="dia-ts">${items.map(chip).join('')}</span></div>`; }).join('');
   // a bagunça: posição e inclinação "aleatórias" mas fixas por tarefa (não pulam a cada redesenho)
   const mess = loose.map((t, i) => { const k = seed(t.id), rot = (k % 9) - 4, dx = (k >> 4) % 9, dy = (k >> 9) % 7;
     return `<button class="dia-t dia-drag solto ${picked === t.id ? 'picked' : ''}" data-act="dia-pick" data-id="${t.id}" data-color="${R.colorOfTask(S, t) || ''}"${podre(t, td)} style="--r:${rot}deg;--dx:${i % 2 ? dx : -dx}px;--dy:${dy}px" title="Arraste até uma hora (no celular: toque aqui e depois na hora)${podreTip(t, td)}">${nomeMk(t)}</button>`; }).join('');
-  const ritsH = rits.map((x) => `<button class="dia-t dia-drag rit solto ${picked === 'r:' + x.id ? 'picked' : ''}" data-act="dia-pick" data-rit="${x.id}" style="--r:${(seed(x.id) % 7) - 3}deg" title="Ritual do dia: arraste até uma hora (no celular: toque e depois na hora)">🔁 ${esc(x.name)}</button>`).join('');
+  const ritsH = rits.map((x) => `<button class="dia-t dia-drag rit solto ${picked === 'r:' + x.id ? 'picked' : ''}" data-act="dia-pick" data-rit="${x.id}" style="--r:${(seed(x.id) % 7) - 3}deg" title="Ritual do dia: arraste até uma hora (no celular: toque e depois na hora)">🔁 ${esc(x.name)}${ritMk(x)}</button>`).join('');
   const lv = [...timed, ...loose].map((t) => tremLevel(t, td)).filter(Boolean);
   const nT = [1, 2, 3].map((n) => lv.filter((x) => x === n).length);
   const trens = [3, 2, 1].flatMap((n) => Array.from({ length: Math.min(nT[n - 1], 4) }, (_, i) => fig('trem-' + n, (i % 3) + 1, 'dia-trem', `${NOMES['trem-' + n]}${nT[n - 1] > 1 ? ` (${nT[n - 1]} no dia)` : ''}`, true))).slice(0, 8).join('');
@@ -126,7 +126,7 @@ function placeAt(id, h) {
   const at = hhmm(h) || undefined;
   if (id.startsWith('r:')) { A.setRitualAt(id.slice(2), at || ''); picked = null; sfx('tab'); toast(at ? `🕐 Ritual às ${at} (todo dia que ele cair).` : '🧺 Ritual voltou pra bagunça.'); window.__render?.(); return; }
   const t = S.quests.tasks.find((x) => x.id === id); if (!t) return;
-  const patch = { at }; if (!at && t.box?.at) patch.box = { ...t.box, at: '' };
+  const patch = { at }; if (t.box) patch.box = { ...t.box, at: at || '' }; // v10.8: mudar a hora no MEU DIA muda o time box junto
   const r = A.updateTask(id, patch); picked = null;
   if (r?.error) { toast(esc(r.error), 'bad'); sfx('error'); } else { sfx('tab'); toast(at ? `🕐 Encaixada às ${at}.` : '🧺 Voltou pra bagunça (sem horário).'); }
   window.__render?.();

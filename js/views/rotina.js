@@ -13,6 +13,10 @@ const TONES = [
   [/SOFTWARE|PROJETO|ESTUD|CURSO|LEITURA|DETOX|STORIES|REELS|YOUTUBE|FEED|POSTAR|GRAVAR|IG|ANALISE|GAMIFY/, 'c-acao', 20],
   [/ALMO|CAF|MARMITA|BULLET|CASA|LIMPAR/, 'c-neutro', 18],
 ];
+/** v10.8 (pedido do dono): mais de uma atividade na mesma hora, guardadas como "A + B" */
+export const rotParts = (v) => String(v || '').split(/\s*\+\s*/).map((x) => x.trim()).filter(Boolean);
+/** v10.8 copiar/colar: o que foi copiado (`clip`) e se tocar na célula cola direto (`paint`) */
+export const ROT = { clip: null, paint: false };
 export const tone = (t) => { const m = TONES.find(([re]) => re.test(t || '')); return m ? `background:color-mix(in srgb, var(--${m[1]}) ${m[2]}%, var(--panel));color:var(--ink)` : 'background:var(--panel-2)'; };
 
 /** v9.5 (pedido do dono): a ROTINA virou um banner dentro da SOBREVIVÊNCIA, embaixo dos RITUAIS (este é o miolo dele) */
@@ -25,8 +29,9 @@ export function rotinaBody(ui) {
   const toMin = (h) => { const [a, b] = String(h).split(':'); return +a * 60 + (+b || 0); }, nowM = now.getHours() * 60 + now.getMinutes();
   const hh = [...r.hours].reverse().find((h) => toMin(h) <= nowM) || r.hours[0];
   const rows = r.hours.map((h) => `<tr><td class="h">${h}${h.includes(':') ? '' : 'H'}</td>${DAYS.map(([d]) => {
-    const v = plan.grid[`${d}|${h}`] || '';
-    return `<td style="${tone(v)}" class="${d === wd ? 'today-col' : ''} ${DAYS.findIndex(([x]) => x === d) < DAYS.findIndex(([x]) => x === wd) ? 'past-col' : ''} ${d === wd && h === hh ? 'now' : ''}" data-act="rot-cell" data-key="${d}|${h}" title="${esc(v)}">${esc(v)}</td>`;
+    const v = plan.grid[`${d}|${h}`] || '', ps = rotParts(v);
+    const inner = ps.length > 1 ? `<div class="rot-multi">${ps.map((x) => `<span style="${tone(x)}">${esc(x)}</span>`).join('')}</div>` : esc(v);
+    return `<td style="${ps.length > 1 ? 'background:var(--panel-2)' : tone(v)}" class="${d === wd ? 'today-col' : ''} ${DAYS.findIndex(([x]) => x === d) < DAYS.findIndex(([x]) => x === wd) ? 'past-col' : ''} ${d === wd && h === hh ? 'now' : ''} ${ps.length > 1 ? 'multi' : ''}" data-act="rot-cell" data-key="${d}|${h}" ${v ? 'draggable="true"' : ''} title="${esc(v)}${v ? ' · arraste pra copiar em outra hora' : ''}">${inner}</td>`;
   }).join('')}</tr>`).join('');
   const cur = plan.grid[`${wd}|${hh}`], nxt = r.hours.filter((h) => toMin(h) > toMin(hh)).map((h) => [h, plan.grid[`${wd}|${h}`]]).find(([, v]) => v && v !== cur);
   // v5.16: o dia de hoje numa faixa (blocos iguais seguidos viram um só) + quanto falta do bloco atual
@@ -46,6 +51,7 @@ export function rotinaBody(ui) {
         <div class="rot-now"><b style="${tone(cur)}">${esc(cur || 'livre')}</b><div class="rn-info">${curSeg ? `<span class="meta">até ${hhmm(curSeg.to)} · falta${leftM > 1 ? 'm' : ''} <b>${hm(leftM)}</b></span>${segBar(pct, 'sm')}` : ''}${nxt ? `<span class="meta">depois, às ${nxt[0]}h: <b>${esc(nxt[1])}</b></span>` : ''}</div></div>
         ${strip}</div>
       <div class="card c12 rot" data-gk="rot-grade"><header><h2>🗓 Semana-tipo</h2><div class="row" style="gap:8px"><div class="seg">${r.plans.map((p, i) => `<button class="${i === pi ? 'on' : ''}" data-act="rot-plan" data-i="${i}">${esc(p.name)}${i === r.active ? ' ★' : ''}</button>`).join('')}</div><button class="btn sm" data-act="rot-hours" title="Adicionar ou tirar horários (dá pra usar meia hora)">🕐 HORÁRIOS</button>${r.plans.some((p) => p.name === 'NEURO') ? '' : '<button class="btn sm pri" data-act="rot-neuro" title="Cria uma cópia da sua rotina ajustada pela neurociência (luz da manhã, trabalho pesado no pico de foco, jantar fixo). A sua continua igual.">🧠 VERSÃO NEURO</button>'}</div></header>
+        ${ROT.paint && ROT.clip != null ? `<div class="rot-clip">📋 <b>${esc(ROT.clip || 'VAZIO')}</b><span class="meta">toque nas horas pra colar</span><button class="btn sm pri" data-act="rot-clip-off">✓ PRONTO</button></div>` : '<p class="meta rot-dica">Toque numa hora pra editar · 📋 COPIAR dentro dela · no PC: arraste uma hora pra outra, ou Ctrl+C / Ctrl+V com o mouse em cima</p>'}
         <div class="rot-wrap"><table><thead><tr><th></th>${DAYS.map(([d, n]) => `<th style="${d === wd ? 'color:var(--accent)' : ''}">${n.slice(0, 3)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
         <div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap">${pi !== r.active ? `<button class="btn sm" data-act="rot-active" data-i="${pi}">★ USAR ESTA COMO PRINCIPAL</button>` : ''}<button class="btn sm" data-act="rot-add" data-i="${pi}" title="Nova rotina: em branco ou cópia desta">＋ NOVA ROTINA</button><button class="btn sm ghost" data-act="rot-ren" data-i="${pi}">✎ RENOMEAR</button>${r.plans.length > 1 ? `<button class="btn sm ghost danger" data-act="rot-del" data-i="${pi}">🗑 EXCLUIR ${esc(plan.name)}</button>` : ''}</div></div>
       <div class="card c6" data-gk="rot-ativ"><header><h2>Atividades</h2></header>${chips(r.atividades, 'atividades')}</div>

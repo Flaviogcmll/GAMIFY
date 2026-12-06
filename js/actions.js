@@ -815,6 +815,7 @@ export function updateTask(id, patch) {
     if (cost) { chargeResched(t, cost); }
     if (free) { useFree(); bumpRs(t); }
     if ('text' in patch) patch.text = normalizeText(patch.text);
+    if (patch.box?.at) patch.at = patch.box.at; // v10.8 (bug do dono): o horário do time box é o horário dela no MEU DIA
     if ('due' in patch && patch.due && !t.due) t.dueSet = today(); // v8.8: prazo posto hoje (antes não tinha): mudar hoje é de graça
     if (patch.block !== undefined || patch.area !== undefined) {
       // mudar de lista/bloco: leva junto os passos ↳ e vai pro fim do destino
@@ -1137,6 +1138,9 @@ const APP_FEITOS = [
   'tmx9qsomy7fal', 'tmx9qw0hc2geb', 'tmx9r0t5x2or4', 'tmx9r2sash069', 'tmx9r4n8bfawc', 'tmx9rbnyte9pd', 'tmx9rfscjbpz5', 'tmx9rg6cy9tfz', 'tmx9rmci7ofj6',
   'tmx9rqz3gj963', 'tmx9sayxc5o8e', 'tmx9sd0r20x27', 'tmx9se391kl3o', 'tmx9sjduapc72', 'tmxadk2psse0e', 'tmxadnc2lno56', 'tmxaptcsrvs7a', 'tmxapucbm2mxn',
   'tmxav8exu82en',
+  // v10.8
+  'tmxb5l80cg3ey', 'tmxb5r8flnept', 'tmxb5te9kym6s', 'tmxb5x7oucuy7', 'tmxb5xn4eylp5', 'tmxb5zlz9gx5r', 'tmxb60fmd64jr', 'tmxb62cd0bw2w', 'tmxb67ui2bjyi',
+  'tmxbxs00uoj7w', 'tmxc38pp15jd9', 'tmxc3d0saujgl', 'tmx9p2ve0rcq0',
 ];
 /** v9.9: todo bloco na janela BOSSES tem o boss dele (antes, mandar um bloco pra lá não fazia ele aparecer). Roda dentro de um commit. */
 function ensureBosses() {
@@ -1189,6 +1193,7 @@ export function ritualDone(rid, at) {
     r.last = td;
     delete r.plan; // feito: o dia marcado já cumpriu o papel
     delete r.rs; delete r.lambeBase; // v9.5: fez = as moscas vão embora
+    return { feedback: { ritual: r.name } }; // v10.8: a vila comenta (vila.js)
   }, { at });
 }
 export function ritualUndo(rid) {
@@ -1210,6 +1215,7 @@ export function saveRitual(data) {
     else clean.every = Math.max(1, +data.every || 7);
     if (!clean.name) return;
     const r = data.id && S.core.rituals.find((x) => x.id === data.id);
+    if (data.marks) { const tgt = r || clean; for (const k of RIT_MARKS) { if (data.marks[k]) tgt[k] = true; else delete tgt[k]; } } // v10.8: marcadores nos rituais
     if (r) { delete r.every; delete r.dom; delete r.doms; delete r.wd; Object.assign(r, clean); if (data.last !== undefined) r.last = data.last || null; if (data.plan !== undefined) { if (data.plan) r.plan = data.plan; else delete r.plan; } }
     else S.core.rituals.push({ id: uid('r'), ...clean, last: data.last || null, ...(data.plan ? { plan: data.plan } : {}) });
   });
@@ -1784,6 +1790,7 @@ export function restDay(d) {
 export function setRoutineCell(plan, key, text) {
   return commit(['core'], () => {
     const g = S.core.routine.plans[plan].grid;
+    text = String(text || '').split(/\s*\+\s*/).map((x) => x.trim()).filter(Boolean).join(' + '); // v10.8: várias atividades na mesma hora = "A + B"
     if (text) g[key] = text.toUpperCase(); else delete g[key];
   });
 }
@@ -2061,6 +2068,9 @@ export function delScratch(id) {
 /** v6: o mapa é de balões e setas ({ nodes, links }); o formato antigo (texto) ainda é aceito e vira balões ao abrir */
 /** v9.9 (pedido do dono: usar os MARCADORES que já existem): liga/desliga um marcador da tarefa.
  *  k = 'prio' (🐸 SAPO, fica em t.prio) · 'star' (⭐ chata x2) · 'home' (🛡 casa) · 'money' (💰 dinheiro); os 3 últimos moram no texto */
+/** v10.8 (pedido do dono): os rituais também têm marcadores (campos no próprio ritual) */
+export const RIT_MARKS = ['prio', 'star', 'quick', 'home', 'money', 'goal'];
+export function toggleRitMark(id, k) { const r = S.core.rituals.find((x) => x.id === id); if (!r || !RIT_MARKS.includes(k)) return; return commit(['core'], () => { if (r[k]) delete r[k]; else r[k] = true; }); }
 export const MARKS = { prio: '🐸 SAPO', star: '⭐ CHATA', home: '🛡 CASA', money: '$ DINHEIRO', goal: '🎯 META', mini: '⚔ MINI-BOSS', quick: '⚡ RÁPIDA' };
 /** v10.7 (pedido do dono): todos os marcadores moram em campos, nenhum preso ao título. Vale pra tarefa e pra bloco. */
 export const hasMark = (t, k) => (k === 'prio' ? !!t.prio : !!R.parse(t)[k]);
