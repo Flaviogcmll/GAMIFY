@@ -2,6 +2,7 @@
 // Q1 anotar rápido (botão + e tecla +) · Q2 v7.1: segurar e arrastar no celular conclui várias
 // F HOJE cheio demais (atenção residual) · G pato de borracha no SOS.
 // A migração do mês e o boss parado ficam na entrevista do dia (review.js); o time box na janela da tarefa (app.js).
+import { selAdd as selAddX, selPaint } from './selecao.js';
 import { destOptions, destBlock } from './organiza.js';
 import { fig, quem } from './elenco.js';
 import { S } from './store.js';
@@ -23,7 +24,7 @@ export function quickAdd(text = '', where = '') {
     <label class="lbl">É</label><div class="row seg qtipo">${[['task', '✎ UMA TAREFA'], ['block', '📦 UM BLOCO NOVO']].map(([v, n], i) => `<label class="btn sm ghost"><input type="radio" name="tipo" value="${v}" ${i ? '' : 'checked'}> ${n}</label>`).join('')}</div>
     <label class="lbl">Dia <span class="meta">· a cor vem do prazo: hoje ou atrasada PRA HOJE, até 7 dias ESSA SEMANA, depois MAIS PRA FRENTE</span></label><div class="row seg qwhen">${[[td, 'HOJE'], [addDays(td, 1), 'AMANHÃ'], ['outro', 'OUTRO'], ['', 'SEM PRAZO']].map(([d, n], i) => `<label class="btn sm ghost"><input type="radio" name="due" value="${d}" ${i ? '' : 'checked'}> ${n}</label>`).join('')}<input class="inp" type="date" name="dia" aria-label="Outro dia" style="width:auto"></div>
     <label class="lbl">Onde mora</label><select class="inp" name="dest" aria-label="Janela e bloco">${destOptions(where || (() => { try { return localStorage.getItem('gamify-ui:qdest'); } catch { return null; } })() || 'new:bd')}</select>
-    <label class="lbl">Marcadores <span class="meta">· o 🐸 SAPO é a que importa (o PRIMO cobra primeiro); ⭐ chata vale x2</span></label><div class="pills qmarks">${[['prio', '🐸 SAPO'], ['star', '⭐ CHATA'], ['home', '🛡 CASA'], ['money', '$ DINHEIRO']].map(([k, n]) => `<label class="pill"><input type="checkbox" name="mk-${k}"><span>${n}</span></label>`).join('')}</div>
+    <label class="lbl">Marcadores <span class="meta">· o 🐸 SAPO é a que importa (o PRIMO cobra primeiro); ⭐ chata vale x2</span></label><div class="pills qmarks">${[['prio', '🐸 SAPO'], ['star', '⭐ CHATA'], ['quick', '⚡ -15 MIN'], ['home', '🛡 CASA'], ['money', '$ DINHEIRO']].map(([k, n]) => `<label class="pill"><input type="checkbox" name="mk-${k}"><span>${n}</span></label>`).join('')}</div>
     <label class="row" style="gap:6px;margin-top:8px"><input type="checkbox" name="wait"> ⏳ aguardando alguém</label>
     <div class="actions"><button type="button" class="btn" data-close>FECHAR</button><button class="btn pri">ANOTAR</button></div></form>`);
 }
@@ -63,7 +64,7 @@ const DUCK_REPLY = [
 ];
 
 // ───────────── v7.1: SEGURAR E ARRASTAR (celular) ─────────────
-// Segure o dedo numa tarefa (~0,4 s), arraste por cima das outras e solte: o app pergunta e conclui todas de uma vez (↩ desfaz).
+// Segure o dedo numa tarefa (~0,4 s), arraste por cima das outras e solte: elas ficam SELECIONADAS (v10.7; barra de baixo em selecao.js).
 // Substitui o arrastar pro lado (← concluía, → mandava pra amanhã), a pedido do dono. Liga/desliga: PERKS → 🧠 (chave 'swipe').
 const HOLD = 420;
 let sel = null, eatClick = 0;
@@ -92,11 +93,10 @@ async function selEnd() {
   eatClick = Date.now();
   const list = [...ids];
   if (!list.length) { selClear(); return; }
-  const ok = await ask('Concluir?', `Marca ${list.length === 1 ? 'esta tarefa' : `estas ${list.length} tarefas`} como feita${list.length > 1 ? 's' : ''}. O ↩ desfaz.`, `✓ CONCLUIR ${list.length}`);
+  // v10.7 (pedido do dono): segurar e passar o dedo SELECIONA (igual o Shift + clique no PC); a barra de baixo conclui, move, vira passo…
   selClear();
-  if (!ok) return;
-  const r = A.doneMany(list);
-  if (r?.error) { sfx('error'); toast(esc(r.error), 'bad'); } else sfx('ready');
+  for (const id of list) selAddX(id);
+  selPaint(true);
 }
 
 // ───────────── liga tudo ─────────────
@@ -109,11 +109,9 @@ export function extendBujo(ACTIONS, FORMS) {
   Object.assign(FORMS, {
     'win-add': (f) => { const text = f.text.value.trim(); if (!text) return; f.text.value = ''; quickAdd(text, 'new:' + f.dataset.win); }, // v9.5: a linha do topo de cada janela
     quick: (f) => {
-      let text = f.text.value.trim();
-      // v9.9: os marcadores entram no texto (⭐ chata, 🛡 casa, 💰 dinheiro); o 🐸 SAPO fica em t.prio
-      if (text && f['mk-money']?.checked && !/💰/.test(text)) text += ' 💰';
-      if (text && f['mk-home']?.checked && !/🛡/.test(text)) text = '🛡 ' + text;
-      if (text && f['mk-star']?.checked && !/⭐/.test(text)) text = '⭐ ' + text;
+      const strip = A.stripMarks(f.text.value.trim()); let text = strip.text;
+      // v10.7: os marcadores moram em campos (⭐ chata, ⚡ rápida, 🛡 casa, $ dinheiro, 🐸 SAPO), nada no texto
+      const marks = { ...strip.mk }; for (const k of ['star', 'quick', 'home', 'money']) if (f['mk-' + k]?.checked) marks[k] = true;
       const prio = !!f['mk-prio']?.checked;
       if (!text) return;
       let due = f.querySelector('[name=due]:checked')?.value || null;
@@ -130,7 +128,7 @@ export function extendBujo(ACTIONS, FORMS) {
       }
       try { localStorage.setItem('gamify-ui:qdest', f.dest.value); } catch { /* */ } // v10.2 (pedido: ser rápido): lembra o último lugar
       const block = destBlock(f.dest.value);
-      const r = A.addTask({ text, block, due, area: 'block' });
+      const r = A.addTask({ text, block, due, area: 'block', marks });
       if (prio && r?.task) A.toggleMark(r.task.id, 'prio');
       if (f.wait.checked && r?.task) A.setStatus(r.task.id, 'wait');
       closeModal(); sfx('tab');

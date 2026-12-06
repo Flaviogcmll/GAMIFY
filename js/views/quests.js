@@ -2,7 +2,7 @@
 import { S } from '../store.js';
 import * as R from '../rules.js';
 import { esc, fmtDM, fmtN, today, diffDays, weekday, addDays } from '../util.js';
-import { taskRow, segBar, dueChip } from '../ui.js';
+import { taskRow, segBar, dueChip, mkPre, mkPost } from '../ui.js';
 import { px } from '../icons.js';
 import { isCollapsed, companionCard } from '../v3.js';
 import { primoHead } from '../primo.js';
@@ -22,6 +22,13 @@ const URG_RANK = { hoje: 0, amanha: 1, semana: 2, depois: 3, sem: 4, wait: 5 };
 const byDue = (a, b) => (a.due || '9').localeCompare(b.due || '9') || sortOrd(a, b);
 /** v7.7: nas janelas de blocos o ≡ ORDENAR mexe nos BLOCOS inteiros (as subtarefas ficam na ordem delas). Só na tela. */
 const taskSorter = () => sortOrd;
+/** v10.7 ⚡ MENOS DE 15 MIN (pedido do dono): as rápidas em aberto sobem pro topo do bloco, levando os passos junto */
+function liftQuick(items) {
+  const ids = new Set(items.map((t) => t.id)), fams = [];
+  for (const t of items) if (!t.parent || !ids.has(t.parent) || !fams.length) fams.push([t]); else fams[fams.length - 1].push(t);
+  const q = (f) => (f[0].quick && R.isOpen(f[0]) ? 0 : 1);
+  return fams.sort((a, b) => q(a) - q(b)).flat();
+}
 const blockDate = (b) => { const ds = S.quests.tasks.filter((t) => t.block === b.id && R.isOpen(t) && t.due).map((t) => t.due); if (b.due) ds.push(b.due); return ds.sort()[0] || '9999'; };
 const BLOCK_URG = { red: 1, yellow: 2, green: 3, purple: 4, black: 5 };
 const blockRank = (b, td) => (S.quests.tasks.some((t) => t.block === b.id && R.isOpen(t) && t.due && t.due < td) ? 0 : b.st === 'wait' ? 4 : BLOCK_URG[b.color] ?? 3);
@@ -50,47 +57,49 @@ const stalledOff = (ui) => (t) => t.color !== 'black' || ui.showStalled;
 function bossPanel(ui) {
   const ordOf = (b) => R.findBlock(S, b.block)?.ord ?? b.ord, list = [...S.quests.bosses].filter((b) => ui.showStalled || R.findBlock(S, b.block)?.color !== 'black').sort( /* v10.4: ≡ PARADOS esconde também os bosses parados */(a, z) => ordOf(a) - ordOf(z)).sort((a, z) => (a.st === 'done') - (z.st === 'done'));
   const bqs = qsortOf(ui, 'boss'); if (bqs) { const blk = (b) => R.findBlock(S, b.block) || { id: b.id, ord: b.ord, color: 'red' }; const sorted = sortBlocks(list.map(blk), bqs); list.sort((a, z) => (a.st === 'done') - (z.st === 'done') || sorted.indexOf(blk(a)) - sorted.indexOf(blk(z))); }
-  const card = (b) => {
-    const hp = R.bossHp(S, b), blk = hp?.block, done = b.st === 'done', paused = R.bossPaused(b), idle = R.bossIdle(S, b);
-    const items = blk ? S.quests.tasks.filter((t) => t.block === blk.id).sort(taskSorter(ui)) : [];
-    const show = ui.showDone || done ? items : items.filter(visible);
-    const ck = blk?.id || b.id;
-    return `<article class="block boss-b ${done ? 'closed' : ''} ${paused ? 'paused' : ''} ${isCollapsed('b:' + ck) ? 'collapsed' : ''} ${blk && R.reviewed(blk) ? 'reviewed' : ''}" data-color="red" ${blk ? `data-drop-block="${blk.id}"` : ''}>
-      <div class="bh"><div class="stripe"></div><button class="icon-btn bchev" data-act="collapse" data-k="b:${ck}" aria-label="Recolher boss"><span class="chev">${isCollapsed('b:' + ck) ? '▸' : '▾'}</span></button><div class="bt" data-act="edit-boss" data-id="${b.id}"><h3>👹 ${esc(b.text.replace(/:\s*[\d.]+\s*XP.*$/i, ''))}</h3>
-        <div class="bm"><span class="acc">${fmtN(b.xp)} XP + 1🎟</span>${hp && hp.total ? `<span>HP ${fmtN(hp.left)}/${fmtN(hp.total)}</span>` : '<span>quebre em subtarefas ↓</span>'}${done ? `<span class="good">RESOLVIDO ${fmtDM(b.doneAt)}</span>` : paused ? `<span class="info">⏸ volta ${fmtDM(b.pause)}</span>` : b.st === 'wait' ? '<span>⏳ aguardando</span>' : idle >= R.BOSS_IDLE_DAYS && R.neuroOn(S, 'why') ? `<span class="warn">💤 ${idle} dias parado</span>` : ''}</div>
-        ${!done && b.why && R.neuroOn(S, 'why') ? `<p class="bwhy">💡 ${esc(b.why)}</p>` : ''}
-        ${hp && hp.total && !done ? segBar(hp.pct, 'hp') : ''}</div>
-       <div class="bbtns">${blk ? `<span class="handle" data-handle="block" data-id="${blk.id}" title="Segure e arraste">⠿</span>` : ''}<button class="icon-btn" data-act="boss-toggle" data-id="${b.id}" aria-label="${done ? 'Reabrir' : 'Resolver'} boss" title="${done ? 'Reabrir' : 'Resolver na hora'}">${done ? '↺' : '⚔'}</button>${blk ? `<button class="icon-btn" data-act="sort" data-block="${blk.id}" title="Organizar por data">⇅</button>` : ''}</div></div>
-      <div class="bbody">${blk && !done ? `<form class="addline" data-form="add-task" data-block="${blk.id}" autocomplete="off"><input class="inp" name="text" placeholder="+ subtarefa do boss  (⚔ mini-boss · ↳ passo)" aria-label="Adicionar subtarefa do boss"></form>` : ''}
-        <ul class="tasks">${show.map((t) => taskRow(t, { showPin: true })).join('') || '<div class="empty">sem subtarefas.</div>'}</ul>
-        ${blk && !done ? revBtn('review-block', `data-id="${blk.id}"`, R.reviewed(blk)) : ''}</div></article>`; // v8.4: BOSS também tem REVISADO
-  };
-  return `<div class="group wide" data-group="bs"><!-- v10.4 (pedido do dono): a faixa vermelha "BOSSES" saiu; a aba já diz onde você está -->
+  // v10.7 (pedido do dono: "os BOSSES têm que ter as mesmas funções das outras janelas, e mais"): o cartão do boss É o cartão do bloco
+  // (parados, feitas, cancelar, fixar, escrever recolhido, arrastar pra fora…) com as peças de boss por cima (vida, XP + 🎟, por que importa).
+  const card = (b) => { const blk = R.findBlock(S, b.block); return blk ? blockCard(blk, ui, { boss: b }) : `<article class="block boss-b"><div class="bh"><div class="bt" data-act="edit-boss" data-id="${b.id}"><h3>👹 ${esc(b.text)}</h3></div></div></article>`; };
+  const hidden = S.quests.bosses.length - list.length;
+  return `<div class="group wide" data-group="bs" data-win="boss"><!-- v10.4 (pedido do dono): a faixa vermelha "BOSSES" saiu; a aba já diz onde você está -->
     <details class="bhelp"><summary>❔ como funciona</summary><p>👹 <b>BOSS</b> = uma meta grande, inimigo especial. Não vai pras LISTAS: ele é a própria mãe.<br>❤ <b>Vida (HP)</b> = o que falta fazer nele. Cada item feito é dano; zerou, ele cai (XP + 1🎟).<br>⚔ <b>mini-boss</b> = uma vitória no caminho (vale ${R.C.XP_MINI} XP e solta fogos). ↳ <b>passo</b> = ação pequena embaixo dela.<br>Escreva começando com ⚔ ou &gt;, ou marque o tipo ao editar a tarefa.</p></details>
     <form class="row" data-form="add-boss" autocomplete="off"><input class="inp grow" name="text" placeholder="+ novo boss (ex.: 90 KG SECO)" aria-label="Novo boss"></form>
-    ${list.length ? `<div class="mcols">${cols3(list.map(card), bqs ? [] : list.map((b) => R.findBlock(S, b.block)))}</div>` : '<div class="empty">nenhum boss. Dê um nome à meta grande e quebre em subtarefas.</div>'}</div>`;
+    ${list.length ? `<div class="mcols">${cols3(list.map(card), bqs ? [] : list.map((b) => R.findBlock(S, b.block)))}</div>` : '<div class="empty">nenhum boss. Dê um nome à meta grande e quebre em subtarefas.</div>'}
+    ${hidden > 0 ? `<button class="more" data-act="toggle-stalled">⬛ ${hidden} parado(s) · mostrar</button>` : ''}</div>`;
 }
 
 function blockCard(b, ui, opts = {}) {
-  const items = S.quests.tasks.filter((t) => t.block === b.id).sort(taskSorter(ui));
+  const boss = opts.boss || null, hp = boss ? R.bossHp(S, boss) : null, bdone = boss?.st === 'done', paused = boss && R.bossPaused(boss), idle = boss ? R.bossIdle(S, boss) : 0;
+  const items = liftQuick(S.quests.tasks.filter((t) => t.block === b.id).sort(taskSorter(ui)));
   const open = items.filter(R.isOpen), done = items.filter((t) => t.st === 'done'), counted = items.filter((t) => t.st !== 'cancel');
-  const shown = ui.showDone || b.st === 'done' ? items : items.filter(visible);
+  const closed = b.st === 'done' || bdone;
+  const shown = ui.showDone || closed ? items : items.filter(visible);
   const show = shown.filter(stalledOff(ui)), stalled = shown.length - show.length; // a conta do bloco (feitas/total) não muda ao ocultar parados
   const dues = open.map((t) => t.due).filter(Boolean).sort();
   const xpLeft = open.reduce((a, t) => a + R.taskXp(S, t).xp, 0) + (b.st === 'done' ? 0 : R.blockXp(b));
-  const rev = R.reviewed(b);
-  return `<article class="block ${b.st === 'done' ? 'closed' : ''} ${isCollapsed('b:' + b.id) ? 'collapsed' : ''} ${rev ? 'reviewed' : ''}" data-color="${b.st === 'wait' ? 'purple' : b.color}" data-drop-block="${b.id}">
+  const rev = R.reviewed(b), shut = isCollapsed('b:' + b.id);
+  const stIcon = b.st === 'wait' || boss?.st === 'wait' ? `<span class="chip wait" title="aguardando: ${esc(R.waitingOn(S, b).label)}">⏳ ${esc((b.who || (b.dep ? '🔗' : 'aguardando')).slice(0, 14))}</span>` : '';
+  const head = boss
+    ? `<h3>👹 ${mkPre(b)}${esc(boss.text.replace(/:\s*[\d.]+\s*XP.*$/i, ''))}${mkPost(b)}</h3>
+        <div class="bm">${b.prio && !bdone ? '<span class="chip prio" title="SAPO: o boss que importa agora">🐸</span>' : ''}${stIcon}<span class="acc">${fmtN(boss.xp)} XP + 1🎟</span>${hp && hp.total ? `<span>HP ${fmtN(hp.left)}/${fmtN(hp.total)}</span>` : '<span>quebre em subtarefas ↓</span>'}<span>${b.due ? '◆ ' + fmtDM(b.due) : dues[0] ? 'próx. ' + fmtDM(dues[0]) : 'sem prazo'}</span>${bdone ? `<span class="good">RESOLVIDO ${fmtDM(boss.doneAt)}</span>` : paused ? `<span class="info">⏸ volta ${fmtDM(boss.pause)}</span>` : idle >= R.BOSS_IDLE_DAYS && R.neuroOn(S, 'why') ? `<span class="warn">💤 ${idle} dias parado</span>` : ''}${payChip(b)}</div>
+        ${!bdone && boss.why && R.neuroOn(S, 'why') ? `<p class="bwhy">💡 ${esc(boss.why)}</p>` : ''}
+        ${hp && hp.total && !bdone ? segBar(hp.pct, 'hp') : ''}`
+    : `<h3${b.pronto ? ` title="🏁 PRONTO QUANDO: ${esc(b.pronto)}"` : ''}>${mkPre(b)}${esc(R.blockName(b))}${mkPost(b)}</h3>
+        <div class="bm">${b.color === 'black' && b.st !== 'done' ? moscaMortaHtml('Mosca morta: este bloco está PARADO (o PRIMO lembra dele a cada 7 dias)') : ''}${b.prio && b.st !== 'done' ? '<span class="chip prio" title="SAPO: o bloco que importa agora">🐸</span>' : ''}${stIcon}<span>${done.length}/${counted.length}</span>${b.st === 'done' ? `<span class="good">FECHADO ${fmtDM(b.doneAt)} · +${b.xp}</span>` : `<span>${b.due ? '◆ ' + fmtDM(b.due) : dues[0] ? 'próx. ' + fmtDM(dues[0]) : 'sem prazo'}</span><span class="acc">${fmtN(xpLeft)} XP</span>${payChip(b)}`}</div>
+        ${segBar(counted.length ? done.length / counted.length : 0, 'good sm')}`;
+  // v10.7 (pedido do dono: "como no post-it, digitar no bloco FECHADO"): o bloco recolhido ganha a linha de escrever embaixo da barra
+  const addLine = (cls) => `<form class="addline ${cls}" data-form="add-task" data-block="${b.id}" autocomplete="off"><input class="inp" name="text" placeholder="${shut ? '+ anotar aqui (Enter)' : `+ subtarefa  (> passo · ⚔ mini-boss)`}" aria-label="Adicionar subtarefa"></form>`;
+  return `<article class="block ${closed ? 'closed' : ''} ${boss ? 'boss-b' : ''} ${paused ? 'paused' : ''} ${shut ? 'collapsed' : ''} ${rev ? 'reviewed' : ''}" data-color="${b.st === 'wait' ? 'purple' : boss ? 'red' : b.color}" data-drop-block="${b.id}">
     <div class="bh"><div class="stripe"></div>
-      <button class="icon-btn bchev" data-act="collapse" data-k="b:${b.id}" aria-label="Recolher bloco"><span class="chev">${isCollapsed('b:' + b.id) ? '▸' : '▾'}</span></button><div class="bt" data-act="edit-block" data-id="${b.id}"><h3${b.pronto ? ` title="🏁 PRONTO QUANDO: ${esc(b.pronto)}"` : ''}>${esc(R.blockName(b))}</h3>
-        <div class="bm">${b.color === 'black' && b.st !== 'done' ? moscaMortaHtml('Mosca morta: este bloco está PARADO (o PRIMO lembra dele a cada 7 dias)') : ''}${b.prio && b.st !== 'done' ? '<span class="chip prio" title="SAPO: o bloco que importa agora">🐸</span>' : ''}<span>${done.length}/${counted.length}</span>${b.src && S.quests.tasks.find((x) => x.id === b.src) ? `<button class="lnk-dot" data-g="lista" data-act="jump" data-id="${b.src}" title="Esta tarefa também está nas LISTAS. Toque pra ir lá." aria-label="Ir pra tarefa nas listas"></button>` : ''}${b.st === 'done' ? `<span class="good">FECHADO ${fmtDM(b.doneAt)} · +${b.xp}</span>` : `<span>${b.due ? '◆ ' + fmtDM(b.due) : dues[0] ? 'próx. ' + fmtDM(dues[0]) : 'sem prazo'}</span><span class="acc">${fmtN(xpLeft)} XP</span>${payChip(b)}`}</div>
-        ${segBar(counted.length ? done.length / counted.length : 0, 'good sm')}</div>
-      <div class="bbtns">${b.st !== 'done' && S.quests.tasks.some((t) => t.block === b.id && R.isOpen(t)) ? `<button class="icon-btn done-all" data-act="done-all" data-id="${b.id}" title="Concluir todas as tarefas deste bloco" aria-label="Concluir tudo">✓</button>` : ''}${b.st !== 'done' && b.group !== 'bs' ? `<button class="icon-btn cancel-all" data-act="cancel-block" data-id="${b.id}" title="Cancelar o bloco inteiro (sem XP; dá pra desfazer)" aria-label="Cancelar bloco">✕</button>` : ''}<span class="handle" data-handle="block" data-id="${b.id}" title="Segure e arraste">⠿</span><button class="icon-btn" data-act="sort" data-block="${b.id}" title="Organizar por data">⇅</button><button class="icon-btn ${pinned.includes(b.id) ? 'on' : ''}" data-act="pin-block" data-id="${b.id}" title="${pinned.includes(b.id) ? 'Tirar do painel da direita' : 'Fixar no painel da direita (fica sempre à mão)'}" aria-label="Fixar bloco">📌</button></div>
+      <button class="icon-btn bchev" data-act="collapse" data-k="b:${b.id}" aria-label="Recolher bloco"><span class="chev">${shut ? '▸' : '▾'}</span></button><div class="bt" data-act="${boss ? 'edit-boss' : 'edit-block'}" data-id="${boss ? boss.id : b.id}">${head}</div>
+      <div class="bbtns">${boss ? `<button class="icon-btn" data-act="boss-toggle" data-id="${boss.id}" aria-label="${bdone ? 'Reabrir' : 'Resolver'} boss" title="${bdone ? 'Reabrir' : 'Resolver na hora'}">${bdone ? '↺' : '⚔'}</button>` : ''}${!closed && open.length ? `<button class="icon-btn done-all" data-act="done-all" data-id="${b.id}" title="Concluir todas as tarefas deste bloco" aria-label="Concluir tudo">✓</button>` : ''}${!closed && !boss ? `<button class="icon-btn cancel-all" data-act="cancel-block" data-id="${b.id}" title="Cancelar o bloco inteiro (sem XP; dá pra desfazer)" aria-label="Cancelar bloco">✕</button>` : ''}<span class="handle" data-handle="block" data-id="${b.id}" title="Segure e arraste">⠿</span><button class="icon-btn" data-act="sort" data-block="${b.id}" title="Organizar por data">⇅</button><button class="icon-btn ${pinned.includes(b.id) ? 'on' : ''}" data-act="pin-block" data-id="${b.id}" title="${pinned.includes(b.id) ? 'Tirar do painel da direita' : 'Fixar no painel da direita (fica sempre à mão)'}" aria-label="Fixar bloco">📌</button></div>
     </div>
-    <div class="bbody"><form class="addline" data-form="add-task" data-block="${b.id}" autocomplete="off"><input class="inp" name="text" placeholder="+ subtarefa  (> passo · ⚔ mini-boss)" aria-label="Adicionar subtarefa"></form>
-      <ul class="tasks">${show.map((t) => taskRow(t, { showPin: true })).join('') || '<div class="empty">sem itens.</div>'}</ul>
-      ${!ui.showDone && b.st !== 'done' && items.length > shown.length ? `<button class="more" data-act="toggle-done">✓ ${items.length - shown.length} feitas · mostrar</button>` : ''}
+    ${shut && !closed ? addLine('shut-add') : ''}
+    <div class="bbody">${closed || shut ? '' : addLine('')}
+      <ul class="tasks">${show.map((t) => taskRow(t, { showPin: true })).join('') || `<div class="empty">${boss ? 'sem subtarefas.' : 'sem itens.'}</div>`}</ul>
+      ${!ui.showDone && !closed && items.length > shown.length ? `<button class="more" data-act="toggle-done">✓ ${items.length - shown.length} feitas · mostrar</button>` : ''}
       ${stalled ? `<button class="more" data-act="toggle-stalled">⬛ ${stalled} parada(s) · mostrar</button>` : ''}
-      ${b.st === 'done' ? '' : revBtn('review-block', `data-id="${b.id}"`, rev)}</div>
+      ${closed ? '' : revBtn('review-block', `data-id="${b.id}"`, rev)}</div>
   </article>`;
 }
 
@@ -176,7 +185,7 @@ export function sidePanel(ui) {
 }
 
 /** janelas do QUESTS: LISTAS é a janela mãe; depois as fixas e, por fim, as que você criou (chave "w:<id>") */
-const qtAll = () => [['boss', R.TAB_NAMES.boss], ['bd', R.GROUPS.bd.short], ['tr', R.GROUPS.tr.short], ['cap', R.GROUPS.cap.short], ['gs', R.GROUPS.gs.short], ...R.windows(S).map((w) => ['w:' + w.id, w.name])];
+const qtAll = () => [['boss', R.TAB_NAMES.boss], ...R.liveGroups(S).map((g) => [g, R.GROUPS[g].short]), ...R.windows(S).map((w) => ['w:' + w.id, w.name])];
 /** a ordem das janelas é sua: arraste um nome de janela sobre outro (PC). LISTAS fica sempre na frente: é dela que tudo deriva. */
 function qtabs() {
   let saved = [];
@@ -189,7 +198,7 @@ const CURFEW_KEY = 'gamify-ui:curfew-off';
 /** "ver as listas mesmo assim" vale 15 minutos */
 const curfewOff = () => { try { return +localStorage.getItem(CURFEW_KEY) > Date.now(); } catch { return false; } };
 export const curfewSkip = () => { try { localStorage.setItem(CURFEW_KEY, String(Date.now() + 15 * 60e3)); } catch { /* */ } };
-export const inCurfew = () => R.neuroOn(S, 'curfew') && ['recolher', 'sono'].includes(R.bodyClock(S).key) && !curfewOff();
+export const inCurfew = () => R.neuroOn(S, 'curfew') && ['recolher', 'sono'].includes(R.bodyClock(S).key) && !curfewOff() && !R.curfewState(S); // v10.7: depois da hora, quem manda é o TOQUE DE RECOLHER pago (app.js)
 /** depois da hora: no lugar das listas, o fechamento do dia (o que fiz, o que fica pra amanhã, hábitos) */
 function closingView() {
   const td = today(), c = R.bodyClock(S), done = S.quests.tasks.filter((t) => t.st === 'done' && t.doneAt === td);
@@ -209,7 +218,7 @@ function closingView() {
 export function viewQuests(ui) {
   if (inCurfew()) return `<div class="quests"><div class="board">${closingView()}</div>${sidePanel(ui)}</div>`;
   const QTABS = qtabs();
-  const tab = QTABS.some(([k]) => k === ui.qtab) ? ui.qtab : 'bd'; // v9.5: sem a TODAS, a janela padrão é a GERAL
+  const tab = QTABS.some(([k]) => k === ui.qtab) ? ui.qtab : (QTABS.find(([k]) => k !== 'boss') || ['boss'])[0]; // v9.5: sem a TODAS, a janela padrão é a GERAL
   const win = tab.startsWith('w:') ? R.windows(S).find((w) => 'w:' + w.id === tab) : null;
   const n = { listas: S.quests.tasks.filter((t) => !t.block && R.isOpen(t)).length, boss: S.quests.bosses.filter((b) => b.st !== 'done').length };
   for (const [k] of QTABS) if (!(k in n)) n[k] = R.tabBlocks(S, k).filter((b) => b.st !== 'done').length;
@@ -226,14 +235,14 @@ export function viewQuests(ui) {
     : group(win ? win.base : tab, ui, win).replace('class="group ', 'class="group wide ');
   return `<div class="quests"><div class="board">
       <div class="band qbar"><div class="seg">${QTABS.map(([k, t]) => `<button class="${tab === k ? 'on' : ''} ${k === 'listas' ? 'mae' : 'filha'} ${R.tabReviewed(S, k) ? 'allrev' : ''}" data-act="qtab" data-tab="${k}" ${k === 'listas' ? 'title="Janela mãe: tudo passa por aqui"' : 'draggable="true" title="arraste pra mudar a ordem"'}>${k === 'listas' ? '◆ ' : ''}${esc(t)}${n[k] != null ? ' · ' + n[k] : ''}</button>`).join('')}<button class="qadd" data-act="win-new" title="Criar uma janela nova">＋</button></div>
-        <div class="qtools">${win ? `<button class="btn sm ghost" data-act="win-edit" data-id="${win.id}" title="Renomear ou apagar esta janela (${esc(win.name)})">✎</button>` : ''}<button class="btn sm ghost qcol" data-act="collapse-all" title="Recolhe ou abre tudo desta janela de uma vez">${allCol ? '▾ ABRIR' : '▸ RECOLHER'}</button>
+        <div class="qtools">${tab !== 'boss' ? `<button class="btn sm ghost" data-act="win-edit" data-id="${win ? win.id : 'g:' + tab}" title="Renomear ou apagar esta janela (${esc(win ? win.name : R.GROUPS[tab]?.short || '')})">✎</button>` : ''}<button class="btn sm ghost qcol" data-act="collapse-all" title="Recolhe ou abre tudo desta janela de uma vez">${allCol ? '▾ ABRIR' : '▸ RECOLHER'}</button>
         <details class="qmenu"><summary class="btn sm ghost qham" title="Abrir/recolher, ordenar, concluir e o que aparece">≡${qs ? `<small class="qh-m">${qs === 'urg' ? 'URGÊNCIA' : 'DATA'}</small>` : ''}${ui.showDone || ui.showStalled ? '<small class="qh-m">👁</small>' : ''}</summary><div class="qpop">
             <small class="qpop-h">ORDENAR OS BLOCOS</small>
             <button class="btn sm ${qs === 'urg' ? 'pri' : 'ghost'}" data-act="qsort" data-v="urg" title="Atrasado, PRA HOJE, ESQUENTANDO… primeiro. Toque de novo pra voltar à sua ordem">${qs === 'urg' ? '☑' : '☐'} POR URGÊNCIA</button>
             <small class="qpop-h">MOSTRAR</small>
             <button class="btn sm ${ui.showDone ? 'pri' : 'ghost'}" data-act="toggle-done">${ui.showDone ? '☑' : '☐'} FEITAS</button>
             <button class="btn sm ${ui.showStalled ? 'pri' : 'ghost'}" data-act="toggle-stalled" title="⬛ parados: blocos e tarefas com a cor PARADO">${ui.showStalled ? '☑' : '☐'} PARADOS</button>
-            <small class="qpop-h">Dica: Shift + clique no ☐ conclui um intervalo inteiro${matchMedia('(pointer: coarse)').matches ? ' · no celular: segure numa tarefa e arraste o dedo' : ''}</small></div></details></div></div>
+            <small class="qpop-h">Dica: Shift + clique no ☐ seleciona várias (Ctrl + clique: uma por uma) e aí dá pra mover, virar passo ou arrastar juntas${matchMedia('(pointer: coarse)').matches ? ' · no celular: segure numa tarefa e passe o dedo nas outras' : ''}</small></div></details></div></div>
       ${ui.mm ? mementoCard(ui) : `${chapterDue()}${mudanca}${topStrip()}${body}`}
     </div>${sidePanel(ui)}</div>`;
 }

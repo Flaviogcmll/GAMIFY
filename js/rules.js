@@ -104,6 +104,8 @@ export function applyLabels(s) {
 // (bd, tr, cap ou gs), então XP, 💰 e conquistas funcionam igual: nada das regras muda. ─────
 export const WINDOW_BASES = ['bd', 'tr', 'cap', 'gs'];
 export const windows = (s) => (s.core?.windows || []).filter((w) => w && w.id && w.name);
+/** v10.7: as janelas de fábrica (GERAL, TRABALHO…) também podem ser apagadas: somem da barra, o tipo-base continua valendo por dentro. BOSSES nunca */
+export const liveGroups = (s) => WINDOW_BASES.filter((g) => !(s.core?.hiddenGroups || []).includes(g));
 /** a janela própria de um bloco (ou null se ele está na janela do tipo dele) */
 export const winOf = (s, b) => (b?.win && windows(s).find((w) => w.id === b.win)) || null;
 /** nomes das listas antigas (só para mostrar tarefas já arquivadas) e conversão ao criar tarefa com nome antigo */
@@ -151,19 +153,26 @@ function cache(s) {
 }
 
 // ───────────────────────── LEITURA DO TEXTO DA TAREFA ─────────────────────────
-export function parse(text = '') {
-  const t = String(text).trim();
+/** Lê os marcadores de uma tarefa ou de um bloco. v10.7 (pedido do dono: "o marcador de meta ou dinheiro não fica preso ao título"):
+ *  ⭐ chata · 🛡 casa · $ dinheiro · 🎯 meta · ⚔ mini-boss · ⚡ rápida moram em CAMPOS (t.star, t.home, t.money, t.goal, t.mini, t.quick).
+ *  Aceita o texto puro também (as tarefas antigas do ARQUIVO ainda têm os símbolos no texto, e "3000💰" no texto continua valendo dinheiro). */
+export function parse(x = '') {
+  const o = x && typeof x === 'object' ? x : null;
+  const t = String(o ? (o.text ?? o.title ?? '') : x).trim();
   const m = t.match(/\((\d+)\s*XP\)/i);
   return {
-    star: t.includes('⭐'),
-    home: t.includes('🛡'),
-    money: t.includes('💰'),
+    star: !!o?.star || t.includes('⭐'),
+    home: !!o?.home || t.includes('🛡'),
+    money: !!o?.money || t.includes('💰'),
     xpFix: m ? +m[1] : null,
     step: /^(↳|>)/.test(t),
-    mini: t.startsWith('⚔'),
-    goal: t.includes('🎯'),
+    mini: !!o?.mini || t.startsWith('⚔'),
+    goal: !!o?.goal || t.includes('🎯'),
+    quick: !!o?.quick,
   };
 }
+/** os marcadores que moram em campos (v10.7) */
+export const MARK_KEYS = ['star', 'home', 'money', 'goal', 'mini', 'quick'];
 
 // ───────────────────────── ÍNDICE (tudo concluído, por dia) ─────────────────────────
 export function allTasks(s) {
@@ -176,8 +185,9 @@ export function allBlocks(s) {
 }
 /** cada conclusão conta: tarefa feita, ou cada rodada de uma tarefa 🔁 VAI E VOLTA */
 export function completions(t) {
-  const out = (t.rounds || []).map((r) => ({ ...r, id: t.id, text: t.text, block: t.block, blockTitle: t.blockTitle }));
-  if (t.st === 'done' && t.doneAt && !t.approved) out.push({ doneAt: t.doneAt, xp: t.xp || 0, onTime: t.onTime, early: t.early, id: t.id, text: t.text, block: t.block, blockTitle: t.blockTitle });
+  const mk = {}; for (const k of MARK_KEYS) if (t[k]) mk[k] = true; // v10.7: os marcadores vão junto (moram em campos)
+  const out = (t.rounds || []).map((r) => ({ ...r, ...mk, id: t.id, text: t.text, block: t.block, blockTitle: t.blockTitle }));
+  if (t.st === 'done' && t.doneAt && !t.approved) out.push({ doneAt: t.doneAt, xp: t.xp || 0, onTime: t.onTime, early: t.early, ...mk, id: t.id, text: t.text, block: t.block, blockTitle: t.blockTitle });
   return out;
 }
 export function idx(s) {
@@ -497,18 +507,18 @@ export function groupOf(s, t) {
   return null;
 }
 export function taskBaseXp(s, t) {
-  const p = parse(t.text);
+  const p = parse(t);
   if (p.xpFix != null) return p.xpFix;
   // v10.1 (pedido do dono): bloco com XP FIXO ("APP (10XP)") vale só ele: as tarefas de dentro não dão XP (menos o boss, que usa as tarefas como vida)
-  if (t.block) { const b = findBlock(s, t.block); if (b && b.group !== 'bs' && parse(b.title).xpFix != null) return 0; }
+  if (t.block) { const b = findBlock(s, t.block); if (b && b.group !== 'bs' && parse(b).xpFix != null) return 0; }
+  if (p.mini) return C.XP_MINI; // v10.7: um passo pode ser mini-boss (o ⚔ vale mais que o ↳)
   if (p.step) return C.XP_STEP;
-  if (p.mini) return C.XP_MINI;
   if (p.home) return C.XP_HOME;
   return t.area === 'block' ? C.XP_SUB : C.XP_LIST;
 }
 /** XP que a tarefa dá se for concluída no dia `d` (com explicação). */
 export function taskXp(s, t, d = today()) {
-  const p = parse(t.text), g = groupOf(s, t), ev = eventOfDay(s, d);
+  const p = parse(t), g = groupOf(s, t), ev = eventOfDay(s, d);
   const base = taskBaseXp(s, t);
   const parts = [];
   let m = 1, onTime = false, early = false;
@@ -536,7 +546,7 @@ export function taskXp(s, t, d = today()) {
   return { xp: Math.round(base * m), base, onTime, early, parts };
 }
 export function blockXp(b) {
-  const p = parse(b.title);
+  const p = parse(b);
   if (p.xpFix != null) return p.xpFix;
   if (p.goal) return C.XP_GOAL;
   return C.XP_BLOCK[b.group] ?? 100;
@@ -609,8 +619,8 @@ export function stats(s) {
     done: done.length,
     onTime: done.filter((x) => x.onTime).length,
     early: done.filter((x) => x.early).length,
-    star: done.filter((x) => parse(x.text).star).length,
-    home: done.filter((x) => parse(x.text).home).length,
+    star: done.filter((x) => parse(x).star).length,
+    home: done.filter((x) => parse(x).home).length,
     withDue: (s.quests?.tasks || []).filter((x) => x.due && x.st !== 'done' && x.st !== 'cancel').length,
     blocksWithDue: (s.quests?.blocks || []).filter((b) => b.due && b.st !== 'done').length,
     bdClosed: blocks.filter((b) => b.group === 'bd').length,
@@ -665,7 +675,7 @@ export const ACHIEVEMENTS = [
   ['richchest', 'BAÚ CHEIO', 'Receba 5.000 de ouro', 'goldIn', 5000, 200],
   ['bonds', 'LAÇOS FORTES', '20 encontros com pessoas (RITUAIS)', 'people', 20, 150],
   ['punctual', 'PONTUAL', '10 tarefas feitas no prazo', 'onTime', 10, 100],
-  ['legendweek', 'SEMANA LENDÁRIA', 'Cumpra os 5 desafios numa semana', 'legendaryWeeks', 1, 150],
+  ['legendweek', 'SEMANA LENDÁRIA', 'Cumpra todos os desafios numa semana', 'legendaryWeeks', 1, 150],
   ['earlybird', 'MADRUGADOR', 'Faça 10 tarefas 2+ dias antes do prazo', 'early', 10, 150],
   ['elite', 'PONTUALIDADE DE ELITE', '25 tarefas feitas no prazo', 'onTime', 25, 200],
   ['weekontime', 'SEMANA NO PRAZO', 'Uma semana com TODOS os prazos cumpridos', 'prazoWeeks', 1, 100],
@@ -737,7 +747,7 @@ function extraMetrics(s) {
       const comps = idx(s).comps, closed = allBlocks(s).filter((b) => b.st === 'done'), td = today();
       const lastHit = [...(s.core?.blow?.hits || [])].sort().at(-1) || s.core?.startDate || td;
       return {
-        miniDone: comps.filter((x) => parse(x.text).mini).length, stepsDone: comps.filter((x) => parse(x.text).step).length,
+        miniDone: comps.filter((x) => parse(x).mini).length, stepsDone: comps.filter((x) => parse(x).step).length,
         bossHalf: (s.quests?.bosses || []).filter((b) => b.st === 'done' || (bossHp(s, b)?.total && bossHp(s, b).pct <= 0.5)).length,
         gsClosed: closed.filter((b) => b.group === 'gs').length, blocksClosed: closed.length,
         reviewedNow: (s.quests?.blocks || []).filter((b) => b.st !== 'done' && reviewed(b)).length,
@@ -782,6 +792,7 @@ export const CHALLENGES = [
   { key: 'casa', icon: '🧹', name: 'CASA', goal: 5, xp: 30 },
   { key: 'perfeito', icon: '🌟', name: 'DIAS PERFEITOS', goal: 1, xp: 30 },
   { key: 'prazo', icon: '⏰', name: 'SEMANA NO PRAZO', goal: 1, xp: 50 },
+  { key: 'dieta', icon: '🍚', name: 'DIETA', goal: 4, xp: 30, from: '2026-11-30' }, // v10.7 (pedido do dono: 4 de cada lado); só vale da semana de 30/11 em diante (não muda semana fechada)
 ];
 export function weekChallenges(s, ws, td = today()) {
   const days = range(ws, 7), end = days[6];
@@ -790,17 +801,17 @@ export function weekChallenges(s, ws, td = today()) {
   const ok = due.filter((t) => t.st === 'done' && t.doneAt && t.doneAt <= t.due).length;
   const complete = td > end;
   const vals = {
-    treino: count('treino'), sono: count('sono'), casa: count('casa'),
+    treino: count('treino'), sono: count('sono'), casa: count('casa'), dieta: count('dieta'),
     perfeito: days.filter((d) => isPerfect(s, d)).length,
     prazo: complete && due.length > 0 && ok === due.length ? 1 : 0,
   };
-  const list = CHALLENGES.map((c) => ({ ...c, value: vals[c.key], done: vals[c.key] >= c.goal }));
+  const list = CHALLENGES.filter((c) => !c.from || ws >= c.from).map((c) => ({ ...c, value: vals[c.key], done: vals[c.key] >= c.goal }));
   if (!complete) {
     const p = list.find((c) => c.key === 'prazo');
     p.live = `${ok}/${due.length} no prazo`;
   }
   const n = list.filter((c) => c.done).length;
-  return { list, n, legendary: complete && n === 5, complete, dueTotal: due.length, dueOk: ok };
+  return { list, n, legendary: complete && n === list.length, complete, dueTotal: due.length, dueOk: ok };
 }
 
 // ───────────────────────── LOJA ─────────────────────────
@@ -899,7 +910,7 @@ export function distributePlan(s, opts = {}) {
   };
   const open = openTasks(s).filter((t) => t.st !== 'wait');
   if (scope !== 'new') {
-    const late = open.filter((t) => t.due && t.due < td).sort((a, b) => (!!b.prio - !!a.prio) || (parse(b.text).star - parse(a.text).star) || a.due.localeCompare(b.due) || a.ord - b.ord);
+    const late = open.filter((t) => t.due && t.due < td).sort((a, b) => (!!b.prio - !!a.prio) || (parse(b).star - parse(a).star) || a.due.localeCompare(b.due) || a.ord - b.ord);
     for (const t of late) push(t, td, `atrasada ${diffDays(t.due, td)} dia(s)`);
   }
   if (scope !== 'dated') {
@@ -1001,7 +1012,7 @@ export function sundayXp(notes, rit) {
 // ───────────────────────── v2: LOOT ALEATÓRIO ─────────────────────────
 // Sorteio determinístico (mesma tarefa no mesmo dia = mesmo resultado: desmarcar/marcar não re-sorteia).
 export function lootRoll(s, t, d, closedBlock = false) {
-  const p = parse(t.text);
+  const p = parse(t);
   if (!closedBlock && (p.step || (taskBaseXp(s, t) < 10 && !p.mini))) return null; // ↳ e subtarefas de 5 XP não soltam loot
   const got = (s.core?.bonus || []).filter((b) => b.kind === 'loot' && b.date === d && b.taskId !== t.id).length;
   if (got >= C.LOOT_PER_DAY) return null;
@@ -1055,7 +1066,7 @@ export function attributes(s) {
   const a = { vigor: 0, ordem: 0, riqueza: 0, saber: 0, lacos: 0 };
   for (const [, v] of Object.entries(s.marks?.days || {})) for (const [h, m] of Object.entries(v.h || {})) if (m === 'x') { if (h === 'casa') a.ordem += 5; else if (h !== 'rd') a.vigor += 5; }
   for (const t of allTasks(s)) for (const cp of completions(t)) {
-    const g = groupOf(s, t), p = parse(t.text), b = t.block ? findBlock(s, t.block) : null;
+    const g = groupOf(s, t), p = parse(t), b = t.block ? findBlock(s, t.block) : null;
     const k = g === 'tr' || g === 'cap' || p.money ? 'riqueza' : p.home || g === 'gs' || b?.color === 'orange' ? 'ordem' : g === 'bd' ? 'saber' : 'ordem';
     a[k] += cp.xp || 0;
   }
@@ -1154,7 +1165,7 @@ export function bossHp(s, boss) {
   const items = allTasks(s).filter((t) => t.block === b.id && t.st !== 'cancel');
   const total = items.reduce((a, t) => a + taskBaseXp(s, t), 0);
   const left = items.filter(isOpen).reduce((a, t) => a + taskBaseXp(s, t), 0);
-  const minis = items.filter((t) => parse(t.text).mini);
+  const minis = items.filter((t) => parse(t).mini);
   return { block: b, total, left, pct: total ? left / total : 1, minis: minis.length, minisDone: minis.filter((t) => t.st === 'done').length };
 }
 
@@ -1164,7 +1175,7 @@ export function filterRows(s, td = today()) {
   const bucket = (d) => (!d ? 'SEM DATA' : d < td ? 'ATRASADA' : d === td ? 'HOJE' : d === addDays(td, 1) ? 'AMANHÃ' : diffDays(td, d) <= 7 ? 'PRÓX. 7 DIAS' : 'DEPOIS'); // v8.7: AMANHÃ separado
   const ST = { '': 'ABERTA', doing: '▶ FAZENDO', wait: '⏳ AGUARDANDO' };
   for (const t of openTasks(s)) {
-    const b = t.block ? findBlock(s, t.block) : null, p = parse(t.text);
+    const b = t.block ? findBlock(s, t.block) : null, p = parse(t);
     rows.push({
       id: t.id, kind: 'task', text: t.text, where: b ? b.title : areaName(t.area), cat: b ? GROUPS[b.group].short : 'LISTA', who: t.who || (t.dep ? '🔗 OUTRA TAREFA' : ''),
       date: t.due || '', time: '', left: t.due ? diffDays(td, t.due) : null, bucket: bucket(t.due), status: ST[t.st || ''] || 'ABERTA',
@@ -1261,7 +1272,7 @@ export function restSuggest(s, d = today()) {
 }
 /** rotina ↔ tarefas: o que a ROTINA diz pra agora e uma tarefa que combina */
 const SLOT_HINTS = [[/SOFTWARE|PROJETO/, (t, g) => g === 'tr' || g === 'bd'], [/ESTUD|CURSO|LEITURA/, (t, g) => g === 'bd' || t.area === 'depois' || t.area === 'sem'],
-  [/LIMPAR|CASA/, (t) => parse(t.text).home], [/POSTAR|STORIES|REELS|FEED|YOUTUBE|GRAVAR|IG/, (t, g) => g === 'gs']];
+  [/LIMPAR|CASA/, (t) => parse(t).home], [/POSTAR|STORIES|REELS|FEED|YOUTUBE|GRAVAR|IG/, (t, g) => g === 'gs']];
 export function routineNow(s, d = today(), hour = new Date().getHours()) {
   const r = s.core?.routine;
   if (!r?.plans?.length) return null;
@@ -1302,6 +1313,20 @@ export const PHASES = {
   sono: { icon: '😴', name: 'HORA DE DORMIR', tip: 'Sono é inegociável: 7 a 9 horas, no mesmo horário até no fim de semana. Se acordar no meio da noite, não olhe o relógio. Cama é só pra dormir.' },
 };
 /** em que fase do dia o corpo está, pelos horários de acordar e dormir do dono */
+// v10.7 (pedido do dono) TOQUE DE RECOLHER PAGO: depois da hora de dormir, ver o app custa RECOLHER_XP a cada RECOLHER_MIN minutos;
+// RECOLHER_AUTO minutos depois da hora, com o app aberto, a loja compra DORMIR ATÉ TARDE sozinha (uma vez por noite, mesmo sem saldo:
+// fica devendo). Vale até 2 h antes da hora de acordar (quem acorda cedo não paga). Liga/desliga junto do toque de recolher (neuro.curfew).
+export const RECOLHER_XP = 15, RECOLHER_MIN = 15, RECOLHER_AUTO = 60, RECOLHER_ITEM = 'v013';
+export function curfewState(s, now = new Date()) {
+  if (!neuroOn(s, 'curfew')) return null;
+  const n = neuro(s), t = now.getHours() * 60 + now.getMinutes(), wake = hm(n.wake), bed = hm(n.bed);
+  const since = (t - bed + 1440) % 1440, len = (wake - bed + 1440) % 1440;
+  if (since >= len - 120) return null;
+  const d = new Date(now.getTime() - since * 60e3), pad = (x) => String(x).padStart(2, '0');
+  const night = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const rec = s.core?.recolher || {}, paid = rec.night === night && +rec.until > now.getTime();
+  return { since, night, paid, until: paid ? +rec.until : 0, bought: rec.auto === night, auto: since >= RECOLHER_AUTO && rec.auto !== night, bed: n.bed, autoAt: hhmm((bed + RECOLHER_AUTO) % 1440) };
+}
 export function bodyClock(s, now = new Date()) {
   const n = neuro(s), t = now.getHours() * 60 + now.getMinutes(), wake = hm(n.wake), bed = hm(n.bed);
   const since = (t - wake + 1440) % 1440, awake = (bed - wake + 1440) % 1440 || 960, toBed = awake - since;
@@ -1347,7 +1372,7 @@ export function hojeOverflow(s, td = today()) {
   const max = s.core?.settings?.maxPerDay || C.MAX_PER_DAY;
   const hoje = openTasks(s).filter((t) => !t.block && t.st !== 'wait' && !t.who && !t.dep && t.due && t.due <= td);
   if (!neuroOn(s, 'cheio') || hoje.length <= max) return null;
-  const score = (t) => (t.prio ? 400 : 0) + (parse(t.text).star ? 200 : 0) + (t.st === 'doing' ? 300 : 0) + taskXp(s, t).xp;
+  const score = (t) => (t.prio ? 400 : 0) + (parse(t).star ? 200 : 0) + (t.st === 'doing' ? 300 : 0) + taskXp(s, t).xp;
   const movable = hoje.filter((t) => t.due === td && !t.prio && t.st !== 'doing' && !reschedLocked(s, t)).sort((a, b) => score(a) - score(b));
   return { count: hoje.length, max, suggest: movable.slice(0, hoje.length - max) };
 }
@@ -1591,7 +1616,7 @@ export function moscaMorta(s, td = today()) {
 
 // ───────────────────────── v9.4: a TODAS em AGORA | DEPOIS, agrupada por ASSUNTO ─────────────────────────
 /** os assuntos: CAIXA DE ENTRADA (sem assunto: o que foi jogado e ainda não foi organizado) + as janelas (fixas e as suas) */
-export const assuntos = (s) => [['', 'CAIXA DE ENTRADA'], ...['bd', 'tr', 'cap', 'gs'].map((g) => [g, GROUPS[g].short]), ...windows(s).map((w) => ['w:' + w.id, w.name])];
+export const assuntos = (s) => [['', 'CAIXA DE ENTRADA'], ...liveGroups(s).map((g) => [g, GROUPS[g].short]), ...windows(s).map((w) => ['w:' + w.id, w.name])];
 /** o assunto de uma tarefa: a da janela do bloco (subtarefa) ou o que você escolheu (t.cat) */
 export function catOf(s, t) {
   if (t.block) { const b = findBlock(s, t.block); return b ? (b.win ? 'w:' + b.win : b.group === 'bs' ? '' : b.group) : ''; }
@@ -1603,6 +1628,14 @@ export function isAgora(s, t, td = today()) {
   return t.st === 'doing' || c === 'red' || c === 'yellow' || (!!t.due && t.due <= addDays(td, 1));
 }
 
+/** v10.7 🔁 VAI E VOLTA que VOLTA SOZINHA (pedido do dono): t.volta = { every } (a cada N dias) · { wd: [3] } (toda quarta) ·
+ *  { doms: [10, 20] } (todo dia 10 e 20), o mesmo formato dos rituais. Devolve o dia em que ela volta, contando a partir de `from` (o dia do envio). */
+export function nextVolta(v, from) {
+  if (!v) return null;
+  if (+v.every > 0) return addDays(from, +v.every);
+  for (let i = 1; i <= 62; i++) { const d = addDays(from, i); if (v.wd?.length ? v.wd.includes(weekday(d)) : (v.doms || []).includes(+d.slice(8))) return d; }
+  return null;
+}
 /** v9.4: "a cada 7 dias" · "toda TER e DOM" · "todo dia 5 e 15" (pra mostrar na tela) */
 export function ritualRepete(r) {
   const DW = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];

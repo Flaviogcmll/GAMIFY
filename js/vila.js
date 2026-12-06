@@ -56,7 +56,7 @@ export function vilaReage(fb) {
   else if (fb.closedBlock) { k = 'bloco'; txt = fb.closedBlock.title; }
   else if (fb.task && fb.xp > 0) {
     const t = fb.task, b = t.block && R.findBlock(S, t.block);
-    k = t.prio ? 'sapo' : /⭐/.test(t.text) ? 'chata' : /💰/.test(t.text) ? 'dinheiro' : /🛡/.test(t.text) ? 'casa' : null;
+    k = ((p) => (t.prio ? 'sapo' : p.star ? 'chata' : p.money ? 'dinheiro' : p.home ? 'casa' : null))(R.parse(t));
     if (!k) { if (Math.random() > 0.4) return; k = b && LINES[b.group] ? b.group : 'comum'; }
     txt = t.text;
   } else if (fb.habit) { if (Math.random() > 0.5) return; k = 'habito'; }

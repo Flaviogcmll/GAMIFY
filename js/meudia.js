@@ -8,7 +8,7 @@ import { toast } from './ui.js';
 import { sfx } from './audio.js';
 
 const clean = (t) => String(t || '').replace(/\s*\(\d+\s*XP\)/i, '').replace(/^\s*(↳|>)\s*/, '').replace(/[⭐🛡💰]/g, '').replace(/\s+/g, ' ').trim();
-export const markIcons = (t) => [t.prio && '🐸', /⭐/.test(t.text) && '⭐', /🛡/.test(t.text) && '🛡', /💰/.test(t.text) && '$'].filter(Boolean).join('');
+export const markIcons = (t) => { const p = R.parse(t); return [t.prio && '🐸', p.mini && '⚔', p.star && '⭐', p.quick && '⚡', p.home && '🛡', p.money && '$'].filter(Boolean).join(''); };
 const hourOf = (t) => t.at || t.box?.at || '';
 const toMin = (h) => { const [a, b] = String(h).split(':'); return +a * 60 + (+b || 0); };
 

@@ -106,15 +106,20 @@ export function dueChip(due, done = false, colored = false) {
 }
 const CHECK = { done: '✓', doing: '▶', wait: '…', sent: '✉', cancel: '✕' };
 
+/** v10.7: os marcadores (campos) desenhados junto do nome: ⚔ ⭐ 🛡 ⚡ 🎯 antes, $ depois (antes eles moravam no texto) */
+export const mkPre = (x, p = R.parse(x)) => ['mini', 'star', 'home', 'quick', 'goal'].filter((k) => p[k] && !(k === 'mini' && /^\s*⚔/.test(x.text ?? x.title ?? ''))).map((k) => `<i class="tmk tmk-${k}" title="${MK_TIP[k]}">${MK_ICON[k]}</i>`).join('');
+export const mkPost = (x, p = R.parse(x)) => (p.money && !/💰/.test(x.text ?? x.title ?? '') ? ' <i class="tmk tmk-money" title="dinheiro: x1,5">$</i>' : '');
+const MK_ICON = { mini: '⚔', star: '⭐', home: '🛡', quick: '⚡', goal: '🎯' };
+const MK_TIP = { mini: 'mini-boss: vale mais XP', star: 'chata: vale x2', home: 'casa e família', quick: 'menos de 15 min', goal: 'meta' };
 /** uma linha de tarefa: [check] texto [prazo] [xp] — arrastável no PC */
 export function taskRow(t, opts = {}) {
-  const p = R.parse(t.text);
+  const p = R.parse(t);
   const cls = ['task', t.st, p.step ? 'step' : '', p.mini ? 'mini' : ''].filter(Boolean).join(' ');
   let dep = 0; for (let y = t; y?.parent && dep < 8; dep++) y = S.quests.tasks.find((x) => x.id === y.parent); // v10.2: passo do passo: recuo pela profundidade
   const rounds = (t.rounds || []).length;
   // v9.3 (pedido do dono): o XP saiu da linha da tarefa (aparece na janela dela, ao tocar); nos blocos continua no cabeçalho
   const sub = opts.sub ? `<small>${esc(opts.sub)}</small>` : '';
-  const sent = t.st === 'sent' ? `<small class="info">📨 enviada ${fmtDM(t.sentAt)} · aguardando retorno</small>
+  const sent = t.st === 'sent' ? `<small class="info">📨 enviada ${fmtDM(t.sentAt)} · ${t.backAt ? `volta sozinha ${fmtDM(t.backAt)}` : 'aguardando retorno'}</small>
     <span class="row" style="gap:6px;margin-top:5px"><button class="btn sm" data-act="cycle-back" data-id="${t.id}">↩ VOLTOU</button><button class="btn sm good" data-act="cycle-ok" data-id="${t.id}">✓ APROVADO</button></span>` : '';
   const col = t.st === 'wait' || (t.parent && R.isOpen(t) && R.waiting(S, t)) ? 'purple' : t.color; // v10.2: passo de quem aguarda também fica roxo // v5.16: AGUARDANDO = roxo (a mesma cor da lista)
   const pg = R.isOpen(t) ? R.pragaOf(S, t.id) : null; // v6.5: A PRAGA
@@ -127,11 +132,17 @@ export function taskRow(t, opts = {}) {
   const full = () => `${t.color === 'black' && R.isOpen(t) ? moscaMortaHtml() : moscasHtml(ms.n, ms.title)}${t.who || t.dep ? `<span class="chip wait" title="aguardando: ${esc(R.waitingOn(S, t).label)}">⏳ ${esc((t.who || '🔗').slice(0, 14))}</span>` : ''}${t.prio ? '<span class="chip prio" title="SAPO: sua prioridade (engole primeiro)">🐸</span>' : ''}${t.box && R.isOpen(t) ? `<span class="chip box" title="time box: ${esc(t.box.at || '')}${t.box.min ? ' por ' + t.box.min + ' min' : ''}">${esc(t.box.at || t.box.min + 'min')}</span>` : ''}${t.cycle ? `<span class="chip cyc" title="vai e volta">🔁${rounds ? ' ' + rounds : ''}</span>` : ''}${t.imgs?.length ? `<span class="chip" title="${t.imgs.length} imagem(ns): abra a tarefa pra ver">🖼${t.imgs.length > 1 ? ' ' + t.imgs.length : ''}</span>` : ''}${dueChip(t.due, !R.isOpen(t))}`;
   return `<li class="${cls}" data-id="${t.id}" ${dep > 1 ? `style="--dep:${dep}"` : ''} ${col ? `data-color="${col}"` : ''} ${ms.n ? `data-moscas="${ms.n}"` : ''} ${pg ? `data-praga="${pg.phase}" title="🪰 ${R.PRAGA_NAMES[pg.phase]}: atrasada há ${pg.days} dia(s) · fase ${pg.phase} de 4"` : ''}>${pg ? quedaHtml(t.id, today()) : ''}<span class="handle" data-handle="task" data-id="${t.id}" title="Segure e arraste">⠿</span>
     <button class="check" data-act="toggle" data-id="${t.id}" aria-label="Concluir ${esc(t.text)}">${CHECK[t.st] || ''}</button>
-    <div class="txt" data-act="${opts.go ? 'jump' : 'edit-task'}" data-id="${t.id}" ${opts.go ? 'title="Toque pra ir até a tarefa"' : ''}>${esc(t.text.replace(/\s*\(\d+\s*XP\)/i, ''))}${sub}${sent}</div>
+    <div class="txt" data-act="${opts.go ? 'jump' : 'edit-task'}" data-id="${t.id}" ${opts.go ? 'title="Toque pra ir até a tarefa"' : ''}>${mkPre(t, p)}${esc(t.text.replace(/\s*\(\d+\s*XP\)/i, ''))}${mkPost(t, p)}${p.mini ? miniProg(t) : ''}${sub}${sent}</div>
     <div class="info">${opts.lite ? lite() : full()}</div>
   </li>`;
 }
 
+/** v10.7: ⚔ mini-boss com passos mostra quantos já foram (o marco fica à vista) */
+function miniProg(t) {
+  const kids = S.quests.tasks.filter((x) => x.parent === t.id && x.st !== 'cancel'); if (!kids.length) return '';
+  const done = kids.filter((x) => !R.isOpen(x)).length;
+  return ` <span class="mini-prog" title="passos deste mini-boss"><i style="width:${Math.round((done / kids.length) * 100)}%"></i><b>${done}/${kids.length}</b></span>`;
+}
 export const segBar = (pct, cls = '') => `<div class="seg-bar ${cls}"><i style="width:${Math.max(0, Math.min(100, pct * 100)).toFixed(1)}%"></i></div>`;
 export const pbar = (label, value, goal, extra = '') => {
   const ok = value >= goal;

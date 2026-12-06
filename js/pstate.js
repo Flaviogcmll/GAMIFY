@@ -14,7 +14,7 @@ const ensure = () => (S.core.primo ||= {});
 const doneToday = (td) => R.allTasks(S).filter((t) => t.st === 'done' && t.doneAt === td && !/^(↳|>)/.test(t.text));
 export const ASKS = [
   { k: 'tarefas', n: (h) => 2 + (h % 3), text: (n) => `Feche ${n} tarefas hoje`, xp: (n) => 10 * n + 5, ev: (td, n) => [doneToday(td).length, n] },
-  { k: 'estrela', n: () => 1, text: () => 'Conclua 1 tarefa ⭐ (a chata) hoje', xp: () => 40, ev: (td) => [doneToday(td).filter((t) => R.parse(t.text).star).length, 1], ok: () => R.openTasks(S).some((t) => R.parse(t.text).star) },
+  { k: 'estrela', n: () => 1, text: () => 'Conclua 1 tarefa ⭐ (a chata) hoje', xp: () => 40, ev: (td) => [doneToday(td).filter((t) => R.parse(t).star).length, 1], ok: () => R.openTasks(S).some((t) => R.parse(t).star) },
   { k: 'habitos', n: () => 1, text: () => 'Marque todos os hábitos de hoje', xp: () => 30, ev: (td) => { const hs = S.core.habits || []; const m = S.marks.days[td]?.h || {}; return [hs.filter((h) => m[h.id]).length, hs.length || 1]; } },
   { k: 'atrasada', n: () => 1, text: () => 'Conclua 1 tarefa atrasada', xp: () => 45, ev: (td) => [doneToday(td).filter((t) => t.due && t.due < td).length, 1], ok: () => R.overdueTasks(S).length > 0 },
   { k: 'foco', n: () => 1, text: () => 'Faça 1 rodada de foco (25 min)', xp: () => 30, ev: (td) => [(S.core.focus || []).filter((f) => f.date === td && f.ok && f.min >= 25).length, 1] },

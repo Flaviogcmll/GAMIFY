@@ -169,7 +169,11 @@ export function historyCard() {
 
 // ───────────────────────── CARTÕES ARRASTÁVEIS EM TODAS AS ABAS ─────────────────────────
 const unitsOf = (g) => [...g.children].filter((c) => c.nodeType === 1 && (c.classList.contains('card') || c.dataset.gk || c.querySelector(':scope > .card')));
-const unitId = (u) => u.dataset.gk || (u.querySelector('h2')?.textContent || '').trim().slice(0, 40);
+// v10.7 (pedido do dono: "baú de domingo e reflexão se movendo sozinhos ao abrir e recolher"): o nome do cartão levava junto a setinha
+// ▾/▸ e a alça ⠿ (mudavam ao recolher) e a chave da grade era a posição dela na página (mudava quando outra janela recolhia).
+// Com isso o cartão "virava outro" e ia pro fim. Agora o nome ignora esses símbolos e a grade se chama pela janela onde mora.
+const unitId = (u) => u.dataset.gk || (u.querySelector('h2')?.textContent || '').replace(/[▾▸⠿]/g, '').trim().slice(0, 40);
+const gridKey = (cur, g, gi) => { const v = g.closest('[data-v]')?.dataset.v; return v ? `${cur}:${v}:${[...g.closest('[data-v]').querySelectorAll('.grid')].indexOf(g)}` : `${cur}:${gi}`; };
 const visualOrder = (g) => unitsOf(g).filter((u) => u.dataset.gid).sort((a, b) => (+a.style.order || 0) - (+b.style.order || 0));
 export function afterRender4(cur) {
   animateProgress();
@@ -178,10 +182,11 @@ export function afterRender4(cur) {
     const units = unitsOf(g);
     if (units.length < 2 || g.querySelector('.sitem')) return;
     let saved = [];
-    try { saved = JSON.parse(ls.get(`gamify-ui:gorder:${cur}:${gi}`, '[]')) || []; } catch { /* */ }
+    const gk = gridKey(cur, g, gi);
+    try { saved = JSON.parse(ls.get(`gamify-ui:gorder:${gk}`, '[]')) || []; } catch { /* */ }
     units.forEach((u, i) => {
       const id = unitId(u);
-      u.dataset.gid = id; u.dataset.gkey = `${cur}:${gi}`;
+      u.dataset.gid = id; u.dataset.gkey = gk;
       const si = saved.indexOf(id);
       u.style.order = si >= 0 ? si : saved.length + i;
       const h = u.querySelector('header') || u.querySelector('h2')?.parentElement;
