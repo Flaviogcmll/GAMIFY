@@ -67,13 +67,13 @@ function urgHtml() {
     <form data-form="urg-limit" autocomplete="off"><div class="list">${list.map((t) => `<label class="li"><input type="checkbox" name="id" value="${t.id}"> <span class="lt">${esc(clean(t))}<small>${t.due ? fmtDM(t.due) : 'sem data'}${t.block ? ' · ' + esc(R.findBlock(S, t.block)?.title || '') : ''}</small></span></label>`).join('')}</div>
     <div class="actions"><button type="button" class="btn" data-close>DEIXA ASSIM</button><button class="btn pri">→ SEMANA QUE VEM</button></div></form></div>`;
 }
-export function checkUrgLimit() {
-  const n = urgentes().length; if (n <= URG_MAX || modalOpen()) return false;
-  let w; try { w = JSON.parse(ls.get('gamify-ui:urglim') || 'null'); } catch { w = null; }
-  if (w && w.d === today() && w.n >= n) return false; // já avisou hoje com esse tanto (ou mais)
-  ls.set('gamify-ui:urglim', JSON.stringify({ d: today(), n }));
-  openModal(urgHtml(), { wide: true }); return true;
-}
+/** v10.9 UMA PORTA SÓ: as janelas de organizar não abrem mais sozinhas; moram na caixinha 📬 do topo (porta.js) */
+export const urgPending = () => { if (!R.neuroOn(S, 'organiza')) return 0; const n = urgentes().length; if (n <= URG_MAX) return 0; let w; try { w = JSON.parse(ls.get('gamify-ui:urglim') || 'null'); } catch { w = null; } return w && w.d === today() && w.n >= n ? 0 : n; };
+export function openUrg() { ls.set('gamify-ui:urglim', JSON.stringify({ d: today(), n: urgentes().length })); openModal(urgHtml(), { wide: true }); }
+export const rumoPending = () => (!R.neuroOn(S, 'organiza') || ls.get('gamify-ui:semrumo') === today() ? 0 : semRumo().length);
+export function openRumo() { ls.set('gamify-ui:semrumo', today()); openOrganizar(semRumo()); }
+export const revisaoPending = () => R.neuroOn(S, 'organiza') && weekday(today()) === 0 && ls.get('gamify-ui:revisao') !== today();
+export function openRevisaoHoje() { ls.set('gamify-ui:revisao', today()); openRevisao(); }
 
 // ───── 5) SEM RUMO (sem cor ou sem assunto) há 3+ dias ─────
 const SEM_DIAS = 3;
@@ -86,32 +86,51 @@ function orgHtml(list, titulo) {
 }
 let orgList = [];
 export function openOrganizar(list = semRumo(), titulo = `🗂 Sem prazo há ${SEM_DIAS}+ dias (${list.length})`) { orgList = list.map((t) => t.id); openModal(orgHtml(list, titulo), { wide: true }); }
-export function checkSemRumo() {
-  if (modalOpen() || ls.get('gamify-ui:semrumo') === today()) return false;
-  const list = semRumo(); if (!list.length) return false;
-  ls.set('gamify-ui:semrumo', today());
-  openOrganizar(list); return true;
-}
 const redrawOrg = () => { const m = document.querySelector('.modal .org-list'); if (!m) return; const list = orgList.map((id) => S.quests.tasks.find((t) => t.id === id)).filter((t) => t && R.isOpen(t)); m.innerHTML = list.map(orgRow).join(''); window.__deaccent?.(m); };
 
 // ───── 2) MODO FOCO ─────
 let foco = null;
 function focoHtml(t) {
   const b = t.block && R.findBlock(S, t.block), kids = S.quests.tasks.filter((x) => x.parent === t.id && x.st !== 'cancel'), st = Math.max(0, Math.min(4, S.core.brasinha?.stage ?? 0));
-  const left = foco ? Math.max(0, foco.end - Date.now()) : 25 * 60e3, mm = (ms) => `${String(Math.floor(ms / 60e3)).padStart(2, '0')}:${String(Math.floor((ms % 60e3) / 1e3)).padStart(2, '0')}`;
+  const left = foco ? (foco.run ? Math.max(0, foco.end - Date.now()) : foco.rest) : 25 * 60e3, mm = (ms) => `${String(Math.floor(ms / 60e3)).padStart(2, '0')}:${String(Math.floor((ms % 60e3) / 1e3)).padStart(2, '0')}`;
   return `<div class="foco-full"><div class="ff-arte">${fig('primo', 3, '', 'PRIMO', true)}${fig('brasinha', st + 1, 'ff-bras', 'BRASINHA', true)}</div>
     <p class="ff-k">▶ MODO FOCO${b ? ` · ${esc(R.blockName(b))}` : ''}</p><h2 class="ff-t">${esc(clean(t))}</h2>
     ${kids.length ? `<ul class="ff-passos">${kids.map((k) => `<li><button class="check" data-act="foco-passo" data-id="${k.id}">${k.st === 'done' ? '✓' : ''}</button> <span class="${k.st === 'done' ? 'ff-feito' : ''}">${esc(clean(k))}</span></li>`).join('')}</ul>` : ''}
     <div class="ff-relogio" data-foco-clock>${mm(left)}</div>
-    <div class="row ff-btns"><button class="btn" data-act="foco-timer">${foco?.run ? '⏸ PAUSA' : '▶ 25 MIN'}</button><button class="btn pri" data-act="foco-feito" data-id="${t.id}">✓ FEITO</button><button class="btn ghost" data-act="foco-sair">SAIR</button></div>
+    ${foco?.won ? `<p class="ff-won">▶ Começou! Os 5 minutos foram. O mais difícil já passou${foco.won > 0 ? ` (+${foco.won} XP)` : ''}. Continua ou para aqui, sem culpa.</p>` : ''}
+    <div class="row ff-btns">${foco?.min === 5 && !foco.run && foco.won ? '<button class="btn pri" data-act="foco-mais">▶ MAIS 25 MIN</button>' : `<button class="btn" data-act="foco-timer">${foco?.run ? '⏸ PAUSA' : `▶ ${foco?.min || 25} MIN`}</button>`}<button class="btn pri" data-act="foco-feito" data-id="${t.id}">✓ FEITO</button><button class="btn ghost" data-act="foco-sair">SAIR</button></div>
     <p class="meta">Só esta. O resto espera. (Esc ou SAIR volta pro app)</p></div>`;
 }
-export function openFoco(id) {
+/** v10.9: `min` = minutos do cronômetro; `auto` = já começa contando (▶ COMEÇAR 5 MIN) */
+export function openFoco(id, min = 25, auto = false) {
   const t = S.quests.tasks.find((x) => x.id === id); if (!t) return;
-  clearInterval(foco?.tick); foco = { id, end: Date.now() + 25 * 60e3, run: false, rest: 25 * 60e3 };
+  clearInterval(foco?.tick); foco = { id, min, end: Date.now() + min * 60e3, run: false, rest: min * 60e3 };
   const m = openModal(focoHtml(t), { wide: true, onClose: () => { clearInterval(foco?.tick); foco = null; document.documentElement.classList.remove('em-foco'); } });
   m.classList.add('foco-modal'); document.documentElement.classList.add('em-foco'); voz('primo');
+  if (auto) { if (!t.st) A.setStatus(id, 'doing'); ACT_FOCO.timer(); }
 }
+/** v10.9 ▶ COMEÇAR 5 MIN (pedido do dono, anti-adiar): só começar. Aguentou os 5 min = vitória pequena; continuar é escolha. */
+export const comecar5 = (id) => openFoco(id, R.COMECO_MIN, true);
+window.__comecar5 = comecar5; // remarcar.js usa (sem import circular)
+const ACT_FOCO = {
+  timer() {
+    if (!foco) return;
+    if (foco.run) { foco.rest = Math.max(0, foco.end - Date.now()); foco.run = false; clearInterval(foco.tick); }
+    else {
+      foco.end = Date.now() + foco.rest; foco.run = true; clearInterval(foco.tick);
+      foco.tick = setInterval(() => {
+        const el = document.querySelector('[data-foco-clock]'); if (!el || !foco) return;
+        const ms = Math.max(0, foco.end - Date.now()); el.textContent = `${String(Math.floor(ms / 60e3)).padStart(2, '0')}:${String(Math.floor((ms % 60e3) / 1e3)).padStart(2, '0')}`;
+        if (ms) return;
+        clearInterval(foco.tick); foco.run = false; foco.rest = 0; sfx('bell');
+        if (foco.min === R.COMECO_MIN) { foco.won = A.comecou(foco.id) || -1; toast(`▶ 5 minutos! Começar era o mais difícil${foco.won > 0 ? ` · +${foco.won} XP` : ''}.`, 'gold'); }
+        else toast(`⏰ ${foco.min} minutos! Respira, levanta, bebe uma água.`, 'gold');
+        redrawFoco();
+      }, 500);
+    }
+    sfx('tab'); redrawFoco();
+  },
+};
 const redrawFoco = () => { const t = foco && S.quests.tasks.find((x) => x.id === foco.id); const m = document.querySelector('.modal .foco-full'); if (t && m) { m.outerHTML = focoHtml(t); window.__deaccent?.(document.querySelector('.modal')); } };
 
 // ───── 3) REVISÃO DA SEMANA (domingo) ─────
@@ -129,17 +148,7 @@ function revHtml() {
 }
 export function openRevisao(step = 0) { rv = step; orgList = loose().filter((t) => !t.due).map((t) => t.id); openModal(revHtml(), { wide: true }); }
 const redrawRev = () => { const m = document.querySelector('.modal .revisao'); if (m) { m.outerHTML = revHtml(); window.__deaccent?.(document.querySelector('.modal')); } };
-export function maybeRevisao() {
-  if (weekday(today()) !== 0 || modalOpen() || ls.get('gamify-ui:revisao') === today()) return false;
-  ls.set('gamify-ui:revisao', today()); setTimeout(() => { if (!modalOpen()) openRevisao(); }, 900); return true;
-}
 
-/** depois de cada redesenho: no máximo UMA dessas janelas por vez (domingo: revisão; senão limite de URGENTE; senão sem rumo) */
-let organizaT = 0;
-export function maybeOrganiza() {
-  clearTimeout(organizaT);
-  organizaT = setTimeout(() => { if (modalOpen() || !R.neuroOn(S, 'organiza')) return; maybeRevisao() || checkUrgLimit() || checkSemRumo(); }, 2500);
-}
 
 // v10.2 (pedido do dono): DECIDIR. A mosca-guia leva até a tarefa que precisa de decisão (liberada ou sem prazo esquecida) e abre isto.
 // Uma escolha só, rápida: prazo (HOJE / AMANHÃ / +7 / outro dia), AGUARDAR ou LARGAR.
@@ -166,12 +175,10 @@ export function extendOrganiza(ACTIONS, FORMS) {
     'foco-sair': () => closeModal(),
     'foco-passo': (d) => { const k = S.quests.tasks.find((x) => x.id === d.id); if (k) { A.setStatus(k.id, k.st === 'done' ? '' : 'done'); sfx('check'); setTimeout(redrawFoco, 30); } },
     'foco-feito': (d) => { A.setStatus(d.id, 'done'); A.stat('foco'); closeModal(); sfx('xp'); try { confetti(); } catch { /* */ } toast('✓ Feito, no modo foco. Trem bão!', 'good'); },
-    'foco-timer': () => {
-      if (!foco) return;
-      if (foco.run) { foco.rest = Math.max(0, foco.end - Date.now()); foco.run = false; clearInterval(foco.tick); }
-      else { foco.end = Date.now() + foco.rest; foco.run = true; clearInterval(foco.tick); foco.tick = setInterval(() => { const el = document.querySelector('[data-foco-clock]'); if (!el || !foco) return; const ms = Math.max(0, foco.end - Date.now()); el.textContent = `${String(Math.floor(ms / 60e3)).padStart(2, '0')}:${String(Math.floor((ms % 60e3) / 1e3)).padStart(2, '0')}`; if (!ms) { clearInterval(foco.tick); foco.run = false; sfx('bell'); toast('⏰ 25 minutos! Respira, levanta, bebe uma água.', 'gold'); redrawFoco(); } }, 500); }
-      sfx('tab'); redrawFoco();
-    },
+    'foco-timer': () => ACT_FOCO.timer(),
+    'foco-mais': () => { if (!foco) return; foco.min = 25; foco.rest = 25 * 60e3; foco.won = 0; ACT_FOCO.timer(); },
+    'comecar5': (d) => { closeModal(); setTimeout(() => comecar5(d.id), 60); },
+
     revisao: () => openRevisao(),
     'rev-nav': (d) => { rv = Math.max(0, Math.min(RV_STEPS.length - 1, rv + +d.d)); sfx('tab'); redrawRev(); },
     'rev-arq': () => { A.archiveNow(); sfx('stamp'); redrawRev(); },
@@ -187,6 +194,6 @@ export function extendOrganiza(ACTIONS, FORMS) {
   };
   document.addEventListener('change', (e) => { const dc = e.target.closest?.('[data-dc-due]'); if (dc?.value) { closeModal(); setDue(dc.dataset.dcDue, dc.value); return; } const all = e.target.closest?.('[data-mud-all]'); if (all && all.value) all.closest('form').querySelectorAll('.mud-sel').forEach((s) => { s.value = all.value; }); });
   // v9.5: a cor vem do prazo, então aliviar o URGENTE = mandar pra SEMANA QUE VEM (o caminho único de remarcar pergunta o que precisar)
-  FORMS['urg-limit'] = async (f) => { const ids = [...f.querySelectorAll('[name=id]:checked')].map((x) => x.value); closeModal(); let ok = 0; for (const id of ids) if (await setDue(id, addDays(today(), 7))) ok++; if (ok) { sfx('tab'); toast(`🔥 ${ok} foram pra semana que vem.`); } };
+  FORMS['urg-limit'] = async (f) => { const ids = [...f.querySelectorAll('[name=id]:checked')].map((x) => x.value); closeModal(); let ok = 0; for (const id of ids) if (await setDue(id, addDays(today(), 7), { quick: true })) ok++; if (ok) { sfx('tab'); toast(`🔥 ${ok} foram pra semana que vem.`); } };
   document.addEventListener('change', (e) => { const sel = e.target.closest?.('[data-org-cat]'); if (sel) { A.setCat(sel.dataset.orgCat, sel.value); sfx('tab'); } const od = e.target.closest?.('[data-org-due]'); if (od?.value) setDue(od.dataset.orgDue, od.value).then(redrawOrg); });
 }

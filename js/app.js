@@ -1,10 +1,10 @@
 // APP — liga tudo: abas (como na planilha), dia/noite, cliques, janelas, PRIMO, SOS, arrastar e soltar, sons.
-import { extendOrganiza, maybeOrganiza, moveOptions, destBlock } from './organiza.js';
+import { extendOrganiza, moveOptions, destBlock } from './organiza.js';
+import { porta, openInbox, inboxBtn } from './porta.js';
 import { extendLobo } from './lobo.js';
 import { extendPagamentos, isMoney } from './pagamentos.js';
 import { extendQuebrar } from './quebrar.js';
 import { showParada } from './bau.js';
-import { maybeDiaShare } from './engrenagem.js';
 import { extendLista } from './lista.js';
 import { ateField, diasField, ligarCampos } from './campos.js';
 import { maybeFazedor, extendFazedor } from './fazedor.js';
@@ -48,8 +48,8 @@ import { extendDrive, driveSoon, drivePill } from './drive.js';
 import { extendImgs, imgSection, fillImgs } from './imgs.js';
 import { autoSnapshot, backupBanner, extendBackup, markBackup, restoreDocs } from './backup.js';
 import { tripBanner, tripCheck, extendTrip } from './trip.js';
-import { maybeReview, extendReview } from './review.js';
-import { extendPlanos, maybePlanAsk, maybeHabitsAsk, diaCard } from './planos.js';
+import { extendReview } from './review.js';
+import { extendPlanos, diaCard } from './planos.js';
 import { extendBujo, afterRenderBujo } from './bujo.js';
 import { extendSelecao, selPaint, selRange, selToggle } from './selecao.js';
 import { perksGo, applyCursor, CURSOR_KEY } from './telas.js';
@@ -120,7 +120,7 @@ function header() {
     <div class="hero"><div class="lv"><span>NV</span><b>${tot.level}</b></div>
       <div class="who"><div class="t">⚔ ${esc(tot.title)}</div>${segBar(tot.pct, 'sm')}<div class="x">${fmtN(tot.into)}/${fmtN(tot.need)} XP · CAP. ${esc(ch.n)} ${esc(ch.title)}</div></div></div>
     <div class="row" style="gap:6px;flex-wrap:nowrap">
-      <div class="wallet">${drivePill()}<div class="coin"><small>XP</small><b class="acc">${fmtN(tot.balance)}</b></div><div class="coin"><small>FERRO</small><b class="gold">${fmtN(tot.gold)}</b></div><div class="coin" style="min-width:52px"><small>🎟</small><b class="tk">${tot.tickets}</b></div></div>
+      <div class="wallet">${inboxBtn()}${drivePill()}<div class="coin"><small>XP</small><b class="acc">${fmtN(tot.balance)}</b></div><div class="coin"><small>FERRO</small><b class="gold">${fmtN(tot.gold)}</b></div><div class="coin" style="min-width:52px"><small>🎟</small><b class="tk">${tot.tickets}</b></div></div>
       <div class="tools">${using.map((p) => `<button class="timer-chip" data-act="goto-bag" title="${esc(p.item)}" data-countdown="${p.endsAt}">${mmss(p.endsAt - Date.now())}</button>`).join('')}
         <button class="btn sm" data-act="undo" data-undo-btn ${A.undoState().undo ? '' : 'disabled'} title="Desfazer (Ctrl+Z)" aria-label="Desfazer">↩</button><button class="btn sm" data-act="redo" data-redo-btn ${A.undoState().redo ? '' : 'disabled'} title="Refazer (Ctrl+Y)" aria-label="Refazer">↪</button>
         <button class="btn sm" data-act="find" title="Buscar e ir direto (Ctrl+K)" aria-label="Buscar">🔍</button>
@@ -223,11 +223,7 @@ function render() {
   flipPlay(flip);
   try { mountScenes(); } catch (err) { console.error(err); }
   deaccent(document.body);
-  try { maybeReview(); } catch (err) { console.error(err); }
-  try { maybePlanAsk(); } catch (err) { console.error(err); } // v8.7: à noite, o plano de amanhã
-  try { maybeHabitsAsk(); } catch (err) { console.error(err); } // v9.3: os hábitos de hoje, toda vez que o app abre
-  setTimeout(() => { try { maybeDiaShare(); } catch (err) { console.error(err); } }, 9000); // v10.2 ENGRENAGEM: de manhã, MEU DIA pro WhatsApp
-  try { maybeOrganiza(); } catch (err) { console.error(err); } // v9.4: revisão de domingo, limite de URGENTE, sem rumo
+  try { porta(); } catch (err) { console.error(err); } // v10.9 UMA PORTA SÓ: no máximo 1 janela sozinha ao abrir; o resto na caixinha 📬
   try { afterRender(cur); } catch (err) { console.error(err); }
   try { afterRender4(cur); } catch (err) { console.error(err); }
   try { afterRenderBujo(); } catch (err) { console.error(err); }
@@ -481,7 +477,7 @@ function editTask(id) {
     ${(t.duck || []).length ? `<p class="meta" style="margin:8px 0 0">🦆 ${esc([t.duck.at(-1).tried, t.duck.at(-1).nok].filter(Boolean).join(' · ').slice(0, 140))} <a href="#" data-act="duck" data-id="${id}">explicar de novo</a></p>` : ''}
     ${imgSection(t)}`)}
     <div class="actions"><div class="left">
-      ${route() !== 'quests' || !document.querySelector(`.board li.task[data-id="${id}"]`) ? `<button type="button" class="btn sm" data-act="jump" data-id="${id}" title="Vai até o lugar dela no QUESTS e pisca">📍 ONDE ELA ESTÁ</button>` : ''}${R.isOpen(t) ? `<button type="button" class="btn sm" data-act="foco-open" data-id="${id}" title="Esconde o resto do app: só esta tarefa, os passos e o cronômetro">▶ MODO FOCO</button>` : ''}${t.block && !p.step ? `<button type="button" class="btn sm" data-act="add-step" data-id="${id}">+ ↳ PASSO</button>` : ''}<button type="button" class="btn sm" data-act="sos" data-id="${id}">${px('sos', 10)} TRAVEI</button><button type="button" class="btn sm danger" data-act="del-task" data-id="${id}">APAGAR</button></div>
+      ${route() !== 'quests' || !document.querySelector(`.board li.task[data-id="${id}"]`) ? `<button type="button" class="btn sm" data-act="jump" data-id="${id}" title="Vai até o lugar dela no QUESTS e pisca">📍 ONDE ELA ESTÁ</button>` : ''}${R.isOpen(t) ? `<button type="button" class="btn sm pri" data-act="comecar5" data-id="${id}" title="Só começar: 5 minutos e pronto. Aguentou = vitória pequena (+${R.COMECO_XP} XP). Continuar é escolha.">▶ COMEÇAR 5 MIN</button>` : ''}${R.isOpen(t) ? `<button type="button" class="btn sm" data-act="foco-open" data-id="${id}" title="Esconde o resto do app: só esta tarefa, os passos e o cronômetro">▶ MODO FOCO</button>` : ''}${t.block && !p.step ? `<button type="button" class="btn sm" data-act="add-step" data-id="${id}">+ ↳ PASSO</button>` : ''}<button type="button" class="btn sm" data-act="sos" data-id="${id}">${px('sos', 10)} TRAVEI</button><button type="button" class="btn sm danger" data-act="del-task" data-id="${id}">APAGAR</button></div>
       <button type="button" class="btn" data-close>FECHAR</button><button class="btn pri">SALVAR</button></div></form>`, { wide: true });
   fillImgs();
 }
@@ -966,6 +962,7 @@ const ACTIONS = {
   'rot-del': async (d) => { const p = S.core.routine.plans[+d.i]; if (!p) return; if (!(await ask('Excluir rotina', `Apagar a rotina ${p.name}? (↩ desfaz)`, 'EXCLUIR', true))) return; const r = A.delRoutinePlan(+d.i); if (r?.error) toast(esc(r.error), 'bad'); ui.rplan = 0; render(); },
   'rot-cell': (d) => {
     const r = S.core.routine, pi = Math.min(ui.rplan ?? r.active ?? 0, r.plans.length - 1), v = r.plans[pi].grid[d.key] || '';
+    if (ROT.sel.length) { if (A.joinRoutineCell(pi, d.key, ROT.sel.map((x) => x.v))) sfx('pick'); else { sfx('tab'); toast('Essa hora já tem isso.'); } return; } // v10.9: balões escolhidos: tocar na hora põe todos
     if (ROT.paint && ROT.clip != null) { A.setRoutineCell(pi, d.key, ROT.clip); sfx('pick'); return; } // v10.8: modo colar: tocar já cola
     const sugg = [...new Set([...(r.atividades || []), ...Object.values(r.plans[pi].grid).flatMap(rotParts)].map((x) => x.toUpperCase()))].sort();
     const has = new Set(rotParts(v).map((x) => x.toUpperCase()));
@@ -982,7 +979,15 @@ const ACTIONS = {
   },
   'rot-copy': (d) => { ROT.clip = d.v || ''; ROT.paint = true; closeModal(); sfx('pick'); render(); toast(`📋 Copiado <b>${esc(d.v || 'VAZIO')}</b>. Toque nas horas pra colar; ✓ PRONTO pra parar.`, 'good'); },
   'rot-clip-off': () => { ROT.paint = false; sfx('tab'); render(); },
+  // v10.9 MONTAR A ROTINA COM LIBERDADE: tocar nos balões escolhe (vários), ✎ renomeia ali mesmo, → copia pra outra lista
+  'rot-chip': (d) => { const i = ROT.sel.findIndex((x) => x.k === d.k && x.v === d.v); if (i >= 0) ROT.sel.splice(i, 1); else ROT.sel.push({ k: d.k, v: d.v }); ROT.paint = false; ROT.edit = null; sfx('pick'); render(); },
+  'rot-chip-edit': (d) => { ROT.edit = { k: d.k, i: +d.i }; sfx('tab'); render(); requestAnimationFrame(() => { const el = document.querySelector('.rchip-ren input'); el?.focus(); el?.select(); }); },
+  'rot-chip-noedit': () => { ROT.edit = null; render(); },
+  'rot-sel-to': (d) => { const r = A.routineListAdd(d.k, ROT.sel.map((x) => x.v)); sfx(r ? 'drop' : 'tab'); toast(r ? `→ ${r.n} copiado(s) pra ${d.k === 'controle' ? 'CONTROLE' : 'ATIVIDADES'}.` : 'Já estavam lá.'); },
+  'rot-sel-off': () => { ROT.sel = []; sfx('tab'); render(); },
+  'rot-import': () => importRotina(),
   'routine-new': () => A.initRoutine(),
+  inbox: () => openInbox(), // v10.9 a caixinha 📬 do topo
   'rot-neuro': () => { A.addNeuroRoutine(); ui.rplan = S.core.routine.plans.length - 1; sfx('upgrade'); render(); toast('🧠 Criei a rotina NEURO (a sua continua igual). Compare e, se gostar, toque em ★ USAR ESTA COMO PRINCIPAL.', 'good'); },
   'rot-pick': (d, e, el) => { const f = el.closest('form'); f.v.value = d.v; f.requestSubmit(); },
   'rot-hours': () => {
@@ -1170,6 +1175,14 @@ const FORMS = {
     if (status.empty || await ask('Substituir tudo?', 'Os dados atuais serão trocados pelos do backup.', 'SUBSTITUIR', true)) { restoreDocs(docs); render(); toast('Backup importado', 'good'); }
   },
 };
+FORMS['rot-chip-ren'] = (f) => {
+  const k = f.dataset.k, i = +f.dataset.i, old = S.core.routine?.[k]?.[i], nu = f.v.value.trim().toUpperCase().slice(0, 40), keep = ROT.sel;
+  ROT.edit = null;
+  ROT.sel = keep.map((x) => (x.v === old ? { ...x, v: nu } : x)); // antes do commit: o redesenho já acha o balão com o nome novo
+  const r = A.renameRoutineItem(k, i, nu);
+  if (r) { sfx('drop'); toast(`✎ <b>${esc(old)}</b> → <b>${esc(nu)}</b>${r.cells ? ` · trocado em ${r.cells} hora(s) da tabela` : ''}`, 'good'); }
+  else { ROT.sel = keep; render(); }
+};
 FORMS['rot-chip-add'] = (f) => { const v = f.v.value.trim().toUpperCase(); if (!v) return; A.setRoutineList(f.dataset.k, [...(S.core.routine?.[f.dataset.k] || []), v]); sfx('tab'); requestAnimationFrame(() => document.querySelector(`form[data-form="rot-chip-add"][data-k="${f.dataset.k}"] input`)?.focus()); };
 FORMS['new-chapter'] = (f) => { const ch = S.core.chapter || {}; closeModal(); A.updateChapter({ n: (+ch.n || 1) + 1, title: f.title.value.trim().toUpperCase(), mission: f.mission.value.trim(), reset: f.reset.checked }); sfx('level'); };
 FORMS['rot-ren'] = (f) => { closeModal(); A.renameRoutinePlan(+f.dataset.i, f.n.value); sfx('tab'); };
@@ -1267,10 +1280,60 @@ document.addEventListener('fullscreenchange', () => { if (document.fullscreenEle
 let rotHover = null;
 const rotPlan = () => { const r = S.core.routine; return Math.min(ui.rplan ?? r.active ?? 0, r.plans.length - 1); };
 document.addEventListener('mouseover', (e) => { rotHover = e.target.closest?.('.rot td[data-key]')?.dataset.key || null; });
-document.addEventListener('dragstart', (e) => { const td = e.target.closest?.('.rot td[data-key]'); if (!td) return; e.dataTransfer.setData('text/plain', S.core.routine.plans[rotPlan()].grid[td.dataset.key] || ''); e.dataTransfer.effectAllowed = 'copy'; td.classList.add('rot-src'); });
-document.addEventListener('dragend', () => document.querySelectorAll('.rot .rot-src, .rot .rot-over').forEach((x) => x.classList.remove('rot-src', 'rot-over')));
-document.addEventListener('dragover', (e) => { const td = e.target.closest?.('.rot td[data-key]'); if (!td) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; document.querySelectorAll('.rot .rot-over').forEach((x) => x !== td && x.classList.remove('rot-over')); td.classList.add('rot-over'); });
-document.addEventListener('drop', (e) => { const td = e.target.closest?.('.rot td[data-key]'); if (!td) return; e.preventDefault(); const v = e.dataTransfer.getData('text/plain'); if (v) { A.setRoutineCell(rotPlan(), td.dataset.key, v); sfx('drop'); } });
+// v10.9: os balões de ATIVIDADES/CONTROLE também arrastam: pra uma hora (junta: "A + B"), pra outra lista (copia) ou pra antes de outro balão (muda a ordem).
+// Uma hora arrastada pra outra continua COPIANDO (troca); arrastada pra uma lista, as atividades dela entram na lista.
+const RDT = 'application/x-gamify-rot';
+document.addEventListener('dragstart', (e) => {
+  const chip = e.target.closest?.('.rchip[data-v]');
+  if (chip) {
+    const vals = ROT.sel.some((x) => x.k === chip.dataset.k && x.v === chip.dataset.v) ? ROT.sel.map((x) => x.v) : [chip.dataset.v];
+    e.dataTransfer.setData(RDT, JSON.stringify({ from: 'chip', k: chip.dataset.k, i: +chip.dataset.i, vals }));
+    e.dataTransfer.setData('text/plain', vals.join(' + ')); e.dataTransfer.effectAllowed = 'copyMove'; chip.classList.add('rot-src'); return;
+  }
+  const td = e.target.closest?.('.rot td[data-key]'); if (!td) return;
+  const v = S.core.routine.plans[rotPlan()].grid[td.dataset.key] || '';
+  e.dataTransfer.setData(RDT, JSON.stringify({ from: 'cell', vals: rotParts(v), v })); e.dataTransfer.setData('text/plain', v); e.dataTransfer.effectAllowed = 'copy'; td.classList.add('rot-src');
+});
+document.addEventListener('dragend', () => document.querySelectorAll('.rot-src, .rot-over').forEach((x) => x.classList.remove('rot-src', 'rot-over')));
+const rotTarget = (e) => e.target.closest?.('.rot td[data-key]') || e.target.closest?.('.rchips[data-k]');
+document.addEventListener('dragover', (e) => {
+  const el = rotTarget(e); if (!el || ![...e.dataTransfer.types].includes(RDT)) return;
+  e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
+  document.querySelectorAll('.rot-over').forEach((x) => x !== el && x.classList.remove('rot-over')); el.classList.add('rot-over');
+});
+document.addEventListener('drop', (e) => {
+  const el = rotTarget(e); if (!el) return;
+  let d; try { d = JSON.parse(e.dataTransfer.getData(RDT) || 'null'); } catch { d = null; }
+  if (!d) return;
+  e.preventDefault(); el.classList.remove('rot-over');
+  if (el.matches('td[data-key]')) { // numa hora
+    if (d.from === 'cell') { if (d.v) { A.setRoutineCell(rotPlan(), el.dataset.key, d.v); sfx('drop'); } }
+    else if (A.joinRoutineCell(rotPlan(), el.dataset.key, d.vals)) sfx('drop');
+    return;
+  }
+  const k = el.dataset.k, over = e.target.closest?.('.rchip[data-i]');
+  if (d.from === 'chip' && d.k === k) { if (over && d.vals.length === 1 && A.routineListMove(k, d.i, +over.dataset.i)) sfx('drop'); return; } // mesma lista: muda a ordem
+  const r = A.routineListAdd(k, d.vals); sfx(r ? 'drop' : 'tab'); toast(r ? `→ ${r.n} copiado(s) pra ${k === 'controle' ? 'CONTROLE' : 'ATIVIDADES'}.` : 'Já estavam lá.');
+});
+document.addEventListener('dblclick', (e) => { const chip = e.target.closest?.('.rchip[data-i]'); if (chip) { e.preventDefault(); ACTIONS['rot-chip-edit']({ k: chip.dataset.k, i: chip.dataset.i }); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ROT.edit && e.target.closest?.('.rchip-ren')) { e.stopImmediatePropagation(); ROT.edit = null; render(); } }, true);
+/** 📥 COLAR ROTINA: abre um .json só de rotina e cria uma rotina NOVA (a sua não muda) */
+function importRotina() {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+  inp.onchange = async () => {
+    const file = inp.files?.[0]; if (!file) return;
+    let data; try { data = JSON.parse(await file.text()); } catch { toast('Esse arquivo não é uma rotina (JSON inválido).', 'bad'); return; }
+    data = data?.gamifyRotina ? data : data?.rotina || data;
+    if (!data?.grid) { toast('Esse arquivo não tem uma rotina dentro.', 'bad'); return; }
+    const n = Object.keys(data.grid).length, body = data.wake || data.bed;
+    openModal(`<form data-form="rot-import" autocomplete="off"><h2>📥 colar rotina</h2><p class="muted">Vai criar a rotina <b>${esc(String(data.name || 'NOVA').toUpperCase())}</b> (${n} horas preenchidas). A sua continua igual: compare e, se gostar, toque em ★ USAR ESTA COMO PRINCIPAL.</p>
+      ${data.nota ? `<p class="meta">${esc(String(data.nota).slice(0, 400))}</p>` : ''}
+      ${body ? `<label class="row" style="gap:6px;margin-top:8px"><input type="checkbox" name="body"> usar também ${data.wake ? `acordar <b>${esc(data.wake)}</b>` : ''}${data.wake && data.bed ? ' e ' : ''}${data.bed ? `dormir <b>${esc(data.bed)}</b>` : ''} no relógio do corpo (o TOQUE DE RECOLHER segue a hora de dormir)</label>` : ''}
+      <div class="actions"><button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">📥 CRIAR ROTINA</button></div></form>`);
+    FORMS['rot-import'] = (f) => { const r = A.importRoutinePlan(data, { body: !!f.body?.checked }); closeModal(); if (r?.error) { toast(esc(r.error), 'bad'); return; } ui.rplan = r.i; sfx('upgrade'); render(); toast(`📥 Rotina <b>${esc(r.name)}</b> criada. Compare com a sua.`, 'good'); };
+  };
+  inp.click();
+}
 document.addEventListener('keydown', (e) => {
   if (!rotHover || !(e.ctrlKey || e.metaKey) || !/^[cv]$/i.test(e.key) || modalOpen() || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || getSelection()?.toString()) return;
   if (!document.querySelector(`.rot td[data-key="${rotHover}"]`)) return;

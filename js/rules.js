@@ -1316,6 +1316,10 @@ export const PHASES = {
 // v10.7 (pedido do dono) TOQUE DE RECOLHER PAGO: depois da hora de dormir, ver o app custa RECOLHER_XP a cada RECOLHER_MIN minutos;
 // RECOLHER_AUTO minutos depois da hora, com o app aberto, a loja compra DORMIR ATÉ TARDE sozinha (uma vez por noite, mesmo sem saldo:
 // fica devendo). Vale até 2 h antes da hora de acordar (quem acorda cedo não paga). Liga/desliga junto do toque de recolher (neuro.curfew).
+// v10.9 ANTI-ADIAR (pedido do dono, base Fogg/Tiny Habits e PDF 044): ▶ COMEÇAR 5 MIN. Aguentar os 5 min já é uma vitória pequena:
+// COMECO_XP por vez, no máximo COMECO_MAX por dia e 1 por tarefa por dia (começar não pode virar a fábrica de XP).
+export const COMECO_XP = 5, COMECO_MAX = 3, COMECO_MIN = 5;
+export const comecoHoje = (s, td = today()) => (s.core?.bonus || []).filter((b) => b.kind === 'comeco' && b.date === td);
 export const RECOLHER_XP = 15, RECOLHER_MIN = 15, RECOLHER_AUTO = 60, RECOLHER_ITEM = 'v013';
 export function curfewState(s, now = new Date()) {
   if (!neuroOn(s, 'curfew')) return null;

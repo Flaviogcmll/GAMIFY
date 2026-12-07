@@ -659,6 +659,13 @@ function addLoot(t, d) {
   }
   return loot;
 }
+/** v10.9 ▶ COMEÇAR 5 MIN: aguentou os 5 minutos → vitória pequena (no máx. R.COMECO_MAX por dia, 1 por tarefa). Devolve o XP ganho (0 = já tinha ganho). */
+export function comecou(id) {
+  const t = T(id), td = today(), hoje = R.comecoHoje(S, td);
+  if (!t || hoje.length >= R.COMECO_MAX || hoje.some((b) => b.taskId === id)) return 0;
+  commit(['core'], () => { S.core.bonus ||= []; S.core.bonus.push({ id: uid('cm'), date: td, taskId: id, kind: 'comeco', xp: R.COMECO_XP, label: '▶ começou' }); });
+  return R.COMECO_XP;
+}
 /** v10.2 BAÚ NA PARADA: marco ⚔ concluído ou bloco grande passando da metade (uma vez por bloco) → baú pequeno garantido */
 function addParada(t, d) {
   const p = R.parse(t), b = t.block && B(t.block);
@@ -1141,6 +1148,8 @@ const APP_FEITOS = [
   // v10.8
   'tmxb5l80cg3ey', 'tmxb5r8flnept', 'tmxb5te9kym6s', 'tmxb5x7oucuy7', 'tmxb5xn4eylp5', 'tmxb5zlz9gx5r', 'tmxb60fmd64jr', 'tmxb62cd0bw2w', 'tmxb67ui2bjyi',
   'tmxbxs00uoj7w', 'tmxc38pp15jd9', 'tmxc3d0saujgl', 'tmx9p2ve0rcq0',
+  // v10.9 (economia: o dono escolheu manter 15 XP por 15 min)
+  'tmx9phcdj0m69', 'tmx9p5p3iwdz4',
 ];
 /** v9.9: todo bloco na janela BOSSES tem o boss dele (antes, mandar um bloco pra lá não fazia ele aparecer). Roda dentro de um commit. */
 function ensureBosses() {
@@ -1796,6 +1805,66 @@ export function setRoutineCell(plan, key, text) {
 }
 export function setRoutineList(kind, list) {
   return commit(['core'], () => { S.core.routine[kind] = list.map((x) => x.trim().toUpperCase()).filter(Boolean); });
+}
+// ───── v10.9 MONTAR A ROTINA COM LIBERDADE (pedido do dono) ─────
+const rpUp = (x) => String(x || '').trim().toUpperCase();
+const rotSplit = (v) => String(v || '').split(/\s*\+\s*/).map((x) => x.trim()).filter(Boolean);
+/** renomear um balão de ATIVIDADES/CONTROLE sem excluir: o nome novo vale também em todas as horas de todas as rotinas */
+export function renameRoutineItem(kind, i, name) {
+  const r = S.core.routine, list = r?.[kind], old = list?.[i], nu = rpUp(name).slice(0, 40);
+  if (old == null || !nu || nu === old) return null;
+  return commit(['core'], () => {
+    let n = 0;
+    r[kind] = list.map((x, j) => (j === +i ? nu : x)).filter((x, j, a) => a.indexOf(x) === j);
+    for (const p of r.plans || []) for (const [k, v] of Object.entries(p.grid)) {
+      const ps = rotSplit(v); if (!ps.some((x) => x.toUpperCase() === old)) continue;
+      p.grid[k] = [...new Set(ps.map((x) => (x.toUpperCase() === old ? nu : x.toUpperCase())))].join(' + '); n++;
+    }
+    return { cells: n };
+  });
+}
+/** soltar/pôr vários balões numa hora: junta com o que já tem ("A + B"), sem repetir */
+export function joinRoutineCell(plan, key, parts) {
+  const g = S.core.routine?.plans?.[plan]?.grid; if (!g) return null;
+  const cur = rotSplit(g[key]).map(rpUp), add = parts.map(rpUp).filter((x) => x && !cur.includes(x));
+  if (!add.length) return null;
+  return commit(['core'], () => { g[key] = [...cur, ...add].join(' + '); });
+}
+/** copiar balões pra uma lista (ATIVIDADES ↔ CONTROLE, ou de uma hora da tabela pra lista) */
+export function routineListAdd(kind, values) {
+  const r = S.core.routine, list = r?.[kind] || [], add = [...new Set(values.map(rpUp).filter((x) => x && !list.includes(x)))];
+  if (!add.length) return null;
+  return commit(['core'], () => { r[kind] = [...list, ...add]; return { n: add.length }; });
+}
+/** mudar a ordem dentro da mesma lista (arrastar um balão pra antes de outro) */
+export function routineListMove(kind, from, to) {
+  const list = [...(S.core.routine?.[kind] || [])]; from = +from; to = +to;
+  if (!list[from] || from === to) return null;
+  const [x] = list.splice(from, 1); list.splice(to > from ? to - 1 : to, 0, x);
+  return commit(['core'], () => { S.core.routine[kind] = list; });
+}
+/** 📥 COLAR ROTINA: um arquivo só de rotina vira um plano NOVO (nada mais muda). Horários que faltam entram; atividades novas vão pra lista. */
+export function importRoutinePlan(data, { body = false } = {}) {
+  const r = S.core.routine; if (!r || !data?.grid) return { error: 'Arquivo sem rotina.' };
+  let name = rpUp(data.name || 'NOVA').slice(0, 20), n = 2;
+  while (r.plans.some((p) => p.name === name)) name = `${rpUp(data.name || 'NOVA').slice(0, 17)} ${n++}`;
+  const norm = (h) => { const m = /^(\d{1,2})(?::?(\d{2}))?$/.exec(String(h).trim()); if (!m || +m[1] > 23 || +(m[2] || 0) > 59) return null; return m[2] && m[2] !== '00' ? `${m[1].padStart(2, '0')}:${m[2]}` : m[1].padStart(2, '0'); };
+  const DAYS = ['seg', 'ter', 'qua', 'qui', 'sex', 'sab', 'dom'], grid = {}, hours = new Set(r.hours);
+  for (const [k, v] of Object.entries(data.grid)) {
+    const [d, h0] = String(k).split('|'), h = norm(h0), txt = rotSplit(v).map(rpUp).join(' + ');
+    if (!DAYS.includes(d) || !h || !txt) continue;
+    grid[`${d}|${h}`] = txt.slice(0, 120); hours.add(h);
+  }
+  if (!Object.keys(grid).length) return { error: 'A rotina do arquivo está vazia.' };
+  const used = new Set(r.plans.flatMap((p) => Object.values(p.grid || {}).flatMap(rotSplit))); // o que você já usa nas suas rotinas não vira balão novo (não enche a lista)
+  const acts = [...new Set(Object.values(grid).flatMap(rotSplit))].filter((x) => !used.has(x));
+  return commit(['core'], () => {
+    r.hours = [...hours].sort((a, b) => a.localeCompare(b));
+    r.plans.push({ name, grid });
+    r.atividades = [...(r.atividades || []), ...acts.filter((x) => !(r.atividades || []).includes(x))];
+    if (body && (data.wake || data.bed)) { S.core.settings ||= {}; S.core.settings.neuro = { ...(S.core.settings.neuro || {}), ...(data.wake ? { wake: data.wake } : {}), ...(data.bed ? { bed: data.bed } : {}) }; }
+    return { i: r.plans.length - 1, name };
+  });
 }
 export function setRoutinePlan(i) {
   return commit(['core'], () => { S.core.routine.active = i; });
