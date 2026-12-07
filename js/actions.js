@@ -18,7 +18,7 @@ const UNDO_LABEL = {
   cycleHabit: 'hábito', setHabit: 'hábito', updateHabits: 'hábitos', buyTaverna: 'compra', buyMystery: 'baú', buyFerreiro: 'forja', undoPurchase: 'compra desfeita', useItem: 'uso do item', confessItem: 'compra tardia',
   addGold: 'ouro', deleteGold: 'ouro apagado', saveShopItem: 'item da loja', deleteShopItem: 'item apagado', openSunday: 'baú de domingo',
   answerQuestion: 'diário', deleteJournal: 'página do diário', editJournal: 'página do diário', deleteBonus: 'bônus apagado', deleteSunday: 'baú apagado', setRule: 'regra', resetRules: 'regras', addSaving: 'guardei',
-  setWeekly: 'missões da semana', claudeApprove: 'sugestão do Claude', claudeReject: 'sugestão recusada', unlinkTask: 'desvincular', addBoss: 'novo boss', deleteBoss: 'boss apagado', setVcat: 'custo da vila', resetVcat: 'vila', buildStart: 'obra', buildFinish: 'obra acelerada', buildMove: 'prédio movido', ensureVillage: 'vila', restDay: 'descanso', focusDone: 'foco', sosDone: 'SOS', ritualDone: 'ritual',
+  setWeekly: 'missões da semana', claudeApprove: 'sugestão do Claude', claudeReject: 'sugestão recusada', unlinkTask: 'desvincular', setVcat: 'custo da vila', resetVcat: 'vila', buildStart: 'obra', buildFinish: 'obra acelerada', buildMove: 'prédio movido', ensureVillage: 'vila', restDay: 'descanso', focusDone: 'foco', sosDone: 'SOS', ritualDone: 'ritual',
   migrateKeep: 'migração', pushTomorrow: 'empurrar pra amanhã', pauseBoss: 'pausa do boss', resumeBoss: 'boss de volta', saveDuck: 'pato de borracha',
 };
 const snapNow = () => Object.fromEntries(UDOCS.map((d) => [d, JSON.stringify(S[d])]));
@@ -127,14 +127,15 @@ function loboTick(pg, roubou, ev) {
 function pragaWeek(docs, seen) {
   if (!R.neuroOn(S, 'praga') || !S.core.praga?.start) return;
   const td = today(), pv = S.core.praga;
-  if (seen && pv.lastSeen !== td) { pv.lastSeen = td; docs.push('core'); }
+  const mark = () => { if (seen && pv.lastSeen !== td) { pv.lastSeen = td; docs.push('core'); } };
   const ws = addDays(weekStart(td), -7), we = addDays(ws, 6);
-  if (pv.start > ws || (pv.weeks || []).includes(ws)) return;
+  if (pv.start > ws || (pv.weeks || []).includes(ws)) return mark();
   pv.weeks = [...(pv.weeks || []), ws].slice(-60);
   if (!pv.lastSeen || pv.lastSeen < ws || pv.lastSeen > we) {
     S.core.bonus.push({ id: uid('pw'), date: td, kind: 'semlimpa', xp: 0, tickets: 1, label: '🌙 semana sem TREM TRAPAIADO' });
     S._pragaWeek = true;
   }
+  mark(); // v10.12: anota o dia de hoje DEPOIS de conferir a semana passada (antes, a segunda com Praga apagava a semana com Praga)
   docs.push('core');
 }
 let BATCH = 0; // v10.7: várias mudanças num ↩ só (seleção múltipla)
@@ -230,7 +231,7 @@ function sync() {
   }
   // v9.7 (pesquisa L, escolha C do dono) BOAS-VINDAS: voltou depois de 2+ dias sem abrir e fez UMA coisa qualquer (tarefa ou hábito) = bônus.
   // O nº 1 do megaestudo de Milkman (2021) foi premiar a VOLTA depois de uma falta, não a meta inteira.
-  if (S.core.volta?.d === td && !(S.core.bonus || []).some((b) => b.kind === 'boasvindas' && b.date === td) && (S.quests.tasks.some((t) => t.st === 'done' && t.doneAt === td) || R.countX(S, td) > 0)) {
+  if (S.core.volta?.d === td && !(S.core.bonus || []).some((b) => b.kind === 'boasvindas' && b.date === td) && (S.quests.tasks.some((t) => t.st === 'done' && t.doneAt === td && !t.byClaude) || R.countX(S, td) > 0)) { // v10.12: pedido riscado pelo Claude não conta
     S.core.bonus ||= [];
     S.core.bonus.push({ id: uid('bv'), date: td, kind: 'boasvindas', xp: R.WELCOME_XP, label: '🏠 boas-vindas' });
     achievements.push({ name: 'BOAS-VINDAS! Voltou e já fez uma', xp: R.WELCOME_XP });
@@ -493,6 +494,7 @@ export function startup() {
   const docs = [...moved];
   if (changedQ) docs.push('quests');
   if (brasinhaTick()) changedCore = true; // v7.3b: fecha os dias da BRASINHA ao abrir
+  { const d0 = []; pragaWeek(d0, R.praga(S).list.length > 0); if (d0.length) changedCore = true; } // v10.12: anota o dia com Praga mesmo sem mexer em nada (NOITE TRANQUILA e o 🎟 da semana)
   if (changedCore || changedCoreV4 || extra.changed) docs.push('core');
   if (S._lojaChanged) { docs.push('loja'); S._lojaChanged = false; }
   if (R.tripNow(S) && fillTrip(td)) docs.push('marks'); // ✈ em viagem: os dias fora entram como folga
@@ -700,10 +702,64 @@ function addParada(t, d) {
   }
   return { ...ev, loot };
 }
+/** v10.12 🎆 COMBO: concluiu até R.COMBO_GAP depois da anterior = o combo sobe; x2 em diante dá um bônus pequeno (teto por dia) */
+function comboStep(t, d) {
+  if (!R.neuroOn(S, 'combo') || R.isOpen(t)) return null;
+  const now = Date.now(), c = S.core.combo, n = c && c.d === d && now - c.at <= R.COMBO_GAP ? (c.n || 0) + 1 : 1;
+  S.core.combo = { d, n, at: now, task: t.id }; touch('core');
+  if (n < 2) return { n, xp: 0 };
+  const dia = (S.core.bonus || []).filter((b) => b.kind === 'combo' && b.date === d).reduce((a, b) => a + (b.xp || 0), 0);
+  const xp = Math.max(0, Math.min(R.comboXp(n), R.COMBO_DAY_MAX - dia));
+  if (xp) (S.core.bonus ||= []).push({ id: uid('cb'), date: d, taskId: t.id, kind: 'combo', xp, label: `🔥 COMBO x${n}` });
+  return { n, xp };
+}
+/** v10.12 🃏 ÁLBUM: às vezes concluir solta uma figurinha do elenco (no máx. R.ALBUM_DAY_MAX por dia). Página completa e álbum completo = bônus. */
+function stickerDrop(t, d, combo) {
+  if (!R.neuroOn(S, 'album') || R.isOpen(t) || t.byClaude) return null;
+  const A0 = (S.core.album ||= { log: [] }); A0.log ||= [];
+  if (A0.log.some((x) => x.taskId === t.id && x.d === d) || A0.log.filter((x) => x.d === d).length >= R.ALBUM_DAY_MAX) return null;
+  const roll = R.stickerRoll(t.id, d, combo);
+  if (!roll) return null;
+  const before = R.album(S), nova = !before.got[roll.id], shinyNova = roll.shiny && !before.got[roll.id]?.shiny;
+  A0.log.push({ id: uid('fg'), s: roll.id, shiny: roll.shiny || undefined, d, taskId: t.id }); touch('core');
+  if (shinyNova) (S.core.bonus ||= []).push({ id: uid('ab'), date: d, taskId: t.id, kind: 'album', page: 'brilho:' + roll.id, xp: R.ALBUM_SHINY_XP, label: '✨ figurinha brilhante' });
+  return { ...roll, nova, rare: R.stickerRare(roll.id), ...albumPages(roll.id, d) };
+}
+/** página completa (+XP +1 🎟) e álbum completo (+XP +3 🎟): uma vez cada */
+function albumPages(id, d) {
+  const after = R.album(S), nome = id.split(':')[0], pg = after.pages.find((x) => x[0] === nome), bon = (S.core.bonus ||= []);
+  let page = null, full = false;
+  if (pg && pg[1] === pg[2] && !bon.some((b) => b.kind === 'album' && b.page === nome)) { page = nome; bon.push({ id: uid('ab'), date: d, kind: 'album', page: nome, xp: R.ALBUM_PAGE_XP, tickets: 1, label: `🃏 página completa: ${nome}` }); }
+  if (after.n === after.total && !bon.some((b) => b.kind === 'album' && b.page === 'all')) { full = true; bon.push({ id: uid('ab'), date: d, kind: 'album', page: 'all', xp: R.ALBUM_FULL_XP, tickets: 3, label: '🃏 ÁLBUM COMPLETO' }); }
+  return { page, full, n: after.n, total: after.total };
+}
+/** v10.12 🔄 TROCAR REPETIDAS: R.ALBUM_TRADE repetidas viram 1 figurinha que falta (de qualquer página; rara com a mesma sorte de 20%) */
+export function albumTrade() {
+  const a = R.album(S), sobra = Object.values(a.got).reduce((n, g) => n + g.n - 1, 0), falta = R.ALBUM_ALL.filter((id) => !a.got[id]);
+  if (sobra < R.ALBUM_TRADE || !falta.length) return null;
+  const rare = Math.random() < 0.2 && falta.some(R.stickerRare), pool = falta.filter((id) => R.stickerRare(id) === rare), pick = (pool.length ? pool : falta)[Math.floor(Math.random() * (pool.length ? pool : falta).length)];
+  let out = null;
+  commit(['core'], () => {
+    const log = S.core.album.log, seen = new Set(); let tira = R.ALBUM_TRADE;
+    // tira as repetidas mais novas (a 1ª de cada figurinha fica)
+    const keep = []; for (const x of log) { if (seen.has(x.s)) keep.push(x); else seen.add(x.s); }
+    const drop = new Set(keep.sort((x, y) => (x.d < y.d ? 1 : -1)).filter((x) => !x.shiny).slice(0, tira).map((x) => x.id));
+    if (drop.size < tira) for (const x of keep) { if (drop.size >= tira) break; drop.add(x.id); }
+    S.core.album.log = log.filter((x) => !drop.has(x.id));
+    const d = today(); S.core.album.log.push({ id: uid('fg'), s: pick, d, trade: true });
+    S.core.album.trades = (S.core.album.trades || 0) + 1;
+    out = { id: pick, nova: true, rare: R.stickerRare(pick), trade: true, ...albumPages(pick, d) };
+    return { feedback: { sticker: out } };
+  }, { label: 'trocar figurinhas' });
+  return out;
+}
 function removeLoot(t) {
   const n = (S.core.bonus || []).length, bl = t.block && B(t.block);
   const hadMeio = !R.parse(t).mini && (S.core.bonus || []).some((b) => b.kind === 'parada' && b.taskId === t.id);
-  S.core.bonus = (S.core.bonus || []).filter((b) => !((b.kind === 'loot' || b.kind === 'parada') && b.taskId === t.id));
+  S.core.bonus = (S.core.bonus || []).filter((b) => !((b.kind === 'loot' || b.kind === 'parada' || b.kind === 'combo' || b.kind === 'album') && b.taskId === t.id));
+  // v10.12: desmarcou = a figurinha e o combo dela saem (marcar de novo no mesmo dia solta a MESMA figurinha)
+  if (S.core.album?.log?.some((x) => x.taskId === t.id)) { S.core.album.log = S.core.album.log.filter((x) => x.taskId !== t.id); touch('core'); }
+  if (S.core.combo?.task === t.id) { S.core.combo = { ...S.core.combo, n: Math.max(0, (S.core.combo.n || 1) - 1), task: null }; touch('core'); }
   if (hadMeio && bl) delete bl.meio; // v10.2: desmarcou a que passou da METADE: o baú dela sai e pode cair de novo
   if (S.core.bonus.length !== n) touch('core');
   const m = S.loja.purchases.length;
@@ -758,8 +814,9 @@ export function toggleDone(id, at) {
     const auto = completeTask(t, d);
     const parada = !R.isOpen(t) ? addParada(t, d) : null;
     const loot = parada ? null : addLoot(t, d);
+    const combo = comboStep(t, d), sticker = stickerDrop(t, d, combo?.n || 0); // v10.12 🎆 COMBO e 🃏 ÁLBUM
     const b = S._closedBlock;
-    return { feedback: { closedBlock: b, autoDone: auto, task: t, loot, parada, sent: t.st === 'sent', boss: S._bossDown || undefined } };
+    return { feedback: { closedBlock: b, autoDone: auto, task: t, loot, parada, sent: t.st === 'sent', boss: S._bossDown || undefined, combo, sticker } };
   }, { at });
 }
 /** v10.7 ⚔ HORDA VENCIDA (MEU DIA): limpou os 5+ TREM do dia = bônus pequeno, 1 vez por dia */
@@ -1415,8 +1472,7 @@ export function buyFerreiro(itemId, gold) {
 }
 export function undoPurchase(id) {
   commit(['loja', 'core'], () => {
-    S.loja.purchases = S.loja.purchases.filter((p) => p.id !== id);
-    if (q) { v.q = v.q.filter((x) => x !== q); const b = v.b.find((x) => x.id === q.id); if (b && !b.lv) v.b = v.b.filter((x) => x !== b); }
+    S.loja.purchases = S.loja.purchases.filter((p) => p.id !== id); // v10.12: uma linha antiga usava variáveis que não existem (q, v) e travava o ↺ DEVOLVER
   });
 }
 export function addGold({ date, from, amount, key }) {

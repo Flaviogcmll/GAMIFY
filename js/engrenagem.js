@@ -19,6 +19,8 @@ export const PECAS = [
   ['decidir', '🔓', 'DECIDIR AO LIBERAR', 'quando aquilo que a tarefa esperava termina, abre na hora a janela pra dar um dia (ou deixar sem data)', 'neuro'],
   ['fazedor', '🔨', 'DO APRENDEDOR AO FAZEDOR', 'concluiu uma tarefa de estudo (aula, curso, livro)? o FROG pergunta o que você vai aplicar e anota', 'neuro'],
   ['praga', '🐺', 'A PRAGA', 'atrasadas viram TREM TRAPAIADO e LAMBEHOMI, com moscas guiando até elas', 'neuro'],
+  ['combo', '🎆', 'COMBO', 'concluir uma atrás da outra (até 12 min entre elas) sobe o COMBO: x2, x3, x5… com festa e um bônus pequeno', 'neuro'],
+  ['album', '🃏', 'ÁLBUM DO ELENCO', 'às vezes concluir uma tarefa solta uma figurinha do elenco; página completa dá XP e 🎟 (CONQUISTAS)', 'neuro'],
   ['vila', '🏡', 'A VILA FALA', 'os moradores comentam o que você faz (e às vezes uma fala rara)', 'neuro'],
   ['ciencia', '📚', 'O PRIMO RELEMBRA', 'de vez em quando, uma da CIÊNCIA (como quebrar meta, Marco Aurélio, os estudos)', 'neuro'],
 ];

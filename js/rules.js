@@ -742,7 +742,7 @@ function extraMetrics(s) {
     petStage: s.core?.brasinha?.max || 0, // v7.3b: maior fase que a BRASINHA já alcançou
     pragaEarly: s.core?.praga?.early || 0, pragaCured: s.core?.praga?.cured || 0,
     focos: s.core?.stats?.foco || 0, revisoes: s.core?.stats?.revisao || 0, ritos: (s.core?.ritualLog || []).length, mudanca: s.core?.stats?.mudanca || 0, planejados: s.core?.stats?.plan || 0, nfLimpa: s.core?.stats?.nf || 0,
-    pragaExo: s.core?.praga?.exo || 0, antidoto: s.core?.lobo?.curas?.antidoto || 0, pragaGhosts: s.core?.praga?.ghosts || 0, pragaCalm: s.core?.praga?.start ? Math.max(0, diffDays(s.core.praga.lastSeen && s.core.praga.lastSeen > s.core.praga.start ? s.core.praga.lastSeen : s.core.praga.start, today())) : 0,
+    pragaExo: s.core?.praga?.exo || 0, antidoto: s.core?.lobo?.curas?.antidoto || 0, pragaGhosts: s.core?.praga?.ghosts || 0, pragaCalm: s.core?.praga?.start && !praga(s).list.length ? Math.max(0, diffDays(s.core.praga.lastSeen && s.core.praga.lastSeen > s.core.praga.start ? s.core.praga.lastSeen : s.core.praga.start, today())) : 0,
     ...(() => {
       const comps = idx(s).comps, closed = allBlocks(s).filter((b) => b.st === 'done'), td = today();
       const lastHit = [...(s.core?.blow?.hits || [])].sort().at(-1) || s.core?.startDate || td;
@@ -1403,6 +1403,40 @@ export function ladderShouldDrop(s, td = today()) {
 export const COMEBACK_XP = 25;
 /** v9.7 BOAS-VINDAS: depois de quantos dias sem abrir, e quanto vale a 1ª coisa feita na volta */
 export const WELCOME_GAP = 2, WELCOME_XP = 40;
+// v10.12 🎆 COMBO (pedido do dono: "um hit de dopamina"): concluir uma atrás da outra (até COMBO_GAP entre elas) sobe o COMBO.
+// x2 em diante ganha um bônus pequeno (COMBO_XP), com teto por dia (COMBO_DAY_MAX) pra não virar fábrica de tarefa boba.
+export const COMBO_GAP = 12 * 60e3, COMBO_XP = [0, 0, 3, 5, 8, 10], COMBO_DAY_MAX = 60;
+export const comboXp = (n) => COMBO_XP[Math.min(n, COMBO_XP.length - 1)] || 0;
+export const comboName = (n) => (n >= 10 ? 'LENDÁRIO' : n >= 7 ? 'IMPARÁVEL' : n >= 5 ? 'EM CHAMAS' : n >= 3 ? 'ESQUENTOU' : 'COMBO');
+/** combo vivo agora (null se acabou): { n, left (ms até apagar) } */
+export function comboNow(s, now = Date.now()) {
+  const c = s.core?.combo;
+  if (!c || !c.n || c.d !== today() || now - c.at > COMBO_GAP) return null;
+  return { n: c.n, left: COMBO_GAP - (now - c.at) };
+}
+
+// v10.12 🃏 ÁLBUM DO ELENCO: cada pose de cada morador é uma figurinha (as artes de assets/elenco). Concluir tarefa às vezes solta uma.
+// A sorte sai da tarefa + do dia (desmarcar e marcar de novo dá a MESMA figurinha: não dá pra "pescar"). Página completa = bônus.
+export const ALBUM_PAGES = [['primo', 4], ['brasinha', 5], ['cumpadi', 8], ['eve-la', 4], ['tia-mia', 4], ['boi-nilton', 4], ['cajulina', 4], ['rosemia', 4], ['megg', 4], ['frog-lipe', 4], ['trem-1', 4], ['trem-2', 4], ['trem-3', 4], ['guarana', 4], ['lambehomi', 4]];
+export const ALBUM_ALL = ALBUM_PAGES.flatMap(([n, k]) => Array.from({ length: k }, (_, i) => `${n}:${i + 1}`));
+/** raridade fixa de cada figurinha: a última pose de cada um é RARA; GUARANÁ e LAMBEHOMI são todas raras */
+export const stickerRare = (id) => { const [n, p] = id.split(':'); const k = ALBUM_PAGES.find((x) => x[0] === n)?.[1] || 1; return n === 'guarana' || n === 'lambehomi' || +p === k; };
+export const ALBUM_CHANCE = 0.3, ALBUM_COMBO_ADD = 0.05, ALBUM_DAY_MAX = 6, ALBUM_SHINY = 0.08, ALBUM_PAGE_XP = 30, ALBUM_FULL_XP = 200, ALBUM_SHINY_XP = 5, ALBUM_TRADE = 4;
+const hash01 = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 100000) / 100000; };
+/** sorteio da figurinha desta tarefa hoje: null = não caiu. combo aumenta a chance. */
+export function stickerRoll(taskId, d, combo = 0) {
+  const chance = Math.min(0.5, ALBUM_CHANCE + Math.max(0, combo - 1) * ALBUM_COMBO_ADD);
+  if (hash01('a|' + taskId + '|' + d) >= chance) return null;
+  const rare = hash01('r|' + taskId + '|' + d) < 0.2, pool = ALBUM_ALL.filter((id) => stickerRare(id) === rare);
+  return { id: pool[Math.floor(hash01('s|' + taskId + '|' + d) * pool.length)], shiny: hash01('b|' + taskId + '|' + d) < ALBUM_SHINY };
+}
+/** o que você tem: { got: { id: { n, shiny } }, n (diferentes), total, pages: [[nome, tem, de]] } */
+export function album(s) {
+  const got = {};
+  for (const x of s.core?.album?.log || []) { const g = (got[x.s] ||= { n: 0, shiny: false, first: x.d }); g.n++; if (x.shiny) g.shiny = true; }
+  const pages = ALBUM_PAGES.map(([nome, k]) => [nome, Array.from({ length: k }, (_, i) => got[`${nome}:${i + 1}`]).filter(Boolean).length, k]);
+  return { got, n: Object.keys(got).length, total: ALBUM_ALL.length, pages };
+}
 export function comebackDue(s, td = today()) {
   if ((s.core?.bonus || []).some((b) => b.kind === 'volta' && b.date === td)) return false;
   const xp = idx(s).xpByDay, y = addDays(td, -1), y2 = addDays(td, -2), hit = (x) => (xp[x] || 0) >= goalAt(s, x);
