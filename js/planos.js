@@ -100,7 +100,7 @@ export function diaCard(ui, shut = false) {
     return `<span class="dia-kids ${op ? 'open' : ''}"><button type="button" class="dia-kt" data-act="dia-kids" data-id="${t.id}" title="${op ? 'Recolher' : 'Mostrar'} os passos desta tarefa">${op ? '▾' : '▸'} ${ks.length} passo${ks.length > 1 ? 's' : ''}</button>${op ? ks.map((k) => `<span class="dia-k"><button type="button" class="dia-kc" data-act="toggle" data-id="${k.id}" aria-label="Concluir passo" title="Feito!">☐</button><button type="button" class="dia-kn" data-act="edit-task" data-id="${k.id}">${hourOf(k) ? `<b>${esc(hourOf(k))}</b> ` : ''}${esc(clean(k.text).replace(/^\s*(↳|>)\s*/, '').slice(0, 50))}</button></span>`).join('') : ''}</span>`; };
   const chip = (t) => (t.rit ? `<button class="dia-t dia-drag rit" data-act="dia-pick" data-rit="${t.rit.id}" title="Ritual: toque pra ir até ele · arraste pra outra hora ou de volta pra bagunça"><b>${esc(t.rit.at)}</b> 🔁 ${esc(t.rit.name)}${ritMk(t.rit)}</button>`
     : t.rep ? `<span class="dia-fam"><button class="dia-t dia-drag rep" data-act="dia-pick" data-id="${t.t.id}" data-rep="${esc(t.rep)}" data-color="${R.colorOfTask(S, t.t) || ''}" title="Continua aqui (mesma tarefa). Arraste pra outra hora; pra bagunça tira desta hora"><b>${esc(t.rep)}</b> ↻ ${nomeMk(t.t)}</button><button type="button" class="dia-x" data-act="dia-rep-del" data-id="${t.t.id}" data-h="${esc(t.rep)}" aria-label="Tirar desta hora" title="Tirar desta hora">×</button></span>`
-    : `<span class="dia-fam"><button class="dia-t dia-drag ${picked === t.id || picked === 'rep:' + t.id ? 'picked' : ''}" data-act="dia-pick" data-id="${t.id}" data-color="${R.colorOfTask(S, t) || ''}"${podre(t, td)} title="Toque pra abrir · arraste pra outra hora, pra AMANHÃ, pra FEITA ou de volta pra bagunça${podreTip(t, td)}"><b>${esc(hourOf(t))}</b> ${nomeMk(t)}${mae(t)}</button><button type="button" class="dia-x dia-plus" data-act="dia-rep" data-id="${t.id}" aria-label="Repetir em outra hora" title="Leva mais de 1 hora? Toque aqui e depois nas horas em que ela continua">⧉</button>${kidsHtml(t)}</span>`);
+    : `<span class="dia-fam"><button class="dia-t dia-drag ${picked === t.id || picked === 'rep:' + t.id ? 'picked' : ''}" data-act="dia-pick" data-id="${t.id}" data-color="${R.colorOfTask(S, t) || ''}"${podre(t, td)} title="Toque pra abrir · arraste pra outra hora, pra AMANHÃ, pra FEITA ou de volta pra bagunça${podreTip(t, td)}"><b>${esc(hourOf(t))}</b> ${nomeMk(t)}${mae(t)}</button><button type="button" class="dia-grow" data-grow="${t.id}" aria-label="Puxar pra ocupar mais horas" title="Leva mais de 1 hora? Puxe pra baixo até a hora em que ela termina (pra cima volta a 1 hora). No PC: arrastar com Alt copia pra outra hora; Ctrl+C e Ctrl+V com o mouse em cima também">⇣</button>${kidsHtml(t)}</span>`);
   const rows = hours.map((h) => { const rot = plan?.grid?.[`${wd}|${h}`] || '', items = bySlot[h] || [], past = d < td || (d === td && cur && toMin(h) < toMin(cur));
     return `<div class="dia-h ${h === cur ? 'now' : ''} ${past ? 'past' : ''} ${items.length ? 'has' : ''}" data-dia-h="${esc(h)}"><span class="dia-hh">${esc(h)}${String(h).includes(':') ? '' : 'h'}</span><span class="dia-rot" style="${rot ? tone(rot) : ''}" title="${esc(rot)}">${esc(rot)}</span><span class="dia-ts">${items.map(chip).join('')}</span></div>`; }).join('');
   // a bagunça: posição e inclinação "aleatórias" mas fixas por tarefa (não pulam a cada redesenho)
@@ -123,7 +123,7 @@ export function diaCard(ui, shut = false) {
   const body = `${nav}${top}${d === td ? trancoHtml(td) : ''}<div class="dia-wrap"><div class="dia-grid rot-look">${rows}</div>
     <aside class="dia-mess" data-dia-mess="1"><header><b>🧺 BAGUNÇA DO DIA</b><small class="meta">${loose.length + rits.length ? `${loose.length + rits.length} sem horário: arraste pra uma hora${picked ? ' · <b>agora toque na hora (ou em AMANHÃ / FEITA)</b>' : ''}` : 'tudo encaixado. Trem bão!'}</small></header>
       <form class="addline" data-form="dia-add" data-d="${d}" autocomplete="off"><input class="inp" name="text" placeholder="+ o que fazer ${dayName(d) === 'HOJE' ? 'hoje' : 'nesse dia'} (Enter: o app pergunta a cor)" aria-label="Nova tarefa nesse dia"></form>
-      <div class="dia-zones"><span class="dia-zone" data-dia-zone="amanha" data-act="dia-zone" data-z="amanha" title="Solte aqui (ou toque, no celular) pra passar pro dia seguinte">→ ${d === td ? 'AMANHÃ' : 'DIA SEGUINTE'}</span><span class="dia-zone ok" data-dia-zone="feita" data-act="dia-zone" data-z="feita" title="Solte aqui pra marcar como feita">✓ FEITA</span></div>
+      <div class="dia-zones"><span class="dia-zone" data-dia-zone="amanha" data-act="dia-zone" data-z="amanha" title="Solte aqui (ou toque, no celular) pra passar pro dia seguinte">→ ${d === td ? 'AMANHÃ' : 'DIA SEGUINTE'}</span><span class="dia-zone sem" data-dia-zone="sem" data-act="dia-zone" data-z="sem" title="Solte aqui pra adiar SEM DATA (custa como adiar e pede o 1º passo)">⏸ SEM DATA</span><span class="dia-zone ok" data-dia-zone="feita" data-act="dia-zone" data-z="feita" title="Solte aqui pra marcar como feita">✓ FEITA</span></div>
       ${blocksH}<div class="mess-pile">${mess}${ritsH}${loose.length || rits.length ? '' : '<p class="meta" style="margin:6px 0">Nada solto. Arraste uma tarefa da hora pra cá pra tirar o horário.</p>'}</div>
       ${trens ? `<div class="dia-trens" title="Os TREM do dia: quanto mais vezes remarcado, mais feio (FEI · CUSTOSO 1-2 · TRAPAIADO 3+)">${trens}</div><small class="meta dia-tr-n">${resumo}</small>` : ''}${hordaH}</aside></div>`;
   return vitrine({ k: 'c:agenda:meu-dia', v: 'meu-dia', title: `🗓 MEU DIA · ${dayName(d)} ${fmtDM(d)}`, sub: `${timed.length} com hora · ${loose.length} na bagunça${rits.length ? ` · ${rits.length} ritual(is)` : ''}`, topo: `assets/topo/rotina-${lightNow() === 'noite' ? 'noite' : 'dia'}.webp`, host: ['primo', 3, 'PRIMO com a lista do dia'], shut, body });
@@ -134,8 +134,10 @@ const hhmm = (h) => (h ? (String(h).includes(':') ? String(h).padStart(5, '0') :
 async function dropZone(key, z) {
   picked = null;
   const ui = window.__ui || {}, d = addDays(today(), ui.agDay || 0), nx = addDays(d, 1);
+  if (key.startsWith('r:') && z === 'sem') { toast('Ritual não fica sem data: ele repete sozinho. Use → AMANHÃ.'); window.__render?.(); return; }
   if (key.startsWith('r:')) { const id = key.slice(2); if (z === 'feita') { A.ritualDone(id); sfx('ready'); } else { A.planRitual(id, nx); sfx('drop'); toast(`📅 Ritual pro dia ${fmtDM(nx)}.`); } window.__render?.(); return; }
   if (z === 'feita') { A.setStatus(key, 'done'); window.__render?.(); return; }
+  if (z === 'sem') { if (await setDue(key, '')) toast('⏸ Ficou sem data.'); window.__render?.(); return; }
   await setDue(key, nx); window.__render?.();
 }
 /** encaixa a tarefa (ou o ritual, 'r:<id>') numa hora (ou tira a hora, h = '') */
@@ -147,7 +149,7 @@ function placeAt(id, h, rep = null) {
     let hs = (t.horas || []).filter((x) => x !== rep);
     if (at && at !== hourOf(t) && !hs.includes(at)) hs = [...hs, at].sort((a, b) => toMin(a) - toMin(b));
     A.updateTask(tid, { horas: hs }); sfx('tab');
-    if (!rep && at) toast(`⧉ Ela também ocupa ${at}. Toque em mais horas ou no ⧉ pra terminar.`);
+    if (!rep && at) toast(`⧉ Copiada: ela também ocupa ${at}.`);
     else toast(at ? `↻ Agora continua às ${at}.` : '🧺 Tirada daquela hora.');
     window.__render?.(); return;
   }
@@ -160,10 +162,47 @@ function placeAt(id, h, rep = null) {
   if (r?.error) { toast(esc(r.error), 'bad'); sfx('error'); } else { sfx('tab'); toast(at ? `🕐 Encaixada às ${at}.` : '🧺 Voltou pra bagunça (sem horário).'); }
   window.__render?.();
 }
+// v10.11 (pedido do dono): no PC, Ctrl+C com o mouse em cima de uma tarefa do MEU DIA e Ctrl+V com o mouse em cima de uma hora = ela também ocupa aquela hora
+let clip = null;
+function onClip(e) {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+  const k = String(e.key).toLowerCase(); if (k !== 'c' && k !== 'v') return;
+  const sel = getSelection?.(); if (modalOpen() || document.activeElement?.matches?.('input, textarea, select, [contenteditable]') || (sel && !sel.isCollapsed && !sel.anchorNode?.parentElement?.closest?.('.dia-wrap'))) return; // texto selecionado FORA do MEU DIA: deixa o Ctrl+C normal
+  if (k === 'c') { const el = document.querySelector('.dia-t[data-id]:hover'); const t = el && S.quests.tasks.find((x) => x.id === el.dataset.id); if (!t) return; e.preventDefault(); clip = t.id; sfx('pick'); toast(`📋 Copiada: "${esc(clean(t.text).slice(0, 40))}". Passe o mouse numa hora e aperte Ctrl+V.`); return; }
+  if (!clip) return;
+  const row = document.querySelector('.dia-grid [data-dia-h]:hover'); if (!row) return;
+  const t = S.quests.tasks.find((x) => x.id === clip); if (!t || !R.isOpen(t)) { clip = null; return; }
+  e.preventDefault(); placeAt(hourOf(t) ? 'rep:' + clip : clip, row.dataset.diaH);
+}
 // arrastar com o mouse (no celular: tocar e depois tocar na hora; o dedo continua rolando a tela normalmente)
 let drag = null;
 // v9.4 (sugestão 13): no celular, SEGURAR o dedo meio segundo "pega" a tarefa (vibra) e aí dá pra arrastar até a hora ou a zona
+/** o clique que vem logo depois de soltar não pode abrir a tarefa; se ele não vier, a trava sai sozinha (antes ficava presa e comia o próximo clique) */
+function eatClick() { const f = (c) => { c.stopPropagation(); c.preventDefault(); removeEventListener('click', f, true); }; addEventListener('click', f, true); setTimeout(() => removeEventListener('click', f, true), 350); }
+// v10.11 (pedido do dono): PUXAR A ALÇA ⇣ do cartão pra baixo = a tarefa ocupa as horas seguintes (pra cima volta a 1 hora). Funciona com o dedo e com o mouse.
+let grow = null;
+const gridRows = () => [...document.querySelectorAll('.dia-grid [data-dia-h]')];
+function growMark(e) {
+  const rows = gridRows(), i0 = rows.indexOf(grow.row), over = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.dia-grid [data-dia-h]'), i1 = over ? rows.indexOf(over) : grow.i1;
+  grow.i1 = i1; rows.forEach((r, i) => r.classList.toggle('grow-on', i > i0 && i <= i1));
+  if (e.clientY < 80) scrollBy(0, -14); else if (e.clientY > innerHeight - 60) scrollBy(0, 14);
+}
+function growEnd() {
+  const g = grow; grow = null; const rows = gridRows(); rows.forEach((r) => r.classList.remove('grow-on'));
+  const t = S.quests.tasks.find((x) => x.id === g.id), i0 = rows.indexOf(g.row); if (!t || i0 < 0 || g.i1 == null) return;
+  eatClick();
+  const hs = rows.map((r) => hhmm(r.dataset.diaH)), old = new Set(t.horas || []), chain = [];
+  for (let i = i0 + 1; i < hs.length && old.has(hs[i]); i++) chain.push(hs[i]); // as horas seguidas que ela já ocupava
+  const range = g.i1 > i0 ? hs.slice(i0 + 1, g.i1 + 1) : [];
+  const nh = [...new Set([...(t.horas || []).filter((x) => !chain.includes(x)), ...range])].sort((a, b) => toMin(a) - toMin(b));
+  if (nh.join() === (t.horas || []).join()) return;
+  A.updateTask(g.id, { horas: nh }); sfx('tab');
+  toast(range.length ? `⇣ Ela ocupa de ${hs[i0]} até ${hs[g.i1]} (${range.length + 1} h).` : '⇣ Voltou a ocupar só 1 hora.');
+  window.__render?.();
+}
 function onDown(e) {
+  const gh = e.target.closest?.('.dia-grow');
+  if (gh && !(e.pointerType === 'mouse' && e.button !== 0)) { const row = gh.closest('[data-dia-h]'); if (row) { e.preventDefault(); grow = { id: gh.dataset.grow, row, i1: null }; gh.setPointerCapture?.(e.pointerId); return; } }
   const el = e.target.closest?.('.dia-drag'); if (!el || (e.pointerType === 'mouse' && e.button !== 0)) return;
   drag = { el, id: el.dataset.id || 'r:' + el.dataset.rit, rep: el.dataset.rep || null, x: e.clientX, y: e.clientY, on: false, touch: e.pointerType !== 'mouse', armed: e.pointerType === 'mouse' };
   if (drag.touch) { const d = drag; d.timer = setTimeout(() => { if (drag === d) { d.armed = true; el.classList.add('armed'); try { navigator.vibrate?.(15); } catch { /* */ } } }, 450); }
@@ -171,21 +210,26 @@ function onDown(e) {
 addEventListener('touchmove', (e) => { if (drag?.armed && drag.touch) e.preventDefault(); }, { passive: false }); // pegou: a tela não rola enquanto arrasta
 addEventListener('pointercancel', () => { if (drag?.touch && !drag.armed) { clearTimeout(drag.timer); drag = null; } });
 function onMove(e) {
+  if (grow) { growMark(e); return; }
   if (!drag) return;
   if (drag.touch && !drag.armed) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) { clearTimeout(drag.timer); drag = null; } return; } // mexeu antes: é rolagem
   if (!drag.on) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return; drag.on = true; drag.ghost = drag.el.cloneNode(true); drag.ghost.classList.add('dia-ghost'); document.body.appendChild(drag.ghost); drag.el.classList.add('dragging'); }
+  drag.ghost.classList.toggle('copy', !!e.altKey && !drag.id.startsWith('r:')); // v10.11: Alt = copiar pra outra hora
   drag.ghost.style.left = e.clientX + 8 + 'px'; drag.ghost.style.top = e.clientY + 8 + 'px';
   document.querySelectorAll('.dia-h.over,.dia-mess.over,.dia-zone.over').forEach((x) => x.classList.remove('over'));
   document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.dia-zone,.dia-h,.dia-mess')?.classList.add('over');
   if (e.clientY < 80) scrollBy(0, -14); else if (e.clientY > innerHeight - 60) scrollBy(0, 14); // perto da borda, a tela rola
 }
 function onUp(e) {
+  if (grow) { growEnd(); return; }
   const d = drag; drag = null; if (d) { clearTimeout(d.timer); d.el.classList.remove('armed'); } if (!d?.on) return;
   d.ghost.remove(); d.el.classList.remove('dragging'); document.querySelectorAll('.dia-h.over,.dia-mess.over,.dia-zone.over').forEach((x) => x.classList.remove('over'));
   const tgt = document.elementFromPoint(e.clientX, e.clientY);
   const row = tgt?.closest?.('[data-dia-h]'), mess = tgt?.closest?.('[data-dia-mess]'), zone = tgt?.closest?.('[data-dia-zone]');
   // o clique que vem depois de soltar não pode abrir a tarefa
-  addEventListener('click', (c) => { c.stopPropagation(); c.preventDefault(); }, { capture: true, once: true });
+  eatClick();
+  // v10.11 (pedido do dono): arrastar com ALT = copia pra outra hora (a tarefa continua onde estava e também ocupa a nova)
+  if (e.altKey && row && !d.id.startsWith('r:')) { const t = S.quests.tasks.find((x) => x.id === d.id); if (t && hourOf(t)) { placeAt('rep:' + d.id, row.dataset.diaH); return; } }
   if (d.rep) { if (row) placeAt(d.id, row.dataset.diaH, d.rep); else if (mess) placeAt(d.id, '', d.rep); else if (zone) dropZone(d.id, zone.dataset.diaZone); return; }
   if (zone) dropZone(d.id, zone.dataset.diaZone); else if (row) placeAt(d.id, row.dataset.diaH); else if (mess) placeAt(d.id, '');
 }
@@ -316,6 +360,7 @@ export function extendPlanos(ACTIONS, FORMS) {
     if (block) { A.addTask({ text, block, due: d, area: 'block' }); sfx('tab'); }
     setTimeout(() => (back === 'change' ? openPlanChange(pcTab) : openPlanTomorrow()), 60);
   };
+  addEventListener('keydown', onClip);
   addEventListener('pointerdown', onDown); addEventListener('pointermove', onMove); addEventListener('pointerup', onUp);
   // celular: com uma tarefa escolhida na bagunça, tocar numa hora encaixa ela ali
   document.addEventListener('click', (e) => {

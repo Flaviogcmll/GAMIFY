@@ -82,7 +82,7 @@ export async function setDue(id, due, { extra = {}, reopen, quick = false } = {}
   if (due && t.due && due > t.due && R.reschedLocked(S, t) && !extra.box) {
     asked = true;
     const hours = ['08:00', '10:00', '14:00', '16:00', '19:00'];
-    const r = await choose(`${quem('tia-mia', 3, sorte(['Remarcou de novo, meu fio? Então marca a hora. Devagar, mas marca.', 'Quem marca a hora não esquece. Quem não marca, remarca.']))}<h2>🔒 Combinar a hora</h2><p class="muted">"<b>${esc(clean(t))}</b>" já foi remarcada ${t.rs}x. Pra empurrar pra <b>${dayTxt(due)}</b>, combine QUANDO e POR QUANTO TEMPO você faz (time box). Aparece no MEU DIA.</p>
+    const r = await choose(`${quem('tia-mia', 3, sorte(['Remarcou de novo, meu fio? Então marca a hora. Devagar, mas marca.', 'Quem marca a hora não esquece. Quem não marca, remarca.']))}<h2>🔒 Combinar a hora</h2><p class="muted">"<b>${esc(clean(t))}</b>" já foi remarcada ${t.rs}x. Pra empurrar ${due ? `pra <b>${dayTxt(due)}</b>` : 'pra <b>sem data</b>'}, combine QUANDO e POR QUANTO TEMPO você faz (time box). Aparece no MEU DIA.</p>
       <label class="lbl">⏰ às</label><div class="row"><input class="inp" type="time" name="at" required value="${esc(t.box?.at || t.at || '')}" style="width:auto">${hours.map((h) => `<button type="button" class="pill" data-set="at=${h}"><span>${h}</span></button>`).join('')}</div>
       <label class="lbl">⏳ por</label><div class="row">${[15, 25, 50, 90].map((m) => `<button type="button" class="pill ${m === (t.box?.min || 25) ? 'on' : ''}" data-set="min=${m}"><span>${m} min</span></button>`).join('')}<input type="hidden" name="min" value="${t.box?.min || 25}"></div>`,
       [['no', 'CANCELAR'], ['box', 'REMARCAR COM TIME BOX', 'pri']]);
@@ -101,7 +101,7 @@ export async function setDue(id, due, { extra = {}, reopen, quick = false } = {}
       : sorte(['Adiar pode. Mas me fala o pedacinho mais bobo dela: 5 minutinho só.', 'Qual o primeiro passo, tão pequeno que dá até vergonha de adiar?', 'Tarefa grande assusta. Passo pequeno, não. Qual é o primeiro?']);
     // v10.10 (pedido do dono): um campo por passo, ＋ (ou Enter) abre o próximo, e cada passo deixa o adiar mais barato (−25%, até 25%)
     const pr = choose(`${quem(many ? 'primo' : 'frog-lipe', 2, fala)}<h2>🪜 ${n}ª vez adiando</h2>
-      <p class="muted">"<b>${esc(clean(t))}</b>" vai pra <b>${dayTxt(due)}</b>. Antes, escreva o <b>menor passo</b> dela (dá pra fazer em 5 min). Cada passo vira um ↳ com o prazo novo${cost0 ? ' e deixa o adiar mais barato' : ''}.</p>
+      <p class="muted">"<b>${esc(clean(t))}</b>" ${due ? `vai pra <b>${dayTxt(due)}</b>` : 'fica <b>sem data</b>'}. Antes, escreva o <b>menor passo</b> dela (dá pra fazer em 5 min). Cada passo vira um ↳ ${due ? 'com o prazo novo' : '(sem data, igual a ela)'}${cost0 ? ' e deixa o adiar mais barato' : ''}.</p>
       ${kids.length ? `<p class="meta">Passos que ela já tem: ${kids.slice(0, 3).map((k) => '<b>' + esc(clean(k)) + '</b>').join(' · ')}${kids.length > 3 ? '…' : ''}</p>` : ''}
       <label class="lbl">Passos <small class="meta">(Enter confirma e abre o próximo)</small></label>
       <div class="rs-steps"><div class="rs-step"><span>↳</span><input class="inp" data-rs-step maxlength="120" ${kids.length ? '' : 'required'} placeholder="${kids.length ? 'outro passo (opcional)' : 'ex.: abrir o arquivo e ler a 1ª página'}"></div></div>
@@ -131,7 +131,7 @@ export async function setDue(id, due, { extra = {}, reopen, quick = false } = {}
     const bal = R.totals(S).balance;
     if (bal < cost) { sfx('error'); toast(`Faltam ${cost - bal} XP pra remarcar "${esc(clean(t))}" (custa ${cost} XP). Conclua algo antes, ou mantenha o prazo.`, 'bad'); return back(false); }
     asked = true;
-    const r = await choose(`${quem('megg', 1, sorte(['Regra é regra, meu filho: remarcar custa XP.', 'Prazo é promessa. Quebrou, paga. Tá no livro.']))}<h2>💸 Remarcar custa XP</h2><p class="muted">Empurrar "<b>${esc(clean(t))}</b>" pra <b>${dayTxt(due)}</b> custa <b>${cost} XP</b> (a próxima custa ${Math.min(cost * 2, R.C.RESCHED * R.RESCHED_CAP)}). Seu saldo: ${fmtN(bal)} XP. A 1ª da semana é grátis; prazo posto hoje muda hoje de graça.</p>`,
+    const r = await choose(`${quem('megg', 1, sorte(['Regra é regra, meu filho: remarcar custa XP.', 'Prazo é promessa. Quebrou, paga. Tá no livro.']))}<h2>💸 Remarcar custa XP</h2><p class="muted">Empurrar "<b>${esc(clean(t))}</b>" ${due ? `pra <b>${dayTxt(due)}</b>` : 'pra <b>sem data</b>'} custa <b>${cost} XP</b> (a próxima custa ${Math.min(cost * 2, R.C.RESCHED * R.RESCHED_CAP)}). Seu saldo: ${fmtN(bal)} XP. A 1ª da semana é grátis; prazo posto hoje muda hoje de graça.</p>`,
       [['no', 'CANCELAR'], ['pay', `PAGAR ${cost} XP`, 'pri']]);
     if (!r) return back(false);
   }

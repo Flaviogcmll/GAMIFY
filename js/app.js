@@ -459,7 +459,7 @@ function editTask(id) {
       <div><label class="lbl">Cor</label>${swatches(color, t.due)}</div></div>
     <label class="lbl" for="t-due">📅 Prazo <span class="meta">· ⏰ horário opcional (aparece no MEU DIA)</span></label><div class="row"><input class="inp" type="date" id="t-due" name="due" value="${t.due || ''}" style="width:auto"><input class="inp" type="time" name="at" value="${esc(t.at || '')}" style="width:auto" aria-label="Horário">
       ${quickDue(td)}
-      ${t.due ? `<span class="minfo" title="${t.due < td ? `Atrasada: concluir agora paga ${Math.round(Math.max(R.C.LATE_MIN, 1 - R.C.LATE_DAY * diffDays(t.due, td)) * 100)}% do XP. ` : ''}Empurrar o prazo custa ${A.reschedBase({ ...t, due: '0' }, '9')} XP${A.freeResched() ? ' (a 1ª da semana é grátis)' : ''}. Antecipar é de graça.">${t.due < td ? '⏰' : 'ⓘ'}${t.rs ? ` remarcada ${t.rs}x` : ''}</span>` : ''}</div>
+      ${t.due ? `<span class="minfo" title="${t.due < td ? `Atrasada: concluir agora paga ${Math.round(Math.max(R.C.LATE_MIN, 1 - R.C.LATE_DAY * diffDays(t.due, td)) * 100)}% do XP. ` : ''}Empurrar o prazo custa ${A.reschedBase({ ...t, due: '0' }, '9')} XP${A.freeResched() ? ' (a 1ª da semana é grátis)' : ''}. Antecipar é de graça.">${t.due < td ? '⏰' : 'ⓘ'}${t.rs ? ` remarcada ${t.rs}x` : ''}</span>` : ''}${t.due && R.isOpen(t) ? `<button type="button" class="btn sm adiar-sem" data-act="adiar-sem" data-id="${id}" title="Tira a data e deixa pra depois. Conta como adiar: custa XP, junta mosca e pede o 1º passo">⏸ ADIAR SEM DATA</button>` : ''}</div>
     <label class="lbl">Marcadores <span class="meta">· toque pra ligar</span></label><div class="mkrow">${mkb('prio', t.prio, '🐸', 'SAPO', 'A que importa: sobe pro topo da fila e o PRIMO cobra ela primeiro')}${mkb('star', p.star, '⭐', 'CHATA', 'Tarefa que você vive adiando: vale x2 (2 adiamentos e ela vira chata sozinha)')}${mkb('quick', p.quick, '⚡', '15 MIN', 'Menos de 15 min: sobe pro topo do bloco e aparece no ⚡ PEGAR NO TRANCO do MEU DIA')}${mkb('home', p.home, '🛡', 'CASA', 'Casa e família: vale mais')}${mkb('money', p.money, '$', 'DINHEIRO', 'Traz dinheiro: vale x1,5')}${mkb('mini', p.mini, '⚔', 'MINI-BOSS', 'Uma vitória no meio do caminho: vale mais XP, solta fogos e dá o BAÚ NA PARADA')}</div></div>
     ${waitBox(t)}
     ${R.isOpen(t) ? ateField(t, color, 'ela') : ''}
@@ -477,7 +477,7 @@ function editTask(id) {
     ${(t.duck || []).length ? `<p class="meta" style="margin:8px 0 0">🦆 ${esc([t.duck.at(-1).tried, t.duck.at(-1).nok].filter(Boolean).join(' · ').slice(0, 140))} <a href="#" data-act="duck" data-id="${id}">explicar de novo</a></p>` : ''}
     ${imgSection(t)}`)}
     <div class="actions"><div class="left">
-      ${route() !== 'quests' || !document.querySelector(`.board li.task[data-id="${id}"]`) ? `<button type="button" class="btn sm" data-act="jump" data-id="${id}" title="Vai até o lugar dela no QUESTS e pisca">📍 ONDE ELA ESTÁ</button>` : ''}${R.isOpen(t) ? `<button type="button" class="btn sm pri" data-act="comecar5" data-id="${id}" title="Só começar: 5 minutos e pronto. Aguentou = vitória pequena (+${R.COMECO_XP} XP). Continuar é escolha.">▶ COMEÇAR 5 MIN</button>` : ''}${R.isOpen(t) ? `<button type="button" class="btn sm" data-act="foco-open" data-id="${id}" title="Esconde o resto do app: só esta tarefa, os passos e o cronômetro">▶ MODO FOCO</button>` : ''}${t.block && !p.step ? `<button type="button" class="btn sm" data-act="add-step" data-id="${id}">+ ↳ PASSO</button>` : ''}<button type="button" class="btn sm" data-act="sos" data-id="${id}">${px('sos', 10)} TRAVEI</button><button type="button" class="btn sm danger" data-act="del-task" data-id="${id}">APAGAR</button></div>
+      ${R.isOpen(t) ? `<button type="button" class="btn sm pri" data-act="comecar5" data-id="${id}" title="Só começar: 5 minutos e pronto. Aguentou = vitória pequena (+${R.COMECO_XP} XP). Continuar é escolha.">▶ COMEÇAR 5 MIN</button>` : ''}${R.isOpen(t) ? `<button type="button" class="btn sm" data-act="foco-open" data-id="${id}" title="Esconde o resto do app: só esta tarefa, os passos e o cronômetro">▶ MODO FOCO</button>` : ''}${t.block && !p.step ? `<button type="button" class="btn sm" data-act="add-step" data-id="${id}">+ ↳ PASSO</button>` : ''}<button type="button" class="btn sm" data-act="sos" data-id="${id}">${px('sos', 10)} TRAVEI</button><button type="button" class="btn sm goto" data-act="jump" data-id="${id}" title="Fecha a janela, vai até ela nas MISSÕES e faz piscar">📍 IR ATÉ</button><button type="button" class="btn sm danger" data-act="del-task" data-id="${id}">APAGAR</button></div>
       <button type="button" class="btn" data-close>FECHAR</button><button class="btn pri">SALVAR</button></div></form>`, { wide: true });
   fillImgs();
 }
@@ -509,7 +509,7 @@ function editBlock(id) {
   <label class="lbl">XP <span class="meta">· quanto vale FECHAR o bloco (AUTO = pelo tipo da janela)</span></label><div class="pills xpset">${[['', 'AUTO'], [50, '50'], [100, '100'], [200, '200'], [300, '300'], [500, '500']].map(([v, n]) => `<button type="button" class="pill ${String(xpFix) === String(v) ? 'on' : ''}" data-act="xp-preset" data-v="${v}"><span>${n}</span></button>`).join('')}<input class="inp" type="number" min="1" name="xp" value="${xpFix}" placeholder="outro" aria-label="XP fixo" style="width:76px"></div>
     <label class="lbl" for="b-group">📦 Mudar de lugar <span class="meta">· a janela onde o bloco mora (BOSSES = vira boss)</span></label><select class="inp" id="b-group" name="group">${Object.entries(R.GROUPS).map(([g, i]) => `<option value="${g}" ${b.group === g && !R.winOf(S, b) ? 'selected' : ''}>${i.name}</option>`).join('')}${R.windows(S).map((w) => `<option value="win:${w.id}" ${b.win === w.id ? 'selected' : ''}>▣ ${esc(w.name)}</option>`).join('')}</select>
     ${b.group !== 'bs' ? `<details class="merge-b"><summary class="meta">↘ virar subtarefa de outro bloco <span class="meta">(ou arraste o bloco pelo ⠿ pra dentro de outro bloco aberto)</span></summary><div class="row" style="margin-top:6px"><select class="inp grow" data-merge-into="${id}" aria-label="Bloco de destino"><option value="">— escolha o bloco —</option>${S.quests.blocks.filter((x) => x.id !== id && x.st !== 'done' && x.group !== 'bs').sort((a, z) => a.title.localeCompare(z.title)).map((x) => `<option value="${x.id}">${esc(x.title)}${R.winOf(S, x) ? ' · ' + esc(R.winOf(S, x).name) : ''}</option>`).join('')}</select></div><p class="meta" style="margin:4px 0 0">O título vira uma tarefa lá dentro e as tarefas daqui viram passos ↳ dela. Dá pra desfazer no ↩.</p></details>` : ''}`)}
-    <div class="actions"><div class="left">${isMoney(b) ? `<button type="button" class="btn sm" data-act="pay-open" data-id="${id}" title="Quanto entrou e quanto falta">💰 PAGAMENTOS</button>` : ''}${b.st !== 'done' ? `<button type="button" class="btn sm" data-act="quebrar" data-id="${id}" title="O PRIMO te ajuda a quebrar em marcos ⚔ e no próximo passo">🧩 QUEBRAR</button>` : ''}${b.st !== 'done' ? `<button type="button" class="btn sm" data-act="review-block" data-id="${id}" title="Olhei e está tudo em ordem (2 dias)">👁 ${R.reviewed(b) ? 'REVISADO ✓' : 'REVISAR'}</button>` : ''}<button type="button" class="btn sm danger" data-act="del-block" data-id="${id}">APAGAR</button></div>
+    <div class="actions"><div class="left">${isMoney(b) ? `<button type="button" class="btn sm" data-act="pay-open" data-id="${id}" title="Quanto entrou e quanto falta">💰 PAGAMENTOS</button>` : ''}${b.st !== 'done' ? `<button type="button" class="btn sm" data-act="quebrar" data-id="${id}" title="O PRIMO te ajuda a quebrar em marcos ⚔ e no próximo passo">🧩 QUEBRAR</button>` : ''}${b.st !== 'done' ? `<button type="button" class="btn sm" data-act="review-block" data-id="${id}" title="Olhei e está tudo em ordem (2 dias)">👁 ${R.reviewed(b) ? 'REVISADO ✓' : 'REVISAR'}</button>` : ''}<button type="button" class="btn sm goto" data-act="jump-block" data-id="${id}" title="Fecha a janela, vai até ele nas MISSÕES e faz piscar">📍 IR ATÉ</button><button type="button" class="btn sm danger" data-act="del-block" data-id="${id}">APAGAR</button></div>
       <button type="button" class="btn" data-close>FECHAR</button><button class="btn pri">SALVAR</button></div></form>`, { wide: true });
 }
 function distribute() {
@@ -554,7 +554,7 @@ function editRitual(id) {
     ${mais(r.notes ? '📝 tem nota' : '', `
     <label class="lbl" for="r-last">Última vez</label><input class="inp" id="r-last" name="last" type="date" value="${r.last || ''}" style="width:auto">
     <label class="lbl" for="r-notes">Notas</label><input class="inp" id="r-notes" name="notes" value="${esc(r.notes || '')}">`)}
-    <div class="actions">${id ? `<div class="left"><button type="button" class="btn sm danger" data-act="del-ritual" data-id="${id}">APAGAR</button></div>` : ''}<button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">SALVAR</button></div></form>`);
+    <div class="actions">${id ? `<div class="left"><button type="button" class="btn sm goto" data-act="jump-rit" data-id="${id}" title="Fecha a janela, vai até ele nas SOBREVIVÊNCIA e faz piscar">📍 IR ATÉ</button><button type="button" class="btn sm danger" data-act="del-ritual" data-id="${id}">APAGAR</button></div>` : ''}<button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">SALVAR</button></div></form>`);
 }
 function editItem(kind, id, cat) {
   const it = id ? S.loja[kind].find((x) => x.id === id) : { name: '', xp: 100, nv: 1, cat: cat || S.loja.cats[0] || 'EU' };
@@ -595,7 +595,7 @@ function editBoss(id) {
     ${blk ? `<label class="lbl" for="bo-group">📦 Janela <span class="meta">· tirar dos BOSSES = vira um bloco comum</span></label><select class="inp" id="bo-group" name="group"><option value="bs" selected>👹 BOSSES</option>${Object.entries(R.GROUPS).filter(([g]) => g !== 'bs').map(([g, i]) => `<option value="${g}">${i.name}</option>`).join('')}${R.windows(S).map((w) => `<option value="win:${w.id}">▣ ${esc(w.name)}</option>`).join('')}</select>` : ''}
     ${R.neuroOn(S, 'why') ? `<label class="lbl" for="bo-why">💡 Por que isso importa pra mim?</label><textarea class="inp" id="bo-why" name="why" rows="2" maxlength="300" placeholder="opcional">${esc(b.why || '')}</textarea>
     <label class="lbl" for="bo-fear" title="Quando o boss ficar ${R.BOSS_IDLE_DAYS} dias parado, o PRIMO te lembra destas respostas">⚠ O que acontece se eu NÃO fizer?</label><textarea class="inp" id="bo-fear" name="fear" rows="2" maxlength="300" placeholder="opcional">${esc(b.fear || '')}</textarea>` : ''}`)}
-    <div class="actions"><div class="left"><button type="button" class="btn sm danger" data-act="del-boss" data-id="${id}">APAGAR</button></div><button type="button" class="btn" data-close>FECHAR</button><button class="btn pri">SALVAR</button></div></form>`);
+    <div class="actions"><div class="left">${b.block ? `<button type="button" class="btn sm goto" data-act="jump-block" data-id="${b.block}" title="Fecha a janela, vai até ele nas MISSÕES e faz piscar">📍 IR ATÉ</button>` : ''}<button type="button" class="btn sm danger" data-act="del-boss" data-id="${id}">APAGAR</button></div><button type="button" class="btn" data-close>FECHAR</button><button class="btn pri">SALVAR</button></div></form>`);
 }
 function redemption() {
   const td = today(), done = S.marks.days[td]?.h?.rd === 'x';
@@ -729,7 +729,7 @@ function openUp(keys) { for (const k of keys) if (k && isCollapsed(k)) toggleCol
 /** rola até o elemento e faz ele brilhar (com a cor do que ele é: urgente, aguardando…) */
 function glow(sel, tries = 0) {
   // v9.1: espera a tela nova aparecer (trocar de aba redesenha depois); tenta por até ~2 s
-  setTimeout(() => { const el = [].concat(sel).map((x) => document.querySelector(x)).find(Boolean); if (!el) { if (tries < 12) glow(sel, tries + 1); return; } el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.remove('glow'); void el.offsetWidth; el.classList.add('glow'); setTimeout(() => el.classList.remove('glow'), 3200); }, tries ? 160 : 90);
+  setTimeout(() => { const el = [].concat(sel).map((x) => document.querySelector(x)).find(Boolean); if (!el) { if (tries < 12) glow(sel, tries + 1); return; } el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.remove('glow'); void el.offsetWidth; el.classList.add('glow'); setTimeout(() => el.classList.remove('glow'), 5200); }, tries ? 160 : 90);
 }
 /** v9.0 (pedido do dono): tocar num ritual (fila de prazos, busca, moscas) leva até ele no SURVIVAL, como acontece com os blocos */
 function jumpRit(id) {
@@ -774,6 +774,7 @@ function jumpBlock(bid) {
   if (!b) return;
   closeModal();
   openUp(['b:' + b.id, 'g:' + b.group, 'g:bs']);
+  if (b.st === 'done') ui.showDone = true; if (b.color === 'black') ui.showStalled = true;
   ui.qtab = tabOfBlock(b);
   if (route() !== 'quests') location.hash = '#quests'; else render();
   glow(`[data-drop-block="${bid}"]`);
@@ -814,6 +815,8 @@ const ACTIONS = {
   'done-all': async (d) => { const b = S.quests.blocks.find((x) => x.id === d.id), n = S.quests.tasks.filter((t) => t.block === d.id && R.isOpen(t)).length;
     if (b && n && await ask('Concluir tudo?', `Marca as ${n} tarefa(s) abertas de "${b.title}" como feitas (dá pra desfazer com ↩).`, 'CONCLUIR TUDO')) A.doneAll(d.id); },
   'jump-block': (d) => jumpBlock(d.id),
+  // v10.11 (pedido do dono): adiar SEM DATA num botão claro; passa pelo setDue (custo, mosca e 1º passo, igual a qualquer adiamento)
+  'adiar-sem': async (d) => { closeModal(); if (await setDue(d.id, '', { reopen: () => ACTIONS['edit-task']({ id: d.id }) })) toast('⏸ Ficou sem data. Ela mora na lista SEM DATA até você decidir.'); },
   'jump-rit': (d) => jumpRit(d.id),
   // v9.4 (H2): a linha única de escrever da TODAS abre o anotar rápido já com o texto (pergunta cor, dia e assunto)
 

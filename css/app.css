@@ -1085,7 +1085,7 @@ form[data-form="boss"]:has(option[value="pause"]:checked) .pausef, form[data-for
 /* janela das listas: o ícone da janela logo depois do quadradinho */
 /* ir até e brilhar: a cor do brilho é a cor do que o item é */
 @keyframes glowpulse { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 40% { box-shadow: 0 0 0 4px var(--gl, var(--c-premio)), 0 0 18px 4px var(--gl, var(--c-premio)); } }
-.glow { --gl: var(--lc, var(--bc, var(--c-premio))); animation: glowpulse 1s ease-in-out 3; position: relative; z-index: 2; }
+.glow { --gl: var(--lc, var(--bc, var(--c-premio))); animation: glowpulse 1s ease-in-out 5; position: relative; z-index: 2; }
 li.task.glow[data-color="red"] { --gl: var(--c-urg); } li.task.glow[data-color="yellow"] { --gl: var(--c-atencao); } li.task.glow[data-color="green"] { --gl: var(--c-ok); }
 li.task.glow[data-color="black"] { --gl: var(--c-neutro); } li.task.glow[data-color="purple"] { --gl: var(--c-espera); }
 /* escolher a janela (setinha ⤴) */
@@ -2758,8 +2758,6 @@ form[data-form="ritual"]:has(#r-mode option[value="dom"]:checked) :is(.rp-every,
 .dia-fam.solto-f { flex-direction: column; align-items: flex-start; }
 .dia-x { border: 0; background: none; padding: 2px 4px; font-size: 12px; line-height: 1; color: var(--muted); cursor: var(--cur-hand, pointer); border-radius: 6px; }
 .dia-x:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); }
-.dia-plus { opacity: .55; }
-.dia-fam:hover .dia-plus, .dia-t.picked + .dia-plus { opacity: 1; }
 .dia-t.rep { opacity: .82; border-style: dashed; }
 .dia-mae { display: block; font-size: 10px; color: var(--muted); font-weight: 400; margin-top: 1px; }
 .dia-kids { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; padding-left: 6px; border-left: 2px solid var(--line); margin: 0 0 0 4px; }
@@ -2789,3 +2787,13 @@ form[data-form="ritual"]:has(#r-mode option[value="dom"]:checked) :is(.rp-every,
 .dia-chip { display: inline-flex; align-items: center; gap: 4px; }
 .dia-rm { border: 0; background: none; padding: 0 2px; font: inherit; font-weight: 700; color: var(--muted); cursor: var(--cur-hand, pointer); }
 .dia-rm:hover { color: var(--c-urg); }
+/* v10.11: ⏸ ADIAR SEM DATA (janela da tarefa e zona do MEU DIA) e 📍 IR ATÉ ao lado do APAGAR */
+.dia-zone.sem { border-color: color-mix(in srgb, var(--c-neutro) 60%, var(--line)); background: color-mix(in srgb, var(--c-neutro) 8%, transparent); }
+.btn.adiar-sem { white-space: nowrap; }
+.btn.goto { white-space: nowrap; }
+/* v10.11: alça ⇣ (puxar pra ocupar mais horas), horas marcadas enquanto puxa e o fantasma de COPIAR (Alt) */
+.dia-grow { border: 1px dashed color-mix(in srgb, var(--ink) 30%, transparent); background: color-mix(in srgb, var(--panel) 80%, transparent); color: var(--muted); font-size: 12px; line-height: 1; padding: 3px 6px; border-radius: 6px; cursor: ns-resize; touch-action: none; opacity: .7; }
+.dia-fam:hover .dia-grow, .dia-grow:active { opacity: 1; color: var(--ink); }
+.dia-h.grow-on { background: color-mix(in srgb, var(--c-acao) 16%, transparent); box-shadow: inset 3px 0 0 var(--c-acao); }
+.dia-ghost.copy::after { content: ' ＋ COPIAR'; font: 700 10px var(--f-mono); color: var(--c-acao); }
+.dia-t, .dia-grow { user-select: none; -webkit-user-select: none; }
