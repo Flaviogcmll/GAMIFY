@@ -22,6 +22,15 @@ const URG_RANK = { hoje: 0, amanha: 1, semana: 2, depois: 3, sem: 4, wait: 5 };
 const byDue = (a, b) => (a.due || '9').localeCompare(b.due || '9') || sortOrd(a, b);
 /** v7.7: nas janelas de blocos o ≡ ORDENAR mexe nos BLOCOS inteiros (as subtarefas ficam na ordem delas). Só na tela. */
 const taskSorter = () => sortOrd;
+/** v10.11 (bug do dono): cada passo aparece LOGO ABAIXO da tarefa-mãe (antes, um passo com ord antigo ficava solto no meio do bloco
+ *  e o "▸ N passos" da mãe escondia tarefas que pareciam normais). Mantém a ordem de cada nível. */
+function treeOrder(items) {
+  const ids = new Set(items.map((t) => t.id)), out = [], seen = new Set();
+  const put = (t) => { if (seen.has(t.id)) return; seen.add(t.id); out.push(t); for (const k of items) if (k.parent === t.id) put(k); };
+  for (const t of items) if (!t.parent || !ids.has(t.parent)) put(t);
+  for (const t of items) put(t); // sobra (ciclo): no fim
+  return out;
+}
 /** v10.7 ⚡ MENOS DE 15 MIN (pedido do dono): as rápidas em aberto sobem pro topo do bloco, levando os passos junto */
 function liftQuick(items) {
   const ids = new Set(items.map((t) => t.id)), fams = [];
@@ -70,7 +79,7 @@ function bossPanel(ui) {
 
 function blockCard(b, ui, opts = {}) {
   const boss = opts.boss || null, hp = boss ? R.bossHp(S, boss) : null, bdone = boss?.st === 'done', paused = boss && R.bossPaused(boss), idle = boss ? R.bossIdle(S, boss) : 0;
-  const items = liftQuick(S.quests.tasks.filter((t) => t.block === b.id).sort(taskSorter(ui)));
+  const items = liftQuick(treeOrder(S.quests.tasks.filter((t) => t.block === b.id).sort(taskSorter(ui))));
   const open = items.filter(R.isOpen), done = items.filter((t) => t.st === 'done'), counted = items.filter((t) => t.st !== 'cancel');
   const closed = b.st === 'done' || bdone;
   const shown = ui.showDone || closed ? items : items.filter(visible);

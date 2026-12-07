@@ -116,7 +116,7 @@ const MK_TIP = { mini: 'mini-boss: vale mais XP', star: 'chata: vale x2', home: 
 /** uma linha de tarefa: [check] texto [prazo] [xp] — arrastável no PC */
 export function taskRow(t, opts = {}) {
   const p = R.parse(t);
-  const cls = ['task', t.st, p.step ? 'step' : '', p.mini ? 'mini' : ''].filter(Boolean).join(' ');
+  const cls = ['task', t.st, p.step || t.parent ? 'step' : '', p.mini ? 'mini' : ''].filter(Boolean).join(' '); // v10.11: quem tem mãe é passo na tela (recuado), com ou sem ↳ no texto
   let dep = 0; for (let y = t; y?.parent && dep < 8; dep++) y = S.quests.tasks.find((x) => x.id === y.parent); // v10.2: passo do passo: recuo pela profundidade
   const rounds = (t.rounds || []).length;
   // v9.3 (pedido do dono): o XP saiu da linha da tarefa (aparece na janela dela, ao tocar); nos blocos continua no cabeçalho
