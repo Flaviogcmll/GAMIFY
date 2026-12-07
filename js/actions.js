@@ -393,6 +393,10 @@ export function startup() {
     if (it && it.xp >= 40) { it.xp = Math.round(it.xp / 2); S._lojaChanged = true; }
     S.core.migrations.push('v10-youtube'); changedCore = true;
   }
+  if (!S.core.migrations.includes('v10-passos-soltos')) { // v10.11 (pedido do dono): 5 tarefas antigas estavam gravadas como passo sem a ↳ e sem parecer passo; o dono quis elas como tarefas normais
+    for (const t of q.tasks) if (['t157', 't158', 't159', 't160', 'tmwzqnxyzhtjd'].includes(t.id) && t.parent && !/^\s*(↳|>)/.test(t.text)) { delete t.parent; changedQ = true; }
+    S.core.migrations.push('v10-passos-soltos'); changedCore = true;
+  }
   if (ensureBosses()) changedQ = true; // v9.9: bloco nos BOSSES sem boss (mandado pra lá antes) ganha o boss dele
   if (!S.core.migrations.includes('v9-tres-off')) { delete S.core.tres; S.core.migrations.push('v9-tres-off'); changedCore = true; } // v9.9: o AS 3 DO DIA saiu (pedido do dono: usar os marcadores que já existem)
   // (v9-subdue, a herança do prazo do bloco, foi desfeita na v9.3: ver v9-subdue-off acima)
