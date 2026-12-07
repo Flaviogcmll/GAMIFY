@@ -88,6 +88,7 @@ function blockCard(b, ui, opts = {}) {
   const kidsOf = (id) => show0.filter((x) => x.parent === id).length;
   const hide = new Set(); for (const t of show0) if (hide.has(t.parent) || (t.parent && isCollapsed('t:' + t.parent) && show0.some((x) => x.id === t.parent))) hide.add(t.id);
   const show = show0.filter((t) => !hide.has(t.id));
+  const shownIds = new Set(show0.map((t) => t.id)); // v10.11: passo cuja mãe está escondida (PARADO, feita) aparece sem recuo, como tarefa
   const dues = open.map((t) => t.due).filter(Boolean).sort();
   const xpLeft = open.reduce((a, t) => a + R.taskXp(S, t).xp, 0) + (b.st === 'done' ? 0 : R.blockXp(b));
   const rev = R.reviewed(b), shut = isCollapsed('b:' + b.id);
@@ -109,7 +110,7 @@ function blockCard(b, ui, opts = {}) {
     </div>
     ${shut && !closed ? addLine('shut-add') : ''}
     <div class="bbody">${closed || shut ? '' : addLine('')}
-      <ul class="tasks">${show.map((t) => taskRow(t, { showPin: true, kids: kidsOf(t.id), kidsShut: isCollapsed('t:' + t.id) })).join('') || `<div class="empty">${boss ? 'sem subtarefas.' : 'sem itens.'}</div>`}</ul>
+      <ul class="tasks">${show.map((t) => taskRow(t, { showPin: true, kids: kidsOf(t.id), kidsShut: isCollapsed('t:' + t.id), flat: !!t.parent && !shownIds.has(t.parent) })).join('') || `<div class="empty">${boss ? 'sem subtarefas.' : 'sem itens.'}</div>`}</ul>
       ${!ui.showDone && !closed && items.length > shown.length ? `<button class="more" data-act="toggle-done">✓ ${items.length - shown.length} feitas · mostrar</button>` : ''}
       ${stalled ? `<button class="more" data-act="toggle-stalled">⬛ ${stalled} parada(s) · mostrar</button>` : ''}
       ${closed ? '' : revBtn('review-block', `data-id="${b.id}"`, rev)}</div>
