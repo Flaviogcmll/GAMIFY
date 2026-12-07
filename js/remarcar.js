@@ -44,6 +44,31 @@ function wantsStep(t, due, quick) {
   return R.neuroOn(S, 'passo');
 }
 
+/** v10.10: os campos de passo do ADIAR COM PASSO: ＋/Enter abre outro, o preço cai a cada passo escrito */
+function wireSteps(t, due) {
+  const m = document.querySelector('.modal form.resched'); if (!m) return;
+  const box = m.querySelector('.rs-steps'), hid = m.querySelector('[name=passos]');
+  const sync = () => {
+    const vals = [...box.querySelectorAll('[data-rs-step]')].map((i) => i.value.trim()).filter(Boolean);
+    hid.value = vals.join('\n');
+    const c = A.reschedCost(t, due, A.stepMult(vals.length));
+    m.querySelectorAll('[data-rs-cost]').forEach((x) => { x.textContent = `${c} XP`; });
+  };
+  const add = (focus = true) => {
+    if (box.children.length >= 8) return;
+    const row = document.createElement('div'); row.className = 'rs-step';
+    row.innerHTML = '<span>↳</span><input class="inp" data-rs-step maxlength="120" placeholder="mais um passo (opcional)">';
+    box.appendChild(row); if (focus) row.querySelector('input').focus();
+  };
+  m.addEventListener('input', (e) => { if (e.target.matches('[data-rs-step]')) sync(); });
+  m.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || !e.target.matches('[data-rs-step]')) return;
+    e.preventDefault(); if (!e.target.value.trim()) return;
+    const ins = [...box.querySelectorAll('[data-rs-step]')], next = ins[ins.indexOf(e.target) + 1];
+    if (next) next.focus(); else add(); sync();
+  });
+  m.querySelector('[data-rs-add]')?.addEventListener('click', () => { add(); sync(); });
+}
 export async function setDue(id, due, { extra = {}, reopen, quick = false } = {}) {
   const t = S.quests.tasks.find((x) => x.id === id);
   if (!t) return false;
@@ -69,22 +94,28 @@ export async function setDue(id, due, { extra = {}, reopen, quick = false } = {}
   if (wantsStep(t, due, quick)) {
     asked = true;
     const n = (t.rs || 0) + 1, kids = openKids(t), cost0 = A.reschedCost(t, due), bal = R.totals(S).balance, lambe = n >= R.LAMBE_RS;
-    if (cost0 && bal < cost0) { sfx('error'); toast(`Faltam ${cost0 - bal} XP pra adiar "${esc(clean(t))}" (custa ${cost0} XP). Que tal ▶ COMEÇAR 5 MIN?`, 'bad'); return back(false); }
+    const costMin = A.reschedCost(t, due, R.STEP_MIN); // com passos fica mais barato: só barra se nem o mais barato cabe
+    if (costMin && bal < costMin) { sfx('error'); toast(`Faltam ${costMin - bal} XP pra adiar "${esc(clean(t))}" (custa ${cost0} XP). Que tal ▶ COMEÇAR 5 MIN?`, 'bad'); return back(false); }
     const many = n >= 3;
     const fala = many ? sorte(['Terceira vez, sô. Ela tá grande demais: quebra em pedacinho que cabe na mão.', 'Quem adia três vezes não tá com preguiça, tá com tarefa grande. Bora picar.'])
       : sorte(['Adiar pode. Mas me fala o pedacinho mais bobo dela: 5 minutinho só.', 'Qual o primeiro passo, tão pequeno que dá até vergonha de adiar?', 'Tarefa grande assusta. Passo pequeno, não. Qual é o primeiro?']);
-    const r = await choose(`${quem(many ? 'primo' : 'frog-lipe', 2, fala)}<h2>🪜 ${n}ª vez adiando</h2>
-      <p class="muted">"<b>${esc(clean(t))}</b>" vai pra <b>${dayTxt(due)}</b>. Antes, escreva o <b>menor passo</b> dela (dá pra fazer em 5 min). Ele vira um passo ↳ com o prazo novo.</p>
+    // v10.10 (pedido do dono): um campo por passo, ＋ (ou Enter) abre o próximo, e cada passo deixa o adiar mais barato (−25%, até 25%)
+    const pr = choose(`${quem(many ? 'primo' : 'frog-lipe', 2, fala)}<h2>🪜 ${n}ª vez adiando</h2>
+      <p class="muted">"<b>${esc(clean(t))}</b>" vai pra <b>${dayTxt(due)}</b>. Antes, escreva o <b>menor passo</b> dela (dá pra fazer em 5 min). Cada passo vira um ↳ com o prazo novo${cost0 ? ' e deixa o adiar mais barato' : ''}.</p>
       ${kids.length ? `<p class="meta">Passos que ela já tem: ${kids.slice(0, 3).map((k) => '<b>' + esc(clean(k)) + '</b>').join(' · ')}${kids.length > 3 ? '…' : ''}</p>` : ''}
-      ${many ? `<label class="lbl" for="rs-passos">Os pedaços (um por linha)</label><textarea class="inp" id="rs-passos" name="passos" rows="4" maxlength="600" ${kids.length ? '' : 'required'} placeholder="abrir o arquivo&#10;separar o material&#10;fazer só a primeira parte"></textarea>`
-        : `<label class="lbl" for="rs-passo">Menor passo</label><input class="inp" id="rs-passo" name="passos" maxlength="120" ${kids.length ? '' : 'required'} placeholder="${kids.length ? 'outro passo (opcional)' : 'ex.: abrir o arquivo e ler a 1ª página'}">`}
+      <label class="lbl">Passos <small class="meta">(Enter confirma e abre o próximo)</small></label>
+      <div class="rs-steps"><div class="rs-step"><span>↳</span><input class="inp" data-rs-step maxlength="120" ${kids.length ? '' : 'required'} placeholder="${kids.length ? 'outro passo (opcional)' : 'ex.: abrir o arquivo e ler a 1ª página'}"></div></div>
+      <button type="button" class="btn sm ghost rs-add" data-rs-add>＋ PASSO</button><input type="hidden" name="passos" value="">
       ${lambe ? '<p class="muted">🐺 É a ' + n + 'ª remarcação: ela fica marcada pelo <b>LAMBEHOMI</b>. Se passar do prazo de novo, vem a <b>PRAGA</b> na hora.</p>' : ''}
-      ${cost0 ? `<p class="muted">💸 Adiar custa <b>${cost0} XP</b> (saldo ${fmtN(bal)}).</p>` : ''}
+      ${cost0 ? `<p class="muted rs-cost">💸 Adiar custa <b data-rs-cost>${cost0} XP</b> <small class="meta">(sem passo: ${cost0} XP · saldo ${fmtN(bal)})</small></p>` : ''}
       <p class="meta">Ou nem adia: ▶ COMEÇAR 5 MIN agora (aguentou = +${R.COMECO_XP} XP).</p>`,
-      [['no', 'CANCELAR'], ['go', '▶ COMEÇAR 5 MIN'], ['push', `ADIAR COM O PASSO${cost0 ? ` · ${cost0} XP` : ''}`, 'pri']]);
+      [['no', 'CANCELAR'], ['go', '▶ COMEÇAR 5 MIN'], ['push', `ADIAR COM O PASSO${cost0 ? ` · <span data-rs-cost>${cost0} XP</span>` : ''}`, 'pri']]);
+    wireSteps(t, due);
+    const r = await pr;
     if (!r) return back(false);
     if (r.k === 'go') { setTimeout(() => window.__comecar5?.(t.id), 80); return false; }
     steps = String(r.vals.passos || '').split('\n').map((x) => x.replace(/^\s*(↳|>|-|\*|\d+[.)])\s*/, '').trim()).filter(Boolean).slice(0, 8);
+    extra = { ...extra, _mult: A.stepMult(steps.length) };
     paid = true;
   }
   // v10.2 (pedido do dono): a 4ª remarcação chama o LAMBEHOMI. Avisa antes: se atrasar de novo, é PRAGA na hora e a BRASINHA corre risco.
@@ -108,6 +139,7 @@ export async function setDue(id, due, { extra = {}, reopen, quick = false } = {}
   if (steps?.length) res = A.batch('adiar com passo', () => { const r0 = A.updateTask(id, { due, ...extra }); if (!r0?.error) for (const p of steps) A.addTask({ text: '↳ ' + p, block: t.block, parent: t.id, due }); return r0; });
   else res = A.updateTask(id, { due, ...extra });
   if (res?.error) { sfx('error'); toast(esc(res.error), 'bad'); return back(false); }
-  sfx('drop'); toast(`📅 ${esc(clean(t).slice(0, 40))} → <b>${dayTxt(due)}</b>${cost ? ` · −${cost} XP` : ''}${steps?.length ? ` · ${steps.length} passo${steps.length > 1 ? 's' : ''} ↳` : ''}`);
+  const paidCost = steps ? A.reschedCost(t, due, extra._mult ?? 1) : cost;
+  sfx('drop'); toast(`📅 ${esc(clean(t).slice(0, 40))} → <b>${dayTxt(due)}</b>${paidCost ? ` · −${paidCost} XP` : ''}${steps?.length ? ` · ${steps.length} passo${steps.length > 1 ? 's' : ''} ↳` : ''}`);
   return back(true);
 }

@@ -1318,6 +1318,7 @@ export const PHASES = {
 // fica devendo). Vale até 2 h antes da hora de acordar (quem acorda cedo não paga). Liga/desliga junto do toque de recolher (neuro.curfew).
 // v10.9 ANTI-ADIAR (pedido do dono, base Fogg/Tiny Habits e PDF 044): ▶ COMEÇAR 5 MIN. Aguentar os 5 min já é uma vitória pequena:
 // COMECO_XP por vez, no máximo COMECO_MAX por dia e 1 por tarefa por dia (começar não pode virar a fábrica de XP).
+export const STEP_OFF = 0.25, STEP_MIN = 0.25; // v10.10: ADIAR COM PASSO: −25% do preço por passo novo, paga no mínimo 25%
 export const COMECO_XP = 5, COMECO_MAX = 3, COMECO_MIN = 5;
 export const comecoHoje = (s, td = today()) => (s.core?.bonus || []).filter((b) => b.kind === 'comeco' && b.date === td);
 export const RECOLHER_XP = 15, RECOLHER_MIN = 15, RECOLHER_AUTO = 60, RECOLHER_ITEM = 'v013';

@@ -74,7 +74,11 @@ function blockCard(b, ui, opts = {}) {
   const open = items.filter(R.isOpen), done = items.filter((t) => t.st === 'done'), counted = items.filter((t) => t.st !== 'cancel');
   const closed = b.st === 'done' || bdone;
   const shown = ui.showDone || closed ? items : items.filter(visible);
-  const show = shown.filter(stalledOff(ui)), stalled = shown.length - show.length; // a conta do bloco (feitas/total) não muda ao ocultar parados
+  const show0 = shown.filter(stalledOff(ui)), stalled = shown.length - show0.length; // a conta do bloco (feitas/total) não muda ao ocultar parados
+  // v10.10 (pedido do dono): tarefa com passos ↳ recolhe os passos dela (▸ N passos), pra o bloco ficar enxuto
+  const kidsOf = (id) => show0.filter((x) => x.parent === id).length;
+  const hide = new Set(); for (const t of show0) if (hide.has(t.parent) || (t.parent && isCollapsed('t:' + t.parent) && show0.some((x) => x.id === t.parent))) hide.add(t.id);
+  const show = show0.filter((t) => !hide.has(t.id));
   const dues = open.map((t) => t.due).filter(Boolean).sort();
   const xpLeft = open.reduce((a, t) => a + R.taskXp(S, t).xp, 0) + (b.st === 'done' ? 0 : R.blockXp(b));
   const rev = R.reviewed(b), shut = isCollapsed('b:' + b.id);
@@ -96,7 +100,7 @@ function blockCard(b, ui, opts = {}) {
     </div>
     ${shut && !closed ? addLine('shut-add') : ''}
     <div class="bbody">${closed || shut ? '' : addLine('')}
-      <ul class="tasks">${show.map((t) => taskRow(t, { showPin: true })).join('') || `<div class="empty">${boss ? 'sem subtarefas.' : 'sem itens.'}</div>`}</ul>
+      <ul class="tasks">${show.map((t) => taskRow(t, { showPin: true, kids: kidsOf(t.id), kidsShut: isCollapsed('t:' + t.id) })).join('') || `<div class="empty">${boss ? 'sem subtarefas.' : 'sem itens.'}</div>`}</ul>
       ${!ui.showDone && !closed && items.length > shown.length ? `<button class="more" data-act="toggle-done">✓ ${items.length - shown.length} feitas · mostrar</button>` : ''}
       ${stalled ? `<button class="more" data-act="toggle-stalled">⬛ ${stalled} parada(s) · mostrar</button>` : ''}
       ${closed ? '' : revBtn('review-block', `data-id="${b.id}"`, rev)}</div>
