@@ -794,7 +794,9 @@ export function reschedBase(t, newDue) {
 }
 /** 1 remarcação grátis por semana (vale a primeira que você fizer) */
 export const freeResched = () => !S.core.freeResched?.[weekStart(today())];
-export const reschedCost = (t, newDue) => (reschedBase(t, newDue) && freeResched() ? 0 : reschedBase(t, newDue));
+export const reschedCost = (t, newDue, mult = 1) => (reschedBase(t, newDue) && freeResched() ? 0 : Math.round(reschedBase(t, newDue) * mult));
+/** v10.10: desconto do ADIAR COM PASSO: cada passo novo tira 25% do preço, até pagar 25% */
+export const stepMult = (n) => Math.max(R.STEP_MIN, 1 - R.STEP_OFF * (n || 0));
 const useFree = () => { (S.core.freeResched ||= {})[weekStart(today())] = true; };
 /** mais um adiamento: conta a mosca, a 4ª chama o LAMBEHOMI (v10.2) e, v10.7 (pedido do dono), a partir do 2º a tarefa vira ⭐ CHATA sozinha
  *  (só uma vez: se você tirar a ⭐ na mão, ela não volta) */
@@ -814,7 +816,9 @@ export function updateTask(id, patch) {
   // v9.7 (pedido do dono): bloco e subtarefa têm prazos independentes (nenhum empurra nem segura o outro)
   // v5.16 E) time boxing: remarcada 3x, só empurra de novo com horário + duração (patch.box) ou cancelando
   if ('due' in patch && patch.due && t.due && patch.due > t.due && R.reschedLocked(S, t) && !patch.box) return { error: `"${String(t.text).replace(/\s*\(\d+\s*XP\)/i, '').slice(0, 50)}" já foi remarcada ${t.rs}x. Pra empurrar de novo, abra a tarefa e marque um horário e uma duração (time box), ou cancele.`, locked: true };
-  const base = 'due' in patch ? reschedBase(t, patch.due || null) : 0, free = base > 0 && freeResched(), cost = free ? 0 : base;
+  // v10.10 (pedido do dono): ADIAR COM PASSO paga menos (−25% por passo, mínimo 25%): `_mult` vem do setDue
+  const mult = patch._mult ?? 1; delete patch._mult;
+  const base = 'due' in patch ? reschedBase(t, patch.due || null) : 0, free = base > 0 && freeResched(), cost = free ? 0 : Math.round(base * mult);
   if (cost && R.totals(S).balance < cost) return { error: `Faltam ${cost - R.totals(S).balance} XP pra remarcar (custa ${cost} XP). Conclua algo ou mantenha o prazo.` };
   const rescue = 'due' in patch && patch.due && t.due && t.due < today() && patch.due >= today(); // remarcou uma atrasada = resgate
   return commit(cost || rescue ? ['quests', 'loja', 'core'] : free ? ['quests', 'core'] : ['quests'], () => {
@@ -1150,6 +1154,8 @@ const APP_FEITOS = [
   'tmxbxs00uoj7w', 'tmxc38pp15jd9', 'tmxc3d0saujgl', 'tmx9p2ve0rcq0',
   // v10.9 (economia: o dono escolheu manter 15 XP por 15 min)
   'tmx9phcdj0m69', 'tmx9p5p3iwdz4',
+  // v10.10
+  'tmxcknfaj2cyo', 'tmxckpnb03fhb', 'tmxckshiotyu2', 'tmxckvbvzzxch', 'tmxckwxp2hphc', 'tmxcl21p85m69', 'tmxcl3bu3xtue', 'tmxd690v9xaqh', 'tmxd6bra5fdpl', 'tmxd7yc83a3zf',
 ];
 /** v9.9: todo bloco na janela BOSSES tem o boss dele (antes, mandar um bloco pra lá não fazia ele aparecer). Roda dentro de um commit. */
 function ensureBosses() {
@@ -1631,15 +1637,17 @@ export function archiveNow() {
 export function sortContainer({ area, block }) {
   return commit(['quests'], () => {
     const list = S.quests.tasks.filter((t) => (block ? t.block === block : !t.block && t.area === area));
-    const tops = list.filter((t) => !t.parent);
+    // v10.10 (pedido do dono: "ao reorganizar, passos iam parar embaixo de outra tarefa"): cada tarefa leva TODOS os passos dela
+    // (passo do passo também, em qualquer profundidade); passo cuja mãe não está aqui conta como tarefa de cima
+    const ids = new Set(list.map((t) => t.id));
+    const tops = list.filter((t) => !t.parent || !ids.has(t.parent));
     const key = (t) => [t.st === 'done' || t.st === 'cancel' ? 3 : t.st === 'wait' || t.st === 'sent' ? 2 : t.prio ? 0 : 1, t.due || '9999-99-99', t.ord];
     tops.sort((a, b) => { const x = key(a), y = key(b); return x[0] - y[0] || x[1].localeCompare(y[1]) || x[2] - y[2]; });
-    const ords = list.map((t) => t.ord).sort((a, b) => a - b);
-    let i = 0;
-    for (const t of tops) {
-      t.ord = ords[i++];
-      for (const k of list.filter((k) => k.parent === t.id).sort((a, b) => a.ord - b.ord)) k.ord = ords[i++];
-    }
+    const ords = list.map((t) => t.ord).sort((a, b) => a - b), seen = new Set();
+    let i = 0, last = -Infinity; // ords repetidos (de mexidas antigas) viram distintos, senão a ordem na tela fica no acaso
+    const put = (t) => { if (seen.has(t.id)) return; seen.add(t.id); t.ord = last = Math.max(ords[i++], last + 0.001); for (const k of list.filter((k) => k.parent === t.id).sort((a, b) => a.ord - b.ord)) put(k); };
+    tops.forEach(put);
+    for (const t of list.filter((t) => !seen.has(t.id)).sort((a, b) => a.ord - b.ord)) put(t); // ciclo ou sobra: não some
   });
 }
 /** arrastar e soltar: move a tarefa (com os passos ↳) para outra lista/bloco, antes de `before` */
