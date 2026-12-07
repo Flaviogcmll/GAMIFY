@@ -31,18 +31,28 @@ const DOW_RV = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 's�
 const habBlankToday = () => { const m = S.marks.days[today()]?.h || {}; return (S.core.habits || []).some((h) => !m[h.id]); };
 const BOSS_NUDGE = 'gamify-ui:boss-nudge'; // o lembrete do boss parado aparece no máximo 1 vez por semana
 const bossNudgeDue = () => { const l = ls.get(BOSS_NUDGE); return !l || l <= addDays(today(), -7); };
+// v10.9 UMA PORTA SÓ (pedido do dono: "muitas perguntas e janelas ao abrir"): o BOM DIA tem no máximo 3 passos.
+// Ordem: volta (2+ dias fora) · hábitos (hoje, senão os de ontem) · atrasadas · "por onde começar" (sempre o último).
+// O resto (migração do mês, boss parado, MOSCA MORTA, atrasadas que não couberam) mora na caixinha 📬 do topo (porta.js).
+export const BOMDIA_MAX = 3;
 function buildSteps(gap, only) {
   if (only) return [only];
-  const steps = [];
-  if (R.migrationPending(S)) steps.push('mes');
-  if (gap >= GAP_DAYS) steps.push('gap');
-  else if (blanksYesterday().length) steps.push('ontem');
-  if (habBlankToday()) steps.push('hab'); // v9.9: os hábitos de hoje moram aqui (a mesma janela abre ao entrar no app)
-  if (late().length) steps.push('atras');
-  if (R.staleBosses(S).length && bossNudgeDue()) steps.push('boss');
-  if (R.moscaMorta(S).length) steps.push('mosca'); // v8: o PARADO não some mais de todo aviso
-  steps.push('hoje');
-  return steps;
+  const base = [];
+  if (gap >= GAP_DAYS) base.push('gap');
+  if (habBlankToday()) base.push('hab'); else if (blanksYesterday().length) base.push('ontem');
+  if (late().length) base.push('atras');
+  return [...base.slice(0, BOMDIA_MAX - 1), 'hoje'];
+}
+/** o que a caixinha 📬 oferece da entrevista (cada um abre só aquele passo) */
+export function reviewInbox() {
+  const out = [];
+  if (R.migrationPending(S)) out.push(['mes', '🗓', 'Migração do mês', 'mês novo: o que ainda vale?']);
+  if (habBlankToday()) { const m = S.marks.days[today()]?.h || {}; out.push(['hab', '✓', 'Hábitos de hoje', `faltam ${S.core.habits.filter((h) => !m[h.id]).length}`]); }
+  else if (blanksYesterday().length) out.push(['ontem', '✓', 'Hábitos de ontem', `${blanksYesterday().length} em branco`]);
+  if (late().length) out.push(['atras', '⏰', 'Atrasadas', `${late().length} pra decidir`]);
+  if (R.staleBosses(S).length && bossNudgeDue()) out.push(['boss', '👹', 'Boss parado', `${R.staleBosses(S).length} sem mexer`]);
+  if (R.moscaMorta(S).length) out.push(['mosca', '🪰', 'Mosca morta', `${R.moscaMorta(S).length} PARADO(S) há tempo`]);
+  return out;
 }
 
 // v5.16 A) MIGRAÇÃO DO MÊS: uma tarefa por vez, ✓ ainda vale (ganha data) · ✕ cancela · ⏭ pula
@@ -149,18 +159,18 @@ function draw() {
   if (!m || !st) return;
   const key = st.steps[st.i], v = VIEW[key](), n = st.steps.length, fim = v.last || st.i >= n - 1; // v10: no último passo o botão confirma e fecha
   m.innerHTML = `<div class="brief review">${fig('primo', 1, 'pav', 'PRIMO')}
-    <div class="px meta" style="font-size:7px;text-align:center">${st.gap >= GAP_DAYS ? 'BOAS-VINDAS' : 'ENTREVISTA DO DIA'} · PASSO ${st.i + 1} DE ${n}</div>
+    <div class="px meta" style="font-size:7px;text-align:center">${st.only ? 'DA CAIXINHA 📬' : st.gap >= GAP_DAYS ? 'BOAS-VINDAS' : 'BOM DIA'} · PASSO ${st.i + 1} DE ${n}</div>
     <h2>${esc(v.title)}</h2><div class="speech" id="rv-say"></div>${v.body}
     <div class="actions"><div class="left"><button class="btn sm ghost" data-rv="skip">PULAR TUDO</button></div>
       ${st.i > 0 ? '<button class="btn" data-rv="prev">◄</button>' : ''}${v.next === false ? '' : `<button class="btn pri" data-rv="${fim ? 'end' : 'next'}" autofocus>${v.last ? 'BORA ▶' : fim ? 'PRONTO ✓' : 'PRÓXIMO ►'}</button>`}</div>
-    <label class="meta" style="display:block;text-align:center;margin-top:8px"><input type="checkbox" data-rv-off ${ls.get('gamify-ui:brief-off') === '1' ? 'checked' : ''}> não mostrar a entrevista do dia</label></div>`;
+    <label class="meta" style="display:block;text-align:center;margin-top:8px"><input type="checkbox" data-rv-off ${ls.get('gamify-ui:brief-off') === '1' ? 'checked' : ''}> não abrir sozinho (fica na caixinha 📬)</label></div>`;
   mountPortraits(m);
   if (st.said !== key + v.line) { st.said = key + v.line; setTimeout(() => { const el = m.querySelector('#rv-say'); if (el) say(el, v.line, { voice: false }); }, 150); } else m.querySelector('#rv-say').textContent = v.line;
   window.__deaccent?.(m);
 }
 
 export function openReview(gap = 0, prev = null, only = null) {
-  st = { gap, prev: prev || today(), steps: buildSteps(gap, only), i: 0, said: '' };
+  st = { gap, prev: prev || today(), steps: buildSteps(gap, only), i: 0, said: '', only };
   window.__rvShown = true; // v10: já abriu nesta visita (os hábitos não abrem a entrevista de novo)
   mig = { skip: new Set() };
   if (st.steps.includes('mes')) A.markMigrated(); // oferecida uma vez por mês (dá pra abrir de novo em PERKS → 🧠)
@@ -209,16 +219,14 @@ function mountReview() {
   draw();
 }
 
-/** chamado a cada redesenho: abre sozinha uma vez por dia (ou a revisão de retorno, se você ficou dias fora) */
+/** v10.9: a PORTA (porta.js) chama na 1ª vez que o app desenha: abre sozinha uma vez por dia (ou a revisão de retorno). Devolve true se vai abrir. */
+export const reviewPending = () => ls.get('gamify-ui:brief') !== today() && (ls.get('gamify-ui:brief-off') !== '1' || (S._gap || 0) >= GAP_DAYS);
 export function maybeReview() {
-  const td = today();
-  if (ls.get('gamify-ui:brief') === td || !ls.get('gamify-ui:tour') || modalOpen() || R.tripNow(S)) return;
+  if (!reviewPending() || !ls.get('gamify-ui:tour') || modalOpen() || R.tripNow(S)) return false;
   const gap = S._gap || 0, prev = S._prevOpen;
-  const off = ls.get('gamify-ui:brief-off') === '1' && gap < GAP_DAYS; // desligou a entrevista: só o retorno (e a migração do mês) continuam
-  const only = off ? (R.migrationPending(S) ? 'mes' : R.moscaMorta(S).length ? 'mosca' : null) : null; // v8: a MOSCA MORTA aparece mesmo com a entrevista desligada
-  if (off && !only) return;
-  ls.set('gamify-ui:brief', td);
-  setTimeout(() => { if (!modalOpen()) openReview(gap, prev, only); }, 700);
+  ls.set('gamify-ui:brief', today());
+  setTimeout(() => { if (!modalOpen()) openReview(gap, prev); }, 700);
+  return true;
 }
 
 let ACT = {};

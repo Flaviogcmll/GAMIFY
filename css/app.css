@@ -2719,3 +2719,25 @@ form[data-form="ritual"]:has(#r-mode option[value="dom"]:checked) :is(.rp-every,
 .rot-sugg .pill.rp button { border: 0; background: none; color: inherit; font: inherit; padding: 0 10px; min-height: 30px; cursor: var(--cur-hand, pointer); }
 .rot-sugg .pill.rp .rp-add { padding: 0 9px; border-left: 2px solid var(--line); font-weight: 800; color: var(--c-acao); }
 .rot-sugg .pill.rp .rp-add:hover { background: color-mix(in srgb, var(--c-acao) 18%, var(--panel)); }
+
+/* ───────── v10.9 UMA PORTA SÓ: caixinha 📬 no topo ───────── */
+#inbox { cursor: var(--cur-hand, pointer); min-width: 44px; border-color: var(--c-acao); background: color-mix(in srgb, var(--c-acao) 14%, var(--panel)); }
+#inbox[hidden] { display: none; }
+#inbox b { font-size: 12px; color: var(--c-acao); }
+.inbox-w .list { display: grid; gap: 6px; margin-top: 8px; }
+.inbox-i { display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 8px; width: 100%; text-align: left; cursor: var(--cur-hand, pointer); }
+.inbox-i .ib-ic { font-size: 20px; text-align: center; }
+.inbox-i .ib-go { font-size: 12px; color: var(--c-acao); font-weight: 700; white-space: nowrap; }
+/* v10.9 ▶ COMEÇAR 5 MIN */
+.psapo .sapo-go { margin-left: 6px; border: 2px solid var(--c-acao); border-radius: var(--rad); background: color-mix(in srgb, var(--c-acao) 16%, var(--panel)); color: var(--ink); font: 700 11px/1 var(--f-mono, monospace); padding: 3px 7px; cursor: var(--cur-hand, pointer); white-space: nowrap; }
+.ff-won { margin: 0 auto 10px; max-width: 420px; color: var(--c-ok); font-weight: 700; }
+/* v10.9 ROTINA com liberdade: balões escolhíveis, arrastáveis e renomeáveis */
+.rchip[data-act="rot-chip"] { cursor: var(--cur-hand, grab); user-select: none; transition: transform .12s, box-shadow .12s; }
+.rchip.on { border-color: var(--c-acao); background: color-mix(in srgb, var(--c-acao) 22%, var(--panel)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--c-acao) 35%, transparent); transform: translateY(-1px); }
+.rchip.rot-src { opacity: .45; }
+.rchips.rot-over { outline: 2px dashed var(--c-acao); outline-offset: 4px; border-radius: var(--rad); }
+.rchip-ren { display: inline-flex; gap: 4px; align-items: center; }
+.rchip-ren .inp { width: 160px; min-height: 28px; border-radius: 999px; padding: 0 10px; font-size: 12px; }
+.rot-selbar { position: sticky; top: calc(var(--stick, 0px) + 6px); z-index: 5; border-style: solid; }
+.rot-selbar b { word-break: break-word; }
+@media (max-width: 700px) { .rot-selbar { top: 6px; } }

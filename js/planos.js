@@ -190,11 +190,13 @@ function planHtml() {
     <div class="actions"><button class="btn pri" data-act="plan-ok">BOA NOITE ▸</button></div></div>`;
 }
 export function openPlanTomorrow() { lastPlan = 'tomorrow'; ls.set('gamify-ui:plan-ask', today()); openModal(planHtml(), { wide: true }); }
-/** à noite (DESACELERAR ou TOQUE DE RECOLHER), uma vez por dia, o app pergunta o plano de amanhã (pedido do dono) */
+/** à noite (DESACELERAR ou TOQUE DE RECOLHER), uma vez por dia, o app pergunta o plano de amanhã (pedido do dono).
+ *  v10.9 UMA PORTA SÓ: só abre sozinho se for a ÚNICA janela desta abertura (porta.js); senão fica na caixinha 📬 */
+export const planPending = () => R.neuroOn(S, 'clock') && ls.get('gamify-ui:plan-ask') !== today() && ls.get('gamify-ui:plan-ask-off') !== '1' && ['desacelerar', 'recolher'].includes(R.bodyClock(S).key);
 export function maybePlanAsk() {
-  if (!R.neuroOn(S, 'clock') || modalOpen() || ls.get('gamify-ui:plan-ask') === today() || ls.get('gamify-ui:plan-ask-off') === '1') return;
-  if (!['desacelerar', 'recolher'].includes(R.bodyClock(S).key)) return;
+  if (modalOpen() || !planPending()) return false;
   setTimeout(() => { if (!modalOpen()) openPlanTomorrow(); }, 1500);
+  return true;
 }
 
 // ───── 🔀 MUDANÇA DE PLANOS: HOJE e AMANHÃ numa janela; cada tarefa com ✓, empurrar, cor e ✕ ─────
@@ -254,7 +256,7 @@ export function extendPlanos(ACTIONS, FORMS) {
     'ag-dia': (d) => { const ui = window.__ui; if (!ui) return; ui.agDay = +d.dir === 0 ? 0 : (ui.agDay || 0) + +d.dir; window.__render?.(); },
     'plan-tomorrow': () => openPlanTomorrow(),
     'plan-ok': () => { A.stat('plan'); closeModal(); sfx('ready'); toast('🌙 Amanhã planejado. As cartas aprovam. Boa noite, sô.'); },
-    'plan-push-all': async () => { const td = today(), tm = addDays(td, 1), ids = R.openTasks(S).filter((t) => t.due && t.due <= td && t.st !== 'wait').map((t) => t.id); let ok = 0; for (const id of ids) if (await setDue(id, tm)) ok++; toast(`🌙 ${ok} de ${ids.length} foram pra amanhã.`, 'good'); openPlanTomorrow(); },
+    'plan-push-all': async () => { const td = today(), tm = addDays(td, 1), ids = R.openTasks(S).filter((t) => t.due && t.due <= td && t.st !== 'wait').map((t) => t.id); let ok = 0; for (const id of ids) if (await setDue(id, tm, { quick: true })) ok++; toast(`🌙 ${ok} de ${ids.length} foram pra amanhã.`, 'good'); openPlanTomorrow(); },
     'plan-change': () => openPlanChange('hoje'),
     'pc-tab': (d) => { pcTab = d.v; redraw(); },
     'pc-cor': (d) => { A.setCor(d.id, d.cor); redraw(); },
@@ -314,7 +316,6 @@ export function checkAvisos(now = new Date()) {
 
 // ───── v9.3 (pedido do dono): os HÁBITOS saíram do painel das MISSÕES; toda vez que o app abre, a EVE LÃ pergunta dos de hoje ─────
 // (só se ainda tiver hábito sem marcar, uma vez por abertura do app, depois da entrevista do dia se ela aparecer)
-let habAsked = false;
 /** v9.9: a lista dos hábitos de hoje (✓ FIZ / – FOLGA). Mora num passo da ENTREVISTA DO DIA (a mesma janela do ☀ REVISAR do PRIMO) */
 export function habList() {
   const td = today(), m = S.marks.days[td]?.h || {}, hs = S.core.habits || [];
@@ -324,12 +325,3 @@ export function habList() {
     <p class="meta" style="margin:8px 0 0">${falta ? `Faltam ${falta}. Dá pra marcar depois na SOBREVIVÊNCIA.` : '🌟 Todos marcados hoje.'}</p></div>`;
 }
 export function openHabitsAsk() { window.__review?.(); } // v9.9/v10 (pedido do dono): a MESMA janela do ☀ REVISAR do PRIMO, inteira (hábitos de ontem e de hoje, atrasadas…)
-export function maybeHabitsAsk(tries = 0) {
-  if (habAsked || !S.core?.habits?.length) return;
-  if (window.__rvShown) { habAsked = true; return; } // a entrevista já abriu nesta visita (ela tem os hábitos)
-  const td = today(), m = S.marks.days[td]?.h || {};
-  if (!S.core.habits.some((h) => !m[h.id])) { habAsked = true; return; }
-  if (modalOpen()) { if (tries < 40) setTimeout(() => maybeHabitsAsk(tries + 1), 3000); return; } // espera a entrevista do dia fechar
-  habAsked = true;
-  setTimeout(() => { if (!modalOpen()) openHabitsAsk(); }, 1200);
-}

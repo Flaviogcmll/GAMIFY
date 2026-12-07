@@ -235,7 +235,7 @@ const moodLine = (mk, m, name) => `<span title="${esc(m.tip)}">${m.ico} ${esc(na
 function sapoLine() {
   const td = today(), s = R.openTasks(S).filter((t) => t.prio && t.st !== 'wait' && t.color !== 'black').sort((a, b) => (a.due || '9').localeCompare(b.due || '9'))[0];
   if (!s) return `<div class="psapo vazio" data-act="sapo-escolher" title="Marque uma tarefa como 🐸 SAPO (a que importa)">🐸 Sem SAPO hoje. Qual é a que importa? <u>marcar</u></div>`;
-  return `<div class="psapo" data-act="edit-task" data-id="${s.id}" title="Seu SAPO: engole primeiro, o resto desce fácil">🐸 <b>SAPO:</b> ${esc(String(s.text).replace(/\s*\(\d+\s*XP\)/i, '').replace(/^\s*(↳|>)\s*/, '').slice(0, 60))}${s.due && s.due < td ? ' <small>atrasado</small>' : ''}</div>`;
+  return `<div class="psapo" data-act="edit-task" data-id="${s.id}" title="Seu SAPO: engole primeiro, o resto desce fácil">🐸 <b>SAPO:</b> ${esc(String(s.text).replace(/\s*\(\d+\s*XP\)/i, '').replace(/^\s*(↳|>)\s*/, '').slice(0, 60))}${s.due && s.due < td ? ' <small>atrasado</small>' : ''}<button type="button" class="sapo-go" data-act="comecar5" data-id="${s.id}" title="Só começar: 5 minutos">▶ 5 MIN</button></div>`;
 }
 function primoTip() {
   if (!R.neuroOn(S, 'clock')) return sapoLine();

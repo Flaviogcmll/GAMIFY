@@ -1,0 +1,68 @@
+// v10.9 UMA PORTA SÓ (pedido do dono: "quando abro o app tem muitas perguntas e janelas pop-up").
+// Ao abrir o app, no máximo UMA janela abre sozinha: o BOM DIA (até 3 passos) ou, à noite, se o BOM DIA já foi, o PLANEJAR AMANHÃ.
+// Todo o resto (migração do mês, boss parado, mosca morta, revisão de domingo, limite de URGENTE, sem rumo, MEU DIA pro WhatsApp…)
+// fica na caixinha 📬 do topo, com número: você abre quando quiser. Base: PDF de gamificação (no máximo 3 perguntas,
+// "pular" sem culpa, avisos agrupados em lotes) e a aula 016 (olhar a agenda é um hábito seu, não uma cobrança do app).
+import { S } from './store.js';
+import * as R from './rules.js';
+import { esc } from './util.js';
+import { openModal, closeModal, modalOpen } from './ui.js';
+import { sfx } from './audio.js';
+import { quem, sorte } from './elenco.js';
+import { maybeReview, reviewPending, reviewInbox } from './review.js';
+import { maybePlanAsk, planPending, openPlanTomorrow } from './planos.js';
+import { urgPending, openUrg, rumoPending, openRumo, revisaoPending, openRevisaoHoje } from './organiza.js';
+import { diaSharePending, openDiaShare } from './engrenagem.js';
+
+let used = false; // já decidiu a porta nesta abertura do app (depois disso nada abre sozinho)
+
+/** chamada no fim de cada render(): só a 1ª decide; as outras só atualizam o número da caixinha */
+export function porta() {
+  if (!used && S.core && !R.tripNow(S) && !modalOpen()) {
+    used = true;
+    try { maybeReview() || maybePlanAsk(); } catch (err) { console.error(err); }
+  }
+  paintInbox();
+}
+
+/** [chave, ícone, título, detalhe, abrir] */
+export function inboxItems() {
+  const out = [];
+  const add = (k, ic, t, d, fn) => out.push([k, ic, t, d, fn]);
+  if (reviewPending()) add('bomdia', '☀', 'Bom dia', 'a entrevista curta do dia', () => window.__review?.());
+  else for (const [k, ic, t, d] of reviewInbox()) add(k, ic, t, d, () => window.__review?.(k));
+  if (planPending()) add('plan', '🌙', 'Planejar amanhã', 'dar hora pro que importa', openPlanTomorrow);
+  if (revisaoPending()) add('revisao', '🧭', 'Revisão da semana', 'domingo: 10 minutinhos', openRevisaoHoje);
+  { const n = urgPending(); if (n) add('urg', '🔥', 'PRA HOJE demais', `${n} vermelhas: escolha as que esperam`, openUrg); }
+  { const n = rumoPending(); if (n) add('rumo', '🗂', 'Sem prazo há dias', `${n} pra dar um dia`, openRumo); }
+  { const n = diaSharePending(); if (n) add('share', '📸', 'MEU DIA pro WhatsApp', `${n} coisa(s) hoje`, openDiaShare); }
+  return out;
+}
+
+/** o botão do topo (header() de app.js desenha; paintInbox atualiza depois de cada render) */
+export function inboxBtn() {
+  let n = 0;
+  try { n = S.core ? inboxItems().length : 0; } catch (err) { console.error(err); }
+  return `<button type="button" id="inbox" class="coin inbox" data-act="inbox" ${n ? '' : 'hidden'} title="${n ? `${n} coisa${n > 1 ? 's' : ''} esperando você (nada abre sozinho: toque quando quiser)` : ''}"><small>📬</small><b>${n}</b></button>`;
+}
+export function paintInbox() {
+  const el = document.getElementById('inbox');
+  if (el) el.outerHTML = inboxBtn();
+}
+
+export function openInbox() {
+  const it = inboxItems();
+  openModal(`<div class="inbox-w">${quem('primo', 1, it.length ? sorte(['Guardei aqui pra não te encher de janela, sô. Abre o que quiser, na hora que quiser.', 'Uma coisa de cada vez. O resto espera quietinho na caixinha.']) : 'Caixinha vazia. Trem bão!')}
+    <h2>📬 caixinha</h2>
+    <div class="list">${it.map(([k, ic, t, d]) => `<button class="li inbox-i" data-inbox="${k}"><span class="ib-ic">${ic}</span><span class="lt">${esc(t)}<small>${esc(d)}</small></span><span class="ib-go">abrir ▸</span></button>`).join('') || '<div class="empty">nada esperando. 👏</div>'}</div>
+    <div class="actions"><button class="btn" data-close>FECHAR</button></div></div>`);
+  sfx('tab');
+}
+
+addEventListener('click', (e) => {
+  const b = e.target.closest?.('[data-inbox]');
+  if (!b) return;
+  const item = inboxItems().find((x) => x[0] === b.dataset.inbox);
+  closeModal();
+  if (item) setTimeout(() => { try { item[4](); } catch (err) { console.error(err); } paintInbox(); }, 80);
+});

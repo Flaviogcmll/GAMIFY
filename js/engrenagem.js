@@ -4,17 +4,18 @@
 import { S } from './store.js';
 import * as R from './rules.js';
 import { esc, today } from './util.js';
-import { openModal, closeModal, modalOpen } from './ui.js';
+import { openModal, closeModal } from './ui.js';
 import { quem } from './elenco.js';
 
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } } };
 /** [chave, ícone, nome, quando roda, de onde vem o liga/desliga] · neuro = settings.neuro (vai junto no backup) · ls = só neste aparelho (true = desligado) */
 export const PECAS = [
-  ['entrevista', '☀', 'ENTREVISTA DO DIA', 'na 1ª vez que você abre o app no dia: hábitos de ontem e de hoje, atrasadas, a 1ª coisa do dia', 'ls:gamify-ui:brief-off'],
-  ['diaShare', '📸', 'MEU DIA NO WHATSAPP', 'de manhã (depois da entrevista), uma vez: "manda o MEU DIA pro grupo?"', 'neuro'],
+  ['entrevista', '☀', 'ENTREVISTA DO DIA', 'na 1ª vez que você abre o app no dia, uma janela só (até 3 passos): hábitos, atrasadas, a 1ª coisa do dia. Desligada, fica na caixinha 📬', 'ls:gamify-ui:brief-off'],
+  ['diaShare', '📸', 'MEU DIA NO WHATSAPP', 'de manhã, na caixinha 📬: "manda o MEU DIA pro grupo?"', 'neuro'],
   ['avisos', '⏰', 'AVISO 10 MIN ANTES', 'tarefas e rituais com horário hoje: um plim 10 minutos antes', 'neuro'],
-  ['planAsk', '🌙', 'PLANEJAR AMANHÃ', 'à noite (3 h antes de dormir), uma vez: o que fica pra amanhã', 'ls:gamify-ui:plan-ask-off'],
-  ['organiza', '🗂', 'ORGANIZAÇÃO AUTOMÁTICA', 'domingo: REVISÃO DA SEMANA · mais de 5 urgentes: escolher quais descem · sem prazo há 3 dias: dar um dia', 'neuro'],
+  ['planAsk', '🌙', 'PLANEJAR AMANHÃ', 'à noite (3 h antes de dormir): abre sozinho se for a 1ª janela do app; senão, na caixinha 📬', 'ls:gamify-ui:plan-ask-off'],
+  ['organiza', '🗂', 'ORGANIZAÇÃO AUTOMÁTICA', 'na caixinha 📬: domingo, REVISÃO DA SEMANA · mais de 5 urgentes, escolher quais descem · sem prazo há 3 dias, dar um dia', 'neuro'],
+  ['passo', '🪜', 'ADIAR PEDE O 1º PASSO', 'ao adiar uma tarefa: escreva o menor passo (vira ↳ com o prazo novo); da 3ª vez, quebre em pedaços. Ou ▶ COMEÇAR 5 MIN', 'neuro'],
   ['decidir', '🔓', 'DECIDIR AO LIBERAR', 'quando aquilo que a tarefa esperava termina, abre na hora a janela pra dar um dia (ou deixar sem data)', 'neuro'],
   ['fazedor', '🔨', 'DO APRENDEDOR AO FAZEDOR', 'concluiu uma tarefa de estudo (aula, curso, livro)? o FROG pergunta o que você vai aplicar e anota', 'neuro'],
   ['praga', '🐺', 'A PRAGA', 'atrasadas viram TREM TRAPAIADO e LAMBEHOMI, com moscas guiando até elas', 'neuro'],
@@ -31,12 +32,12 @@ export function engrenagemCard() {
     <div class="engr-list">${PECAS.map(([k, ic, n, quando, src]) => `<label class="engr-p ${pecaOn(k) ? 'on' : ''}"><input type="checkbox" ${src.startsWith('ls:') ? `data-change="engr-ls" data-k="${src.slice(3)}"` : `data-change="neuro" data-k="${k}"`} ${pecaOn(k) ? 'checked' : ''}><span class="engr-i">${ic}</span><span><b>${esc(n)}</b><small>${esc(quando)}</small></span></label>`).join('')}</div></div>`;
 }
 
-/** 📸 de manhã: uma vez por dia, antes do meio-dia, oferece mandar o MEU DIA (o toque no botão é o que deixa o celular abrir o WhatsApp) */
-export function maybeDiaShare(tries = 0) {
-  if (!pecaOn('diaShare') || ls.get('gamify-ui:dia-share') === today() || new Date().getHours() >= 12) return;
-  if (modalOpen() || document.querySelector('.overlay')) { if (tries < 20) setTimeout(() => maybeDiaShare(tries + 1), 6000); return; }
-  const n = R.openTasks(S).filter((t) => t.due && t.due <= today() && !R.waiting(S, t)).length;
-  if (!n) return;
+/** 📸 de manhã: uma vez por dia, antes do meio-dia, oferece mandar o MEU DIA (o toque no botão é o que deixa o celular abrir o WhatsApp)
+ *  v10.9 UMA PORTA SÓ: não abre mais sozinho; fica na caixinha 📬 do topo (porta.js) */
+const diaN = () => R.openTasks(S).filter((t) => t.due && t.due <= today() && !R.waiting(S, t)).length;
+export const diaSharePending = () => (pecaOn('diaShare') && ls.get('gamify-ui:dia-share') !== today() && new Date().getHours() < 12 ? diaN() : 0);
+export function openDiaShare() {
+  const n = diaN();
   ls.set('gamify-ui:dia-share', today());
   openModal(`<div class="dshare">${quem('primo', 2, `Bom dia, primo! Hoje tem ${n} coisa${n > 1 ? 's' : ''} no MEU DIA. Manda pro grupo pra ver sem abrir o app?`)}
     <div class="actions"><button class="btn" data-close>AGORA NÃO</button><button class="btn pri" data-act="dia-png" data-d="${today()}">📸 MANDAR O MEU DIA</button></div></div>`);
