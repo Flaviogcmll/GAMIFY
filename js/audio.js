@@ -114,6 +114,16 @@ export function sfxMilestone(i) {
   if (prefs.sfx <= 0) return;
   try { if (!ensure()) return; if (ctx.state === 'suspended') ctx.resume(); const t = ctx.currentTime + 0.01, base = [72, 76, 79, 84][i] || 72; for (let k = 0; k <= i; k++) tone(mtof(base + k * 4), t + k * 0.09, 0.22, { type: 'triangle', vol: 0.16 }); if (i === 3) { tone(mtof(96), t + 0.45, 0.7, { type: 'sine', vol: 0.12, vib: 5 }); } } catch { /* sem som */ }
 }
+/** v10.12 🎆 COMBO: arpejo que sobe meio tom a cada degrau do combo (x2, x3, x4…) */
+export function sfxCombo(n) {
+  if (prefs.sfx <= 0) return;
+  try { if (!ensure()) return; if (ctx.state === 'suspended') ctx.resume(); const t = ctx.currentTime + 0.01, b = 72 + Math.min(n, 12) * 2; [0, 4, 7, 12].forEach((m, i) => tone(mtof(b + m), t + i * 0.055, 0.12, { type: i === 3 ? 'square' : 'triangle', vol: i === 3 ? 0.06 : 0.12 })); if (n >= 5) noise(t + 0.2, 0.25, { type: 'highpass', freq: 6000, vol: 0.06 }); } catch { /* sem som */ }
+}
+/** v10.12 🃏 figurinha: papel virando + brilhinho (mais alto se for rara) */
+export function sfxSticker(rare) {
+  if (prefs.sfx <= 0) return;
+  try { if (!ensure()) return; if (ctx.state === 'suspended') ctx.resume(); const t = ctx.currentTime + 0.01; noise(t, 0.09, { type: 'bandpass', freq: 2400, q: 0.8, vol: 0.12 }); (rare ? [84, 88, 91, 96, 100] : [86, 91]).forEach((m, i) => tone(mtof(m), t + 0.1 + i * 0.06, 0.14, { type: 'sine', vol: 0.1 })); } catch { /* sem som */ }
+}
 // v9.2 (pedido do dono: "adicionar alguns, pode pegar da net"): sons de verdade do pacote CC0 do Kenney (assets/sons/k-*.mp3, créditos em CREDITOS.txt)
 // tocam por cima do efeito gerado: moedas na compra, pano ao soltar, livro nas páginas, papel no lixo
 const FILE_FOR = { buy: [['k-moedas', 0.55]], coin: [['k-moedas2', 0.5]], drop: [['k-pano', 0.45]], trash: [['k-livro-fecha', 0.4]], stamp: [['k-livro-fecha', 0.45]], chest: [['k-moedas', 0.4]], open: [['k-livro', 0.18]] };

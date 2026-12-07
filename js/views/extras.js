@@ -23,6 +23,7 @@ import { driveCard } from '../drive.js';
 
 import { segBar } from '../ui.js';
 import { px } from '../icons.js';
+import { albumBody } from '../festa.js';
 import { cienciaHtml } from '../ciencia.js';
 import { engrenagemCard } from '../engrenagem.js';
 
@@ -147,8 +148,10 @@ export function viewConquistas(ui) {
     const n = items.filter((a) => a.unlocked).length, [topo, host] = CONQ_BANNER[k] || CONQ_BANNER.outras;
     return vitrine({ k: 'c:conq:' + k, v: 'conq-' + k, title: t, sub: `${n} de ${items.length} no galpão`, topo, host, shut: isCollapsed('c:conq:' + k), body: `<div class="medals">${items.map(medal).join('')}</div>` });
   }).join('');
+  // v10.12 🃏 ÁLBUM DO ELENCO: o banner de cima (figurinhas que caem ao concluir tarefas)
+  const alb = R.neuroOn(S, 'album') ? (() => { const a = R.album(S); return vitrine({ k: 'c:conq:album', v: 'conq-album', title: '🃏 ÁLBUM DO ELENCO', sub: `${a.n} de ${a.total} figurinhas · ${a.pages.filter((p) => p[1] === p[2]).length} de ${a.pages.length} páginas`, topo: topoD('conquistas'), host: ['primo', 2, 'PRIMO e o álbum da vila'], shut: isCollapsed('c:conq:album'), body: albumBody() }); })() : '';
   return `<div class="page-title"><div><h1><em>conquistas</em>.</h1><p>O GALPÃO DOS TROFÉUS do BARRANCO BAIXO: toque num banner pra abrir.${f !== 'todas' ? ' <a href="#" data-act="cq" data-v="todas">ver todas</a>' : ''}${S.core.season?.from ? ` · <span title="As do capítulo anterior ficam guardadas">capítulo anterior: ${Object.keys(S.core.achievements || {}).length} conquistas</span>` : ''}</p></div></div>
-    ${strip}${body}`;
+    ${strip}${alb}${body}`;
 }
 
 // ───────────── PERKS AND RULES (tutorial + regras + ajustes) ─────────────

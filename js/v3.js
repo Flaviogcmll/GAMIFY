@@ -75,7 +75,7 @@ Nível ${tot.level} (${tot.title}), saldo ${tot.balance} XP. Humor: ${c.mood}, e
 Próximas tarefas:\n${q || '(nenhuma com prazo)'}`;
 }
 function drawChat(m) {
-  m.querySelector('.chat').innerHTML = chatLog.map((x) => `<div class="${x.role === 'user' ? 'me' : 'him'}">${esc(x.content)}</div>`).join('') || `<div class="him">${esc(line(R.companion(S)))}</div>`;
+  m.querySelector('.chat').innerHTML = chatLog.map((x) => `<div class="${x.role === 'user' ? 'me' : 'him'}">${esc(x.content)}</div>`).join('') || `<div class="him">${esc(R.companion(S).name)}: Fala, sô! Me conta o que tá pegando.</div>`;
   m.querySelector('.chat').scrollTop = 1e6;
 }
 function talk() {

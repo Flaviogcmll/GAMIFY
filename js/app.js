@@ -5,6 +5,7 @@ import { extendLobo } from './lobo.js';
 import { extendPagamentos, isMoney } from './pagamentos.js';
 import { extendQuebrar } from './quebrar.js';
 import { showParada } from './bau.js';
+import { festa, comboPill } from './festa.js';
 import { extendLista } from './lista.js';
 import { ateField, diasField, ligarCampos } from './campos.js';
 import { maybeFazedor, extendFazedor } from './fazedor.js';
@@ -223,6 +224,7 @@ function render() {
   flipPlay(flip);
   try { mountScenes(); } catch (err) { console.error(err); }
   deaccent(document.body);
+  try { comboPill(); } catch { /* */ } // v10.12: a chama do combo no canto
   try { porta(); } catch (err) { console.error(err); } // v10.9 UMA PORTA SÓ: no máximo 1 janela sozinha ao abrir; o resto na caixinha 📬
   try { afterRender(cur); } catch (err) { console.error(err); }
   try { afterRender4(cur); } catch (err) { console.error(err); }
@@ -360,6 +362,7 @@ A.onFeedback((fb) => {
   if (fb.boss || fb.closedBlock || (fb.task && fb.xp > 0 && (fb.xp >= 60 || ((p) => p.mini || p.star)(R.parse(fb.task))))) setTimeout(() => { fireworks(); sfx('fireworks'); }, 250);
   // 🧠 recompensa do processo (aulas 021 e 153): cada passo feito num boss mostra o dano, a recompensa longe fica perto
   if (fb.task && fb.xp > 0 && !fb.boss && R.neuroOn(S, 'proc')) { const bk = fb.task.block && S.quests.blocks.find((x) => x.id === fb.task.block), bo = bk?.group === 'bs' && S.quests.bosses.find((x) => x.block === bk.id), hp = bo && R.bossHp(S, bo); if (hp?.total && hp.left > 0) toast(`👹 Dano no boss <b>${esc(bo.text.replace(/:\s*[\d.]+\s*XP.*$/i, '').slice(0, 40))}</b>: faltam ${Math.round(hp.pct * 100)}% da vida.`, 'good'); }
+  if (fb.combo || fb.sticker) { try { festa(fb); } catch (err) { console.error(err); } } // v10.12 🎆 COMBO e 🃏 figurinha
   if (fb.sent) toast(`✉ Rodada concluída e enviada: <b>${esc(fb.task.text)}</b>. Fica aguardando retorno.`, 'good');
   if (fb.loot) setTimeout(() => { sfx('loot'); toast(`${px('chest', 16)} <b>LOOT!</b> ${esc(fb.loot.label)}${fb.loot.itemId ? ' (foi pra SACOLA)' : ''}`, 'gold'); }, 350);
   if (!fb.parada) maybeFazedor(fb); // v10.3: tarefa de estudo feita → "e o que você vai FAZER com isso?"
@@ -820,6 +823,9 @@ const ACTIONS = {
   // v10.11 (pedido do dono): adiar SEM DATA num botão claro; passa pelo setDue (custo, mosca e 1º passo, igual a qualquer adiamento)
   'adiar-sem': async (d) => { closeModal(); if (await setDue(d.id, '', { reopen: () => ACTIONS['edit-task']({ id: d.id }) })) toast('⏸ Ficou sem data. Ela mora na lista SEM DATA até você decidir.'); },
   'jump-rit': (d) => jumpRit(d.id),
+  'album-trade': () => { if (!A.albumTrade()) { sfx('error'); toast('Ainda não tem repetidas suficientes pra trocar.', 'bad'); } },
+  // v10.12 🃏 abre o ÁLBUM (banner no topo das CONQUISTAS)
+  'album-open': () => { document.querySelector('.stk-drop')?.remove(); if (isCollapsed('c:conq:album')) toggleCollapse('c:conq:album'); if (location.hash !== '#conquistas') location.hash = '#conquistas'; else render(); setTimeout(() => document.getElementById('v-conq-album')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350); },
   // v9.4 (H2): a linha única de escrever da TODAS abre o anotar rápido já com o texto (pergunta cor, dia e assunto)
 
   voz: (d) => { voz(d.k); const f = FALAS[d.k]; if (f) toast(`<b>${esc(NOMES[d.k] || '')}:</b> ${esc(f[Math.floor(Math.random() * f.length)])}`); }, // v9.0: tocar num personagem = a voz e uma fala dele
