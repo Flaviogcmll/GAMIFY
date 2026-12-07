@@ -2741,3 +2741,10 @@ form[data-form="ritual"]:has(#r-mode option[value="dom"]:checked) :is(.rp-every,
 .rot-selbar { position: sticky; top: calc(var(--stick, 0px) + 6px); z-index: 5; border-style: solid; }
 .rot-selbar b { word-break: break-word; }
 @media (max-width: 700px) { .rot-selbar { top: 6px; } }
+
+/* v10.9: botões do PRIMO em 3 grupos de 3 (TRAVEI · ORGANIZAR · DIA DIFERENTE) + MANUTENÇÃO */
+.pcmd-wrap { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 6px; }
+.pcmd-g > small { display: block; font-size: 9px; font-weight: 700; letter-spacing: .08em; color: var(--muted); margin: 0 0 3px 2px; }
+.pcmd-wrap .pcmds { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin: 0; }
+.pcmd-wrap .pcmds .btn { min-height: 46px; font-size: 10px; letter-spacing: .02em; padding: 6px 2px; white-space: nowrap; text-overflow: clip; }
+.pcmd-wrap .pcmds .btn span { font-size: 16px; }

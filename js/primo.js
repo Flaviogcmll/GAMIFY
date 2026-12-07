@@ -255,13 +255,27 @@ export function primoMood() {
   if (st.has('neblina') || st.has('fatigado') || st.has('preguica') || R.companion(S).mood === 'cansado') return 'cansado';
   return 'satisfeito';
 }
-/** v7.2: os COMANDOS moram no cartão do PRIMO. Todo comando gera uma frase dele. */
-const CMDS = [
-  ['focus', '🔥', 'FOCO', 'Fogueira de foco (pomodoro)'], ['review', '☀', 'REVISAR', 'O PRIMO revisa o dia com você: hábitos de ontem, atrasadas e a primeira de hoje'],
-  ['sos', '🆘', 'SOS', 'Travou? Começa pelo menor pedaço'], ['listas', '📝', 'LISTA', 'Lista rápida: mercado, mala, o que levar… e manda pro WhatsApp'], ['distribute', '📅', 'DISTRIBUIR', 'Dá dias novos às atrasadas e às tarefas sem prazo, pelo seu ritmo'],
-  ['trip', '✈', 'VIAGEM', 'Viagem ou visitas: congela o jogo enquanto você está fora'], ['rest-day', '🏕', 'DESCANSO', 'Doença ou dia puxado: os hábitos de hoje viram folga'],
-  ['archive-now', '🔄', 'ATUALIZAR', 'Arquiva o que já foi feito e recalcula tudo'], ['backup-download', '⬇', 'BACKUP', 'Baixa um arquivo com todos os seus dados'],
+/** v7.2: os COMANDOS moram no cartão do PRIMO. Todo comando gera uma frase dele.
+ *  v10.9 (pedido do dono: "botões do PRIMO bugados"): 3 grupos de 3, pelo momento (grade certinha, nada sobrando sozinho numa linha);
+ *  4º grupo MANUTENÇÃO (REVISAR, ATUALIZAR, BACKUP), também 3 botões. */
+const CMD_GROUPS = [
+  ['TRAVEI', [['comecar-agora', '▶', '5 MIN', 'Só começar: 5 minutos no SAPO (ou na primeira pra hoje). Vale +XP'], ['focus', '🔥', 'FOCO', 'Fogueira de foco (pomodoro)'], ['sos', '🆘', 'SOS', 'Travou? Começa pelo menor pedaço']]],
+  ['ORGANIZAR', [['plan-change', '🔀', 'PLANO', 'Mudou o plano: mexer no HOJE e no AMANHÃ de uma vez'], ['distribute', '📅', 'ESPALHAR', 'Distribuir: dá dias novos às atrasadas e às sem prazo, pelo seu ritmo'], ['listas', '📝', 'LISTA', 'Lista rápida: mercado, mala, o que levar… e manda pro WhatsApp']]],
+  ['DIA DIFERENTE', [['rest-day', '🏕', 'DESCANSO', 'Doença ou dia puxado: os hábitos de hoje viram folga'], ['trip', '✈', 'VIAGEM', 'Viagem ou visitas: congela o jogo enquanto você está fora'], ['saber', '📚', 'ME CONTA', 'Uma curiosidade verdadeira, com fonte']]],
+  ['MANUTENÇÃO', [['review', '☀', 'REVISAR', 'O PRIMO revisa o dia com você (também fica na caixinha 📬)'], ['archive-now', '🔄', 'ATUALIZAR', 'Arquiva o que já foi feito e recalcula tudo'], ['backup-download', '⬇', 'BACKUP', 'Baixa um arquivo com todos os seus dados']]],
 ];
+function cmdsHtml(trip) {
+  const btn = ([k, i, l, t]) => `<button class="btn sm ${k === 'trip' && trip ? 'pri' : ''}" data-act="pcmd" data-k="${k}" title="${esc(t)}"><span>${i}</span>${k === 'trip' && trip ? 'VOLTEI' : l}</button>`;
+  return `<div class="pcmd-wrap">${CMD_GROUPS.map(([g, list]) => `<div class="pcmd-g"><small>${g}</small><div class="pcmds">${list.map(btn).join('')}</div></div>`).join('')}</div>`;
+}
+/** ▶ 5 MIN sem tarefa escolhida: o SAPO; senão a primeira atrasada/pra hoje; senão a de prazo mais perto */
+function comecarAgora() {
+  const td = today(), ok = R.openTasks(S).filter((t) => t.st !== 'wait' && t.color !== 'black' && t.st !== 'sent');
+  const by = (a, b) => (a.due || '9').localeCompare(b.due || '9');
+  const t = ok.filter((x) => x.prio).sort(by)[0] || ok.filter((x) => x.due && x.due <= td).sort(by)[0] || ok.filter((x) => x.due).sort(by)[0];
+  if (!t) { toast('Nada com prazo pra começar. Marque um 🐸 SAPO ou anote uma tarefa.'); return; }
+  window.__comecar5?.(t.id);
+}
 const CMD_LINES = {
   listas: ['Uma coisa por linha, primo. Depois manda pro grupo.', 'Lista feita é cabeça leve.'],
   focus: ['Fogueira acesa. Eu seguro a BRASINHA, cê segura o foco.', 'Vinte e cinco minutinhos, sô. O trem não se derruba sozinho.'],
@@ -271,6 +285,9 @@ const CMD_LINES = {
   trip: ['Vai com Deus. Eu fico de olho na casa e na BRASINHA.', 'Mala pronta? A casa fica de pé, pode ir sossegado.'],
   'rest-day': ['Descanso também é obra: tijolo assenta melhor com a massa curada.', 'Hoje é dia de rede. Amanhã a gente volta pra lida.'],
   'archive-now': ['Arrumei a mesa, sô. O que tá feito foi pro ARQUIVO.', 'Mesa limpa, cabeça limpa, uai.'],
+  'comecar-agora': ['Cinco minutinhos só, sô. Começar é a parte mais difícil.', 'Bota a mão na massa. Se esquentar, continua; se não, tá valendo.'],
+  'plan-change': ['Plano mudou? Sem drama, a gente rearruma.', 'Mudou o vento, muda a vela, uai.'],
+  saber: ['Senta que lá vem curiosidade.', 'Essa eu aprendi na feira, mas tem fonte, viu?'],
   'backup-download': ['Cópia guardada. Casa de tijolo tem planta arquivada.', 'Backup feito. Lobo nenhum sopra isso aqui.'],
 };
 /** o PRIMO fala um texto pronto (sem sortear do banco) */
@@ -312,8 +329,7 @@ function body(big, compact = false) {
       ${brasLine(pet)}
       ${loboLine()}
       ${askHtml()}
-      <div class="pcmds">${CMDS.map(([k, i, l, t]) => `<button class="btn sm ${k === 'trip' && trip ? 'pri' : ''}" data-act="pcmd" data-k="${k}" title="${esc(t)}"><span>${i}</span>${k === 'trip' && trip ? 'VOLTEI' : l}</button>`).join('')}</div>
-      <div class="pcmds pcmds3"><button class="btn sm" data-act="saber" data-g="all" title="Uma curiosidade verdadeira, com fonte"><span>📚</span>ME CONTA</button><button class="btn sm" data-act="plan-change" title="Mudança de planos: mexer no HOJE e no AMANHÃ de uma vez"><span>🔀</span>MUDOU O PLANO</button></div></div></div>`; // v7.7: tudo na mesma grade
+      ${cmdsHtml(trip)}</div></div>`; // v10.9: 3 grupos de 3 + ⋯ mais
 }
 /** cartão da aba QUESTS */
 /** v8.5 (pedido do dono): imagem, fala e "PRIMO está…" presos no topo do painel da direita; o cartão (status, BRASINHA, lobo, pedido, botões) rola por baixo */
@@ -367,6 +383,7 @@ export function extendPrimo(ACTIONS) {
     'lobo-info': () => { const l = R.lobo(S), F = LOBO_FALAS[l.mood], c = l.curas; toast(`${l.ico} <b>${l.name}</b> (${esc(l.sub)}): “${esc(F[Math.floor(Math.random() * F.length)])}”<br><small>${esc(l.tip)} Curas até hoje: ${c.noite || 0} pela NOITE, ${c.antidoto || 0} pelo ANTÍDOTO.</small>`, l.st === 'lambehomi' ? 'bad' : 'gold'); },
     'ask-claim': () => { const r = PS.claimAsk(); if (r?.error) { sfx('error'); toast(esc(r.error), 'bad'); return; } sfx('chest'); confetti(40); if (document.querySelector('.modal')) rehub(); },
     // v7.2: comando do cartão do PRIMO = o comando de sempre + uma frase dele
+    'comecar-agora': () => comecarAgora(),
     pcmd: (d, e) => { const f = ACTIONS[d.k]; if (!f) return; const r = f(d, e); const L = CMD_LINES[d.k]; if (L) setTimeout(() => primoSay(L[Math.floor(Math.random() * L.length)], MOODS[primoMood()].expr), 60); return r; },
   });
 }

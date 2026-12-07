@@ -1149,7 +1149,7 @@ const APP_FEITOS = [
   'tmxb5l80cg3ey', 'tmxb5r8flnept', 'tmxb5te9kym6s', 'tmxb5x7oucuy7', 'tmxb5xn4eylp5', 'tmxb5zlz9gx5r', 'tmxb60fmd64jr', 'tmxb62cd0bw2w', 'tmxb67ui2bjyi',
   'tmxbxs00uoj7w', 'tmxc38pp15jd9', 'tmxc3d0saujgl', 'tmx9p2ve0rcq0',
   // v10.9 (economia: o dono escolheu manter 15 XP por 15 min)
-  'tmx9phcdj0m69',
+  'tmx9phcdj0m69', 'tmx9p5p3iwdz4',
 ];
 /** v9.9: todo bloco na janela BOSSES tem o boss dele (antes, mandar um bloco pra lá não fazia ele aparecer). Roda dentro de um commit. */
 function ensureBosses() {
