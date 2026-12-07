@@ -51,6 +51,7 @@ export function selPaint(pop) {
     <button class="btn sm pri" data-act="sel-done" title="Conclui todas (↩ desfaz)">✓ CONCLUIR</button>
     <button class="btn sm" data-act="sel-move" title="Leva todas pra outro bloco (os passos ↳ vão junto)">📦 MOVER</button>
     <button class="btn sm" data-act="sel-step" title="Todas viram passos ↳ de uma tarefa">↳ PASSO DE</button>
+    ${[...SEL].some((id) => S.quests.tasks.find((t) => t.id === id)?.parent) ? '<button class="btn sm" data-act="sel-unnest" title="As que são passo ↳ viram tarefas normais">↰ TAREFA</button>' : ''}
     <button class="btn sm" data-act="sel-block" title="Junta todas num bloco novo">✨ BLOCO</button>
     ${hoje ? '<button class="btn sm" data-act="sel-tomorrow" title="As de HOJE vão pra AMANHÃ (sem custo)">📅 AMANHÃ</button>' : ''}
     <button class="btn sm ghost" data-act="sel-clear" title="Tirar a seleção (Esc)">✕</button>
@@ -107,6 +108,7 @@ export function extendSelecao(ACTIONS, FORMS) {
         <label class="lbl" for="sm-d">Pra qual bloco</label><select class="inp" id="sm-d" name="dest">${destOptions('')}</select>
         <div class="actions"><button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">📦 MOVER</button></div></form>`);
     },
+    'sel-unnest': () => { const ids = [...SEL].filter((id) => S.quests.tasks.find((t) => t.id === id)?.parent); A.batch('virar tarefas', () => { for (const id of ids) A.unnestTask(id); }, `↰ ${ids.length} virou(aram) tarefa normal.`); SEL.clear(); sfx('drop'); selPaint(); },
     'sel-step': () => {
       const ids = selIds(); if (!ids.length) return;
       const opts = parentOptions(ids);

@@ -511,6 +511,16 @@ function syncLists() {
   let changed = false;
   const byId = new Map(S.quests.tasks.map((t) => [t.id, t])), blk = new Map(S.quests.blocks.map((b) => [b.id, b]));
   if (rehomeBlocks()) changed = true; // v10.7: nenhum bloco fica numa janela apagada
+  // v10.11 (bug do dono): passo aberto cuja mãe foi CONCLUÍDA, CANCELADA ou apagada não fica preso a ela (sumia junto com a mãe ou ficava recuado sozinho):
+  // sobe pra primeira mãe aberta acima dela, ou vira tarefa normal do bloco
+  for (const t of S.quests.tasks) if (t.parent && t.st !== 'done' && t.st !== 'cancel') {
+    let p = byId.get(t.parent), n = 0;
+    while (p && (p.st === 'done' || p.st === 'cancel') && n++ < 12) p = byId.get(p.parent);
+    const np = p && p.st !== 'done' && p.st !== 'cancel' ? p.id : null;
+    if (np === t.parent) continue;
+    if (np) t.parent = np; else { delete t.parent; unArrow(t); }
+    changed = true;
+  }
   // v10.4 (pedido do dono): PARADO ATÉ uma data. Chegou o dia, sai dos PARADOS sozinho e volta a aparecer (a cor volta a sair do prazo)
   for (const x of [...S.quests.blocks, ...S.quests.tasks]) if (x.ate && x.ate <= td) {
     if (x.st === 'wait') { x.st = ''; delete x.who; delete x.dep; aguardou.push({ id: x.id, text: x.title || x.text }); } // v10.7: ⏳ AGUARDANDO ATÉ: chegou o dia
@@ -893,7 +903,7 @@ export function avulsasBlock(winKey) {
   return addBlock(group, AVULSAS, win ? { win: win.id } : {})?.block?.id || null;
 }
 /** v9.5: muda uma tarefa (com os passos) pra dentro de um bloco */
-export function moveToBlock(id, blockId) { const t = T(id); if (!t || !B(blockId)) return; const r = updateTask(id, { block: blockId }); delete t.cat; if (!r?.error) commit(['quests'], () => { for (const k of S.quests.tasks.filter((x) => x.parent === t.id)) k.block = blockId; }, { noUndo: true }); return r; } // v9.9: os passos ↳ vão junto
+export function moveToBlock(id, blockId) { const t = T(id); if (!t || !B(blockId)) return; const r = updateTask(id, { block: blockId }); delete t.cat; if (!r?.error) commit(['quests'], () => { for (const k of descendants(t)) k.block = blockId; }, { noUndo: true }); return r; } // v9.9: os passos ↳ vão junto (v10.11: os passos dos passos também)
 /** v9.5 (pedido do dono): ESVAZIAR a NOTA FISCAL sem perder a conta. As compras já usadas dos meses que passaram viram UMA linha por mês
  *  (somando XP, ferro, tickets e quantas compras eram), então o saldo não muda. Forjados, o que está na SACOLA e o mês atual ficam. */
 export function compactPurchases() {
@@ -1000,6 +1010,17 @@ export function mergeBlockInto(srcId, dstId) {
 export function descendants(t) {
   const out = [], walk = (id, n) => { if (n > 12) return; for (const k of S.quests.tasks.filter((x) => x.parent === id).sort((a, b) => a.ord - b.ord)) { out.push(k); walk(k.id, n + 1); } };
   walk(t.id, 0); return out;
+}
+/** v10.11: tira a ↳ do começo do texto (a tarefa deixou de ser passo) ou põe (virou passo) */
+const unArrow = (x) => { x.text = String(x.text || '').replace(/^\s*(↳|>)\s*/, ''); };
+const arrow = (x) => { if (!/^\s*(↳|>)/.test(x.text)) x.text = '↳ ' + String(x.text || '').replace(/^\s*⚔\s*/, ''); };
+/** v10.11 (pedido do dono): o passo deixa de ser passo. Sobe um nível (vira passo da avó, se tiver) ou vira tarefa normal do bloco. Os passos DELE vão junto. */
+export function unnestTask(id) {
+  const t = T(id); if (!t?.parent) return { error: 'Ela já é uma tarefa normal.' };
+  return commit(['quests'], () => {
+    const gp = T(t.parent)?.parent;
+    if (gp && T(gp)) t.parent = gp; else { delete t.parent; unArrow(t); }
+  });
 }
 export function nestTask(id, parentId) {
   const t = T(id), p = T(parentId);
@@ -1670,11 +1691,14 @@ export function dropTask(id, { area, block, before }) {
       if (area === 'wait') { if (R.isOpen(t)) t.st = 'wait'; }
       else { if (t.st === 'wait') { t.st = ''; delete t.who; delete t.dep; } t.due = nd; }
     }
-    const moving = [t, ...S.quests.tasks.filter((k) => k.parent === t.id).sort((a, b) => a.ord - b.ord)];
+    const moving = [t, ...descendants(t)]; // v10.11: leva os passos dos passos também (antes só os diretos)
     const target = before ? T(before) : null;
     if (target && moving.includes(target)) return;
     for (const k of moving) { k.area = block ? 'block' : area; if (block) k.block = block; else delete k.block; }
-    if (t.parent && (!block || T(t.parent)?.block !== block)) delete t.parent;
+    // v10.11 (bug do dono: não dava pra desfazer um passo): quem é solto ANTES de uma tarefa vira IRMÃ dela.
+    // Antes de uma tarefa normal (ou no fim do bloco) = tarefa normal; antes de um passo = passo da mesma mãe.
+    const np = block && target && target.block === block && target.parent && T(target.parent) && !moving.includes(T(target.parent)) ? target.parent : null;
+    if (np) { if (t.parent !== np) { t.parent = np; arrow(t); } } else if (t.parent) { delete t.parent; unArrow(t); }
     const dest = S.quests.tasks.filter((k) => !moving.includes(k) && (block ? k.block === block : !k.block && k.area === area)).sort((a, b) => a.ord - b.ord);
     const i = target ? dest.indexOf(target) : dest.length;
     const lo = i > 0 ? dest[i - 1].ord : (dest[0]?.ord ?? 1) - 1, hi = i < dest.length ? dest[i].ord : lo + moving.length + 1;
