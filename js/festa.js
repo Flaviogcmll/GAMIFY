@@ -8,6 +8,7 @@ import { esc } from './util.js';
 import { fig, NOMES } from './elenco.js';
 import { sfxCombo, sfxSticker, sfx } from './audio.js';
 import { fireworks } from './fx.js';
+import { openModal } from './ui.js';
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -72,7 +73,7 @@ export function albumBody() {
     const pg = a.pages[i], done = pg[1] === k;
     const slots = Array.from({ length: k }, (_, j) => {
       const id = `${nome}:${j + 1}`, g = a.got[id], rare = R.stickerRare(id);
-      return g ? `<div class="stk ${rare ? 'rare' : ''} ${g.shiny ? 'shiny' : ''}" title="${esc(NOMES[nome] || nome)} ${j + 1} · ${g.shiny ? 'BRILHANTE' : rare ? 'RARA' : 'COMUM'}${g.n > 1 ? ` · tem ${g.n}` : ''}">${fig(nome, j + 1, '', '')}${g.n > 1 ? `<em>×${g.n}</em>` : ''}</div>`
+      return g ? `<div class="stk ${rare ? 'rare' : ''} ${g.shiny ? 'shiny' : ''}" data-act="stk-zoom" data-s="${id}" role="button" tabindex="0" title="${esc(NOMES[nome] || nome)} ${j + 1} · ${g.shiny ? 'BRILHANTE' : rare ? 'RARA' : 'COMUM'}${g.n > 1 ? ` · tem ${g.n}` : ''} · toque pra ver grande">${fig(nome, j + 1, '', '')}${g.n > 1 ? `<em>×${g.n}</em>` : ''}</div>`
         : `<div class="stk off ${rare ? 'rare' : ''}" title="Ainda não tem${rare ? ' (RARA)' : ''}">${fig(nome, j + 1, 'sil', '')}<em>?</em></div>`;
     }).join('');
     return `<div class="alb-pg ${done ? 'done' : ''}"><h3>${esc(NOMES[nome] || nome)} <span class="meta">${pg[1]}/${k}${done ? ' ✓' : ''}</span></h3><div class="alb-slots">${slots}</div></div>`;
@@ -82,4 +83,16 @@ export function albumBody() {
   return `<p class="meta alb-how">Concluir tarefa às vezes solta uma figurinha (o COMBO aumenta a chance; até ${R.ALBUM_DAY_MAX} por dia). Página completa: +${R.ALBUM_PAGE_XP} XP e 1 🎟. Álbum completo: +${R.ALBUM_FULL_XP} XP e 3 🎟. ✨ brilhante nova: +${R.ALBUM_SHINY_XP} XP.</p>
     <div class="alb-sum"><b>${a.n}/${a.total}</b> figurinhas · ${a.pages.filter((p) => p[1] === p[2]).length}/${a.pages.length} páginas · ✨ ${shiny} brilhante${shiny === 1 ? '' : 's'} ${troca}</div>
     <div class="alb">${pages}</div>`;
+}
+
+/** v10.13 (pedido do dono: "consigo abrir a figurinha pra ver melhor?"): a figurinha grande, com nome, raridade e quantas você tem */
+export function stickerZoom(id) {
+  const a = R.album(S), g = a.got[id]; if (!g) return;
+  const [nome, pose] = id.split(':'), rare = R.stickerRare(id), pg = R.ALBUM_PAGES.find((x) => x[0] === nome);
+  const first = (S.core.album?.log || []).find((x) => x.s === id);
+  sfxSticker(rare || g.shiny);
+  openModal(`<div class="stk-zoom"><div class="stk big ${rare ? 'rare' : ''} ${g.shiny ? 'shiny' : ''}">${fig(nome, +pose, '', NOMES[nome] || '', true, 4)}</div>
+    <h2>${esc(NOMES[nome] || nome)} <small class="meta">${pose}/${pg?.[1] || '?'}</small></h2>
+    <p class="meta">${g.shiny ? '✨ BRILHANTE' : rare ? '💎 RARA' : 'COMUM'}${g.n > 1 ? ` · você tem ${g.n} (${g.n - 1} repetida${g.n > 2 ? 's' : ''})` : ''}${first?.d ? ` · primeira em ${first.d.slice(8, 10)}/${first.d.slice(5, 7)}` : ''}</p>
+    <div class="actions" style="justify-content:center"><button class="btn pri" data-close>FECHAR</button></div></div>`);
 }

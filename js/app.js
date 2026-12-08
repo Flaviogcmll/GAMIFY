@@ -2,10 +2,10 @@
 import { extendOrganiza, moveOptions, destBlock } from './organiza.js';
 import { porta, openInbox, inboxBtn } from './porta.js';
 import { extendLobo } from './lobo.js';
-import { extendPagamentos, isMoney } from './pagamentos.js';
+import { extendPagamentos, isMoney, valorField, askCarteira } from './pagamentos.js';
 import { extendQuebrar } from './quebrar.js';
 import { showParada } from './bau.js';
-import { festa, comboPill } from './festa.js';
+import { festa, comboPill, stickerZoom } from './festa.js';
 import { extendLista } from './lista.js';
 import { ateField, diasField, ligarCampos } from './campos.js';
 import { maybeFazedor, extendFazedor } from './fazedor.js';
@@ -19,7 +19,7 @@ import * as A from './actions.js';
 import * as R from './rules.js';
 import { esc, today, addDays, weekday, fmtDM, fmtN, uid, DOW, diffDays, lightNow } from './util.js';
 
-import { openModal, closeModal, ask, toast, modalOpen, segBar } from './ui.js';
+import { openModal, closeModal, ask, toast, modalOpen, segBar, toggleRitSteps } from './ui.js';
 
 import { px } from './icons.js';
 
@@ -34,7 +34,7 @@ import { viewAgenda } from './views/agenda.js';
 
 import { viewShop, mmss } from './views/shop.js';
 
-import { viewConquistas, viewRegras } from './views/extras.js';
+import { viewConquistas, viewRegras, conqCatOf } from './views/extras.js';
 
 
 import { sceneBanner, mountScenes, extend, viewArquivo3, chapterCard, isCollapsed, toggleCollapse } from './v3.js';
@@ -353,6 +353,7 @@ function welcome() {
 A.onFeedback((fb) => {
   driveSoon(render);
   if (S._autoStar) { const t = S._autoStar; S._autoStar = null; setTimeout(() => toast(`⭐ <b>${esc(String(t.text).replace(/^(↳|>)\s*/, '').slice(0, 50))}</b> foi adiada ${t.rs}x: virou CHATA (vale x2). Tirar: abra a tarefa e desmarque a ⭐.`, 'gold'), 400); } // v10.7
+  if (fb.task?.st === 'done' && fb.task.valor?.v) askCarteira(fb.task); // v10.13: entrou dinheiro? a EVE LÃ pergunta se lança na CARTEIRA
   try { vilaReage(fb); } catch (err) { console.error(err); } // v9.9: a vila reage ao que você fez // v8.3: toda mudança vai pro Drive uns segundos depois (o celular não perde mais o que foi feito)
   // 🧠 dopamina sob controle: tarefa fácil (menos de 20 XP, sem ⭐ ⚔) ganha só o "tic"; o número voando e os fogos ficam pro que custou
   const easy = R.neuroOn(S, 'calm') && fb.task && fb.xp < 20 && !((p) => p.mini || p.star)(R.parse(fb.task));
@@ -375,7 +376,7 @@ A.onFeedback((fb) => {
   if (fb.autoSleep) { sfx('buy'); toast(`😴 Passou da hora e você ainda tá aqui: a loja comprou <b>DORMIR ATÉ TARDE</b> (−${fmtN(fb.autoSleep)} XP)${R.totals(S).balance < 0 ? '. Saldo negativo: você tá devendo' : ''}.`, 'bad'); fb.bought = null; }
   if (fb.bought) { sfx('buy'); toast(`🛒 <b>${esc(fb.bought)}</b>${fb.bag ? ' foi pra SACOLA. Use quando for aproveitar.' : ''}`, 'gold'); }
   if (fb.using) { sfx('xp'); toast(`⏱ <b>${esc(fb.using.item)}</b>: aproveite sem culpa.`, 'gold'); }
-  for (const a of fb.achievements || []) { toast(`🏆 CONQUISTA: <b>${esc(a.name)}</b>${a.xp ? ` · +${a.xp} XP` : ''}`, 'gold'); sfx('chest'); }
+  for (const a of fb.achievements || []) { toast(`🏆 CONQUISTA: <b>${esc(a.name)}</b>${a.xp ? ` · +${a.xp} XP` : ''}${a.desc ? `<br><small>${esc(a.desc)}</small>` : ''}${a.key ? ` <button class="btn sm" data-act="conq-ver" data-k="${esc(a.key)}">VER</button>` : ''}`, 'gold'); sfx('chest'); } // v10.13 (pedido do dono): o aviso diz O QUE é o troféu e leva até ele
   if (fb.msg) toast(esc(fb.msg));
   if (fb.voltouCiclo?.length) { toast(`🔁 Voltou pra você (vai e volta): <b>${esc(fb.voltouCiclo.map((x) => x.text.replace(/\s*\(\d+\s*XP\)/i, '')).join(' · ').slice(0, 140))}</b> · prazo hoje, sem custo.`, 'gold'); sfx('ready'); }
   if (fb.aguardou?.length) { toast(`⏳ Parou de aguardar (chegou a data): <b>${esc(fb.aguardou.map((x) => R.blockName({ title: x.text })).join(' · ').slice(0, 140))}</b>. Voltou pra fila.`, 'gold'); sfx('ready'); } // v10.7 (pedido do dono)
@@ -463,7 +464,7 @@ function editTask(id) {
     <label class="lbl" for="t-due">📅 Prazo <span class="meta">· ⏰ horário opcional (aparece no MEU DIA)</span></label><div class="row"><input class="inp" type="date" id="t-due" name="due" value="${t.due || ''}" style="width:auto"><input class="inp" type="time" name="at" value="${esc(t.at || '')}" style="width:auto" aria-label="Horário">
       ${quickDue(td)}
       ${t.due ? `<span class="minfo" title="${t.due < td ? `Atrasada: concluir agora paga ${Math.round(Math.max(R.C.LATE_MIN, 1 - R.C.LATE_DAY * diffDays(t.due, td)) * 100)}% do XP. ` : ''}Empurrar o prazo custa ${A.reschedBase({ ...t, due: '0' }, '9')} XP${A.freeResched() ? ' (a 1ª da semana é grátis)' : ''}. Antecipar é de graça.">${t.due < td ? '⏰' : 'ⓘ'}${t.rs ? ` remarcada ${t.rs}x` : ''}</span>` : ''}${t.due && R.isOpen(t) ? `<button type="button" class="btn sm adiar-sem" data-act="adiar-sem" data-id="${id}" title="Tira a data e deixa pra depois. Conta como adiar: custa XP, junta mosca e pede o 1º passo">⏸ ADIAR SEM DATA</button>` : ''}</div>
-    <label class="lbl">Marcadores <span class="meta">· toque pra ligar</span></label><div class="mkrow">${mkb('prio', t.prio, '🐸', 'SAPO', 'A que importa: sobe pro topo da fila e o PRIMO cobra ela primeiro')}${mkb('star', p.star, '⭐', 'CHATA', 'Tarefa que você vive adiando: vale x2 (2 adiamentos e ela vira chata sozinha)')}${mkb('quick', p.quick, '⚡', '15 MIN', 'Menos de 15 min: sobe pro topo do bloco e aparece no ⚡ PEGAR NO TRANCO do MEU DIA')}${mkb('home', p.home, '🛡', 'CASA', 'Casa e família: vale mais')}${mkb('money', p.money, '$', 'DINHEIRO', 'Traz dinheiro: vale x1,5')}${mkb('mini', p.mini, '⚔', 'MINI-BOSS', 'Uma vitória no meio do caminho: vale mais XP, solta fogos e dá o BAÚ NA PARADA')}</div></div>
+    <label class="lbl">Marcadores <span class="meta">· toque pra ligar</span></label><div class="mkrow">${mkb('prio', t.prio, '🐸', 'SAPO', 'A que importa: sobe pro topo da fila e o PRIMO cobra ela primeiro')}${mkb('star', p.star, '⭐', 'CHATA', 'Tarefa que você vive adiando: vale x2 (2 adiamentos e ela vira chata sozinha)')}${mkb('quick', p.quick, '⚡', '15 MIN', 'Menos de 15 min: sobe pro topo do bloco e aparece no ⚡ PEGAR NO TRANCO do MEU DIA')}${mkb('home', p.home, '🛡', 'CASA', 'Casa e família: vale mais')}${mkb('money', p.money, '$', 'DINHEIRO', 'Traz dinheiro: vale x1,5')}${mkb('mini', p.mini, '⚔', 'MINI-BOSS', 'Uma vitória no meio do caminho: vale mais XP, solta fogos e dá o BAÚ NA PARADA')}</div>${valorField(t, p.money)}</div>
     ${waitBox(t)}
     ${R.isOpen(t) ? ateField(t, color, 'ela') : ''}
     ${R.reschedLocked(S, t) && R.isOpen(t) ? `<div class="boxlock"><b>🔒 Já remarcada ${t.rs}x.</b> Pra empurrar de novo, marque um horário e quanto tempo (time box). Ou cancele: se não vale fazer, tudo bem.
@@ -505,7 +506,7 @@ function editBlock(id) {
       <div><label class="lbl">Cor</label>${swatches(color, R.blockDue(S, b))}</div></div>
     <label class="lbl" for="b-due">📅 Prazo final <span class="meta">· só do bloco (as subtarefas têm o prazo delas)</span></label><div class="row"><input class="inp" type="date" id="b-due" name="due" value="${b.due || ''}" style="width:auto">
       ${quickDue(td)}</div>
-    <label class="lbl">Marcadores <span class="meta">· toque pra ligar</span></label><div class="mkrow">${mkb('prio', !!b.prio, '🐸', 'SAPO', 'O bloco que importa agora: o PRIMO cobra ele primeiro')}${mkb('star', p.star, '⭐', 'CHATO', 'O bloco que você vive adiando')}${mkb('home', p.home, '🛡', 'CASA', 'Casa e família')}${mkb('money', p.money || R.projectValue(b.title) > 0, '$', 'DINHEIRO', 'Mexe com dinheiro: ganha o 💰 PAGAMENTOS (quanto entrou e quanto falta)')}${mkb('goal', p.goal, '🎯', 'META', 'Uma meta grande (vale mais XP)')}</div></div>
+    <label class="lbl">Marcadores <span class="meta">· toque pra ligar</span></label><div class="mkrow">${mkb('prio', !!b.prio, '🐸', 'SAPO', 'O bloco que importa agora: o PRIMO cobra ele primeiro')}${mkb('star', p.star, '⭐', 'CHATO', 'O bloco que você vive adiando')}${mkb('home', p.home, '🛡', 'CASA', 'Casa e família')}${mkb('money', p.money || R.projectValue(b.title) > 0, '$', 'DINHEIRO', 'Mexe com dinheiro: ganha o 💰 PAGAMENTOS (quanto entrou e quanto falta)')}${mkb('goal', p.goal, '🎯', 'META', 'Uma meta grande (vale mais XP)')}</div><p class="meta valor-box" ${p.money || R.projectValue(b.title) > 0 ? '' : 'hidden'} style="margin:6px 0 0">💰 O valor do bloco, o que já entrou e o que falta ficam em <b>💰 PAGAMENTOS</b> (botão aqui embaixo${isMoney(b) ? '' : ', aparece depois de SALVAR'}). Valor de uma tarefa só: ligue o $ na janela dela.</p></div>
     ${b.st !== 'done' ? waitBox(b) : ''}
     ${b.st !== 'done' ? ateField(b, color, 'ele') : ''}
     ${mais(`${[xpFix && `${xpFix} XP fixo`].filter(Boolean).join(' · ')}`, `
@@ -553,6 +554,7 @@ function editRitual(id) {
       <div class="rp-dom" style="width:120px"><label class="lbl" for="r-dom">Dias do mês</label><input class="inp" id="r-dom" name="dom" placeholder="5, 15" value="${esc((r.doms || (r.dom ? [r.dom] : [5])).join(', '))}"></div></div>
     <div class="row wd-pick" title="Escolha os dias (vale quando REPETE = DIAS DA SEMANA)">${['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'].map((n, i) => `<label class="btn sm ghost"><input type="checkbox" name="wd" value="${i}" ${r.wd?.includes(i) ? 'checked' : ''}> ${n}</label>`).join('')}</div>
     <label class="lbl" for="r-plan">📅 Vou fazer em <span class="meta">· opcional: o dia que você escolheu (aparece na AGENDA)</span></label><div class="row"><input class="inp" id="r-plan" name="plan" type="date" value="${(id && R.ritualPlan(r)) || ''}" style="width:auto">${[['HOJE', td], ['AMANHÃ', addDays(td, 1)], ['+7', addDays(td, 7)], ['SEM', '']].map(([n, d]) => `<button type="button" class="pill" data-act="set-field" data-name="plan" data-v="${d}"><span>${n}</span></button>`).join('')}</div>
+    <label class="lbl" for="r-steps">🪜 Passos <span class="meta">· opcional, um por linha · zeram toda vez que você faz o ritual</span></label><textarea class="inp" id="r-steps" name="steps" rows="${Math.min(6, Math.max(2, (r.steps?.length || 0) + 1))}" placeholder="ex.: banheiro&#10;cozinha&#10;quarto">${esc((r.steps || []).map((x) => x.text).join('\n'))}</textarea>
     <label class="lbl">Marcadores <span class="meta">· toque pra ligar</span></label><div class="mkrow">${mkb('prio', r.prio, '🐸', 'SAPO', 'O ritual que importa: o PRIMO cobra ele primeiro')}${mkb('star', r.star, '⭐', 'CHATO', 'O ritual que você vive adiando')}${mkb('quick', r.quick, '⚡', '15 MIN', 'Rapidinho: menos de 15 minutos')}${mkb('home', r.home, '🛡', 'CASA', 'Casa e família')}${mkb('money', r.money, '$', 'DINHEIRO', 'Mexe com dinheiro')}${mkb('goal', r.goal, '🎯', 'META', 'Faz parte de uma meta grande')}</div></div>
     ${mais(r.notes ? '📝 tem nota' : '', `
     <label class="lbl" for="r-last">Última vez</label><input class="inp" id="r-last" name="last" type="date" value="${r.last || ''}" style="width:auto">
@@ -825,6 +827,8 @@ const ACTIONS = {
   'jump-rit': (d) => jumpRit(d.id),
   'album-trade': () => { if (!A.albumTrade()) { sfx('error'); toast('Ainda não tem repetidas suficientes pra trocar.', 'bad'); } },
   // v10.12 🃏 abre o ÁLBUM (banner no topo das CONQUISTAS)
+  'conq-ver': (d) => { const c = conqCatOf(d.k); if (c && isCollapsed('c:conq:' + c)) toggleCollapse('c:conq:' + c); if (location.hash !== '#conquistas') location.hash = '#conquistas'; else render(); setTimeout(() => glow(`[data-ach="${CSS.escape(d.k)}"]`), 450); },
+  'stk-zoom': (d) => stickerZoom(d.s),
   'album-open': () => { document.querySelector('.stk-drop')?.remove(); if (isCollapsed('c:conq:album')) toggleCollapse('c:conq:album'); if (location.hash !== '#conquistas') location.hash = '#conquistas'; else render(); setTimeout(() => document.getElementById('v-conq-album')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350); },
   // v9.4 (H2): a linha única de escrever da TODAS abre o anotar rápido já com o texto (pergunta cor, dia e assunto)
 
@@ -844,6 +848,8 @@ const ACTIONS = {
   'tl-week': (d) => { ui.tlWeek = +d.dir === 0 ? 0 : (ui.tlWeek || 0) + +d.dir; render(); },
   'ag-filter': (d) => { ui.agB = d.b; render(); },
   'ritual-done': (d, e) => { A.ritualDone(d.id, at(e)); },
+  'rit-step': (d) => { A.ritualStep(d.id, d.s); sfx('tab'); }, // v10.13: passos do ritual
+  'rit-steps': (d) => { toggleRitSteps(d.id); sfx('tab'); render(); },
   'ritual-undo': (d) => A.ritualUndo(d.id),
   'edit-ritual': (d) => editRitual(d.id),
   'ritual-plan': (d) => {
@@ -1104,6 +1110,7 @@ const FORMS = {
     waitPatch(t, f, col, patch);
     if (f.querySelector('[name=dias]')) { const ds = [...f.querySelectorAll('[name=dias]:checked')].map((x) => x.value); patch.dias = ds.length ? ds : undefined; } // v10.4: vários dias no MEU DIA
     if (f.pin) patch.pin = f.pin.value || undefined;
+    if (f.valor) { const v = +String(f.valor.value).replace(/\./g, '').replace(',', '.') || 0; patch.valor = mk.money && v > 0 ? { v, dir: f.querySelector('[name=valdir]:checked')?.value === 'out' ? 'out' : 'in', ...(t.valor?.lanc ? { lanc: t.valor.lanc } : {}) } : undefined; } // v10.13: 💰 valor
     // v9.1: o prazo passa pelo caminho único de remarcar (remarcar.js): ele resolve bloco, time box e custo numa janela só
     if (f.cat && (f.cat.value || '') !== (t.cat || '')) A.setCat(t.id, f.cat.value); // v9.4: assunto
     const { due, box, ...rest } = patch;
@@ -1151,7 +1158,7 @@ const FORMS = {
     else if (st !== 'pause' && R.bossPaused(b)) A.resumeBoss(b.id);
     closeModal();
   },
-  ritual: (f) => { A.saveRitual({ id: f.dataset.id, type: f.type.value, name: f.name.value, mode: f.mode.value, every: f.every.value, dom: f.dom.value, wd: [...f.querySelectorAll('[name=wd]:checked')].map((x) => x.value), last: f.last.value, plan: f.plan.value, notes: f.notes.value, marks: Object.fromEntries(A.RIT_MARKS.map((k) => [k, !!f[k]?.checked])) }); closeModal(); },
+  ritual: (f) => { A.saveRitual({ id: f.dataset.id, type: f.type.value, name: f.name.value, mode: f.mode.value, every: f.every.value, dom: f.dom.value, wd: [...f.querySelectorAll('[name=wd]:checked')].map((x) => x.value), last: f.last.value, plan: f.plan.value, notes: f.notes.value, marks: Object.fromEntries(A.RIT_MARKS.map((k) => [k, !!f[k]?.checked])), steps: f.steps ? f.steps.value.split('\n') : undefined }); closeModal(); },
   'ritual-plan': (f) => { A.planRitual(f.dataset.id, f.plan.value || null); closeModal(); sfx('tab'); },
   item: (f) => {
     const k = f.dataset.kind;

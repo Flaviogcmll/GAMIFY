@@ -17,8 +17,9 @@ export const ateField = (x, cor, quem = 'ela') => `<div class="ate-box" data-que
 const diaChip = (d) => `<span class="chip dia-chip"><input type="checkbox" name="dias" value="${esc(d)}" checked hidden>${fmtDM(d)} <button type="button" class="dia-rm" aria-label="Tirar ${fmtDM(d)}" title="Tirar este dia">×</button></span>`;
 export function diasField(t) {
   const td = today(), sel = (t.dias || []).filter((d) => d >= td).sort();
-  return `<label class="lbl">📅 Aparece no MEU DIA em <span class="meta">· além do dia do prazo (tarefa de vários dias)</span></label>
-  <div class="dias-box"><span class="dias-sel">${sel.map(diaChip).join('') || '<span class="meta dias-vazio">só no dia do prazo</span>'}</span>
+  // v10.13 (pedido do dono: "o texto do APARECE NO MEU DIA EM tá estranho"): texto direto, tudo alinhado à esquerda numa linha só
+  return `<label class="lbl">📅 Trabalhar nela também em</label><p class="meta dias-hint">Ela aparece no MEU DIA desses dias, além do dia do prazo (o prazo não muda).</p>
+  <div class="dias-box"><span class="dias-sel">${sel.map(diaChip).join('') || '<span class="meta dias-vazio">nenhum dia a mais</span>'}</span>
   <span class="row" style="gap:6px"><input class="inp dias-new" type="date" min="${td}" style="width:auto" aria-label="Escolher mais um dia"><button type="button" class="btn sm ghost dias-add" title="Escolha a data e toque aqui (ou só escolha a data)">＋ DIA</button></span></div>`;
 }
 function addDia(f, d) {
@@ -36,13 +37,14 @@ export function ligarCampos() {
   document.addEventListener('change', (e) => {
     const f = e.target.form; if (!f) return;
     if (e.target.name === 'color') { const box = f.querySelector('.ate-box'); if (box) { box.hidden = e.target.value !== 'black' && e.target.value !== 'wait'; box.querySelector('.lbl').innerHTML = ateLbl(e.target.value, box.dataset.quem); } }
+    if (e.target.name === 'money') { const vb = f.querySelector('.valor-box'); if (vb) vb.hidden = !e.target.checked; } // v10.13: 💰 valor aparece com o marcador $
     if (e.target.name === 'cycle') { const vb = f.querySelector('.volta-box'); if (vb) vb.hidden = !e.target.checked; } // v10.7 🔁 volta sozinha
     if (e.target.name === 'ate') f.querySelector('.ate-sem')?.classList.toggle('on', !e.target.value);
     if (e.target.matches?.('.dias-new') && e.target.value) { addDia(f, e.target.value); e.target.value = ''; }
   });
   document.addEventListener('click', (e) => {
     const sem = e.target.closest?.('.ate-sem'); if (sem) { const i = sem.form?.querySelector('[name=ate]'); if (i) i.value = ''; sem.classList.add('on'); return; }
-    const rm = e.target.closest?.('.dia-rm'); if (rm) { const s = rm.closest('.dias-sel'); rm.closest('.dia-chip').remove(); if (s && !s.querySelector('.dia-chip')) s.innerHTML = '<span class="meta dias-vazio">só no dia do prazo</span>'; return; }
+    const rm = e.target.closest?.('.dia-rm'); if (rm) { const s = rm.closest('.dias-sel'); rm.closest('.dia-chip').remove(); if (s && !s.querySelector('.dia-chip')) s.innerHTML = '<span class="meta dias-vazio">nenhum dia a mais</span>'; return; }
     const add = e.target.closest?.('.dias-add'); if (add) { const i = add.form?.querySelector('.dias-new'); if (i?.value) { addDia(add.form, i.value); i.value = ''; } else { try { i?.showPicker(); } catch { i?.focus(); } } }
   });
 }

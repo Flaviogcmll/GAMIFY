@@ -11,6 +11,22 @@ import { quem, sorte } from './elenco.js';
 
 /** é bloco de dinheiro? ($ no título, valor no título, ou já tem pagamento anotado) */
 export const isMoney = (b) => !!b && (R.parse(b).money || R.projectValue(b.title) > 0 || !!b.pay);
+/** v10.13 (pedido do dono: "o marcador DINHEIRO não guarda nenhuma informação, nem o valor"): 💰 VALOR na tarefa.
+ *  t.valor = { v, dir: 'in' | 'out', lanc? } · aparece quando o marcador $ está ligado; na linha vira um chip; ao concluir uma
+ *  que ENTRA, a EVE LÃ pergunta se lança na CARTEIRA (lanc = data em que lançou, pra não lançar duas vezes). */
+export const valorField = (t, on) => `<div class="valor-box" ${on ? '' : 'hidden'}><label class="lbl" for="t-valor">💰 Valor <span class="meta">· quanto entra ou sai com ela</span></label>
+  <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><input class="inp" id="t-valor" name="valor" type="number" min="0" step="any" inputmode="decimal" value="${t.valor?.v || ''}" placeholder="ex.: 900" style="width:130px">
+  <label class="pill"><input type="radio" name="valdir" value="in" ${t.valor?.dir !== 'out' ? 'checked' : ''}><span>⬆ ENTRA</span></label><label class="pill"><input type="radio" name="valdir" value="out" ${t.valor?.dir === 'out' ? 'checked' : ''}><span>⬇ SAI</span></label>${t.valor?.lanc ? `<small class="meta">✓ lançado na CARTEIRA em ${fmtDM(t.valor.lanc)}</small>` : ''}</div></div>`;
+/** concluiu uma tarefa que ENTRA dinheiro e ainda não lançou: pergunta se lança na CARTEIRA */
+export function askCarteira(t) {
+  if (!t?.valor?.v || t.valor.dir === 'out' || t.valor.lanc || !R.parse(t).money) return;
+  setTimeout(() => {
+    if (document.querySelector('.overlay')) return;
+    openModal(`${quem('eve-la', 1, sorte(['Entrou dinheiro? Bora anotar antes que vire fumaça.', 'Dinheiro na mão, anotado no caderninho.']))}<h2>💰 Lançar na CARTEIRA?</h2>
+      <p class="muted">"<b>${esc(String(t.text).replace(/^\s*(↳|>)\s*/, ''))}</b>" está feita e vale <b>$ ${fmtN(t.valor.v)}</b>. Quer lançar esse valor como recebido hoje na CARTEIRA da FEIRA?</p>
+      <div class="actions"><button type="button" class="btn" data-close>AGORA NÃO</button><button type="button" class="btn pri" data-act="valor-lanc" data-id="${t.id}">LANÇAR $ ${fmtN(t.valor.v)}</button></div>`);
+  }, 700);
+}
 /** v10.1 (pedido do dono: "tem pagamento que é MENSAL, tipo o da Fabiana"): bloco com "/ MES" no título (ex. "1900$ / MES DIA 05") é mensal */
 export const isMonthly = (b) => /\/\s*M[EÊ]S/i.test(b?.title || '');
 const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -57,6 +73,7 @@ const redraw = (id) => { const m = document.querySelector('.modal .pay-box'); co
 
 export function extendPagamentos(ACTIONS) {
   Object.assign(ACTIONS, {
+    'valor-lanc': (d) => { const t = S.quests.tasks.find((x) => x.id === d.id); if (!t?.valor?.v) return; A.addGold({ date: today(), from: String(t.text).replace(/^\s*(↳|>)\s*/, ''), amount: t.valor.v }); A.updateTask(t.id, { valor: { ...t.valor, lanc: today() } }); closeModal(); sfx('coin'); toast(`💰 $ ${fmtN(t.valor.v)} na CARTEIRA.`, 'gold'); },
     'pay-open': (d) => { closeModal(); setTimeout(() => openPay(d.id), 30); },
     'pay-total': (d) => { const v = +document.getElementById('pay-total')?.value || 0; A.payTotal(d.id, v); sfx('tab'); redraw(d.id); },
     'pay-add': (d) => {
