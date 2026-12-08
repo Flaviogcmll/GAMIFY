@@ -38,7 +38,9 @@ function choose(html, buttons) {
  */
 /** v10.9 ANTI-ADIAR (pedido do dono): adiar uma tarefa pede o MENOR passo (vira ↳ com o prazo novo). Quando NÃO pergunta:
  *  tarefa que já é passo, ⚡ rápida, prazo posto hoje (mudar no mesmo dia não é adiar), sem bloco, ou `quick` (empurrar várias de uma vez). */
-const openKids = (t) => S.quests.tasks.filter((x) => x.parent === t.id && R.isOpen(x));
+const openKids = (t) => A.descendants(t).filter((x) => R.isOpen(x)); // v10.13: todos os passos abertos (passo do passo também)
+/** quantos níveis abaixo da tarefa adiada o passo está (pra recuar na lista) */
+const depth = (k, t) => { let n = 0, y = k; while (y?.parent && y.parent !== t.id && n < 6) { y = S.quests.tasks.find((x) => x.id === y.parent); n++; } return n; };
 function wantsStep(t, due, quick) {
   if (quick || !t.due || (due && due <= t.due) || !R.isOpen(t) || !t.block || t.parent || /^\s*↳/.test(t.text) || R.parse(t).quick || t.dueSet === today()) return false;
   return R.neuroOn(S, 'passo');
@@ -102,7 +104,7 @@ export async function setDue(id, due, { extra = {}, reopen, quick = false } = {}
     // v10.10 (pedido do dono): um campo por passo, ＋ (ou Enter) abre o próximo, e cada passo deixa o adiar mais barato (−25%, até 25%)
     const pr = choose(`${quem(many ? 'primo' : 'frog-lipe', 2, fala)}<h2>🪜 ${n}ª vez adiando</h2>
       <p class="muted">"<b>${esc(clean(t))}</b>" ${due ? `vai pra <b>${dayTxt(due)}</b>` : 'fica <b>sem data</b>'}. Antes, escreva o <b>menor passo</b> dela (dá pra fazer em 5 min). Cada passo vira um ↳ ${due ? 'com o prazo novo' : '(sem data, igual a ela)'}${cost0 ? ' e deixa o adiar mais barato' : ''}.</p>
-      ${kids.length ? `<p class="meta">Passos que ela já tem: ${kids.slice(0, 3).map((k) => '<b>' + esc(clean(k)) + '</b>').join(' · ')}${kids.length > 3 ? '…' : ''}</p>` : ''}
+      ${kids.length ? `<div class="rs-old"><small class="meta">Passos que ela já tem (${kids.length}) <span>· vão junto pro dia novo, sem pagar</span></small>${kids.slice(0, 12).map((k) => `<span class="rs-old-i" style="--dep:${Math.min(3, depth(k, t))}">↳ ${esc(clean(k))}${k.due ? ` <small class="meta">${dayTxt(k.due)}</small>` : ''}</span>`).join('')}${kids.length > 12 ? `<small class="meta">+${kids.length - 12}</small>` : ''}</div>` : ''}
       <label class="lbl">Passos <small class="meta">(Enter confirma e abre o próximo)</small></label>
       <div class="rs-steps"><div class="rs-step"><span>↳</span><input class="inp" data-rs-step maxlength="120" ${kids.length ? '' : 'required'} placeholder="${kids.length ? 'outro passo (opcional)' : 'ex.: abrir o arquivo e ler a 1ª página'}"></div></div>
       <button type="button" class="btn sm ghost rs-add" data-rs-add>＋ PASSO</button><input type="hidden" name="passos" value="">
@@ -135,11 +137,12 @@ export async function setDue(id, due, { extra = {}, reopen, quick = false } = {}
       [['no', 'CANCELAR'], ['pay', `PAGAR ${cost} XP`, 'pri']]);
     if (!r) return back(false);
   }
+  const follow = t.due && (!due || due > t.due) ? openKids(t).filter((k) => k.due && k.due <= t.due && (!due || k.due < due)).length : 0; // v10.13: passos que vão junto, de graça
   let res;
   if (steps?.length) res = A.batch('adiar com passo', () => { const r0 = A.updateTask(id, { due, ...extra }); if (!r0?.error) for (const p of steps) A.addTask({ text: '↳ ' + p, block: t.block, parent: t.id, due }); return r0; });
   else res = A.updateTask(id, { due, ...extra });
   if (res?.error) { sfx('error'); toast(esc(res.error), 'bad'); return back(false); }
   const paidCost = steps ? A.reschedCost(t, due, extra._mult ?? 1) : cost;
-  sfx('drop'); toast(`📅 ${esc(clean(t).slice(0, 40))} → <b>${dayTxt(due)}</b>${paidCost ? ` · −${paidCost} XP` : ''}${steps?.length ? ` · ${steps.length} passo${steps.length > 1 ? 's' : ''} ↳` : ''}`);
+  sfx('drop'); toast(`📅 ${esc(clean(t).slice(0, 40))} → <b>${dayTxt(due)}</b>${paidCost ? ` · −${paidCost} XP` : ''}${steps?.length ? ` · ${steps.length} passo${steps.length > 1 ? 's' : ''} ↳` : ''}${follow ? ` · ${follow} passo${follow > 1 ? 's foram' : ' foi'} junto` : ''}`);
   return back(true);
 }

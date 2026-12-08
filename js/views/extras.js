@@ -123,6 +123,8 @@ const CONQ_BANNER = {
   praga: [topoD('domingo'), ['guarana', 4, 'GUARANÁ cheirando o chão']], feira: [topoD('ferreiro'), ['frog-lipe', 1, 'FROG LIPÊ na ferraria']],
   jornada: [topoD('rotina'), ['primo', 3, 'PRIMO na estrada']], outras: [topoD('regras'), ['megg', 1, 'MEGG DE FÁTIMA anota tudo']],
 };
+/** v10.13: a categoria (banner) de uma conquista, pelo código dela (o VER do aviso de troféu abre o banner certo) */
+export const conqCatOf = (key) => { const a = R.ACHIEVEMENTS.find((x) => x.key === key); return a ? conqCat(a) : null; };
 const conqCat = (a) => Object.keys(CONQ_OF).find((k) => CONQ_OF[k].includes(a.metric)) || 'outras';
 export function viewConquistas(ui) {
   const list = R.achievementList(S);
@@ -131,7 +133,7 @@ export function viewConquistas(ui) {
   const near = left.filter((a) => a.pct >= 0.5);
   const xp = got.reduce((a, x) => a + (S.core.achievements[x.key]?.xp || x.xp), 0), last = got[0];
   const f = ui?.cq || 'todas';
-  const medal = (a) => `<div class="medal ${a.unlocked ? 'on' : a.pct >= 0.5 ? 'near' : ''}"><div class="mi">${px(a.unlocked ? 'conquistas' : 'lock', 24)}</div>
+  const medal = (a) => `<div class="medal ${a.unlocked ? 'on' : a.pct >= 0.5 ? 'near' : ''}" data-ach="${esc(a.key)}"><div class="mi">${px(a.unlocked ? 'conquistas' : 'lock', 24)}</div>
       <div><div class="mn">${esc(a.name)} <span class="xpc">+${a.xp}</span></div><div class="md">${esc(a.desc)}</div>
       ${a.unlocked ? `<div class="md good">desbloqueada ${fmtDM(a.date)}</div>` : `${segBar(a.pct, 'sm')}<div class="md num">${fmtN(Math.min(a.value, a.goal))}/${fmtN(a.goal)}${a.pct >= 0.5 ? ` · falta${a.goal - a.value > 1 ? 'm' : ''} ${fmtN(a.goal - a.value)}` : ''}</div>`}</div></div>`;
   const sec = (title, items, empty) => `<h2 class="sec-h">${title} <span class="meta">${items.length}</span></h2>${items.length ? `<div class="medals">${items.map(medal).join('')}</div>` : `<div class="empty">${empty}</div>`}`;

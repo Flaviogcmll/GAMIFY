@@ -2780,6 +2780,10 @@ form[data-form="ritual"]:has(#r-mode option[value="dom"]:checked) :is(.rp-every,
 .rs-step > span { color: var(--muted); font-weight: 700; }
 .rs-step .inp { flex: 1; min-width: 0; }
 .rs-add { margin-top: 6px; }
+/* v10.13: os passos que a tarefa já tem, na janela de adiar (pra não escrever repetido) */
+.rs-old { display: flex; flex-direction: column; gap: 3px; margin: 4px 0 10px; padding: 8px 10px; border-radius: var(--rad); background: color-mix(in srgb, var(--c-ok) 8%, var(--panel)); border: 1px dashed color-mix(in srgb, var(--c-ok) 40%, transparent); max-height: 190px; overflow: auto; }
+.rs-old > small span { opacity: .8; }
+.rs-old-i { padding-left: calc(var(--dep, 0) * 14px); font-size: 13px; line-height: 1.4; }
 
 /* v10.10 APARECE NO MEU DIA EM: campo de data padrão + etiquetas com × */
 .dias-box { display: flex; flex-direction: column; gap: 6px; }
@@ -2854,3 +2858,44 @@ form[data-form="ritual"]:has(#r-mode option[value="dom"]:checked) :is(.rp-every,
 @media (prefers-reduced-motion: reduce) { .combo-pop, .stk-drop, .stk-drop .stk, #combo-pill, .stk.shiny::after, #combo-pill i { animation: none; } }
 .combo-pop b { white-space: nowrap; }
 @media (max-width: 600px) { .combo-pop { left: 50% !important; } .combo-pop b { font-size: 18px; } .combo-pop[data-lv="1"] b { font-size: 20px; } .combo-pop[data-lv="2"] b { font-size: 22px; } .combo-pop[data-lv="3"] b { font-size: 24px; } }
+
+/* ───── v10.13 (bloco APP de 07-08/12): MEU DIA com blocos, origem e TREM com nome ───── */
+.dia-trem-b { background: none; border: 0; padding: 0; margin: 0 -8px 0 0; cursor: var(--cur-hand, pointer); line-height: 0; }
+.dia-trem-b img.elenco { margin-right: 0 !important; }
+.dia-t.blk { border-left: 4px solid var(--c-premio); font-weight: 700; }
+.dia-t.blk[data-color="red"] { border-left-color: var(--c-urg); }
+.dia-t.blk[data-color="yellow"] { border-left-color: var(--c-atencao); }
+.dia-t.blk[data-color="green"] { border-left-color: var(--c-ok); }
+.dia-blocos .dia-fam.solto-f { transform: none; }
+.dia-blk-add { font-size: 11px; }
+.blk-pick { max-height: 55vh; overflow: auto; }
+.blk-pick-i { width: 100%; text-align: left; font: inherit; color: inherit; cursor: var(--cur-hand, pointer); border-left: 4px solid var(--line); }
+.blk-pick-i[data-color="red"] { border-left-color: var(--c-urg); }
+.blk-pick-i[data-color="yellow"] { border-left-color: var(--c-atencao); }
+.blk-pick-i[data-color="green"] { border-left-color: var(--c-ok); }
+.blk-pick-i[hidden] { display: none; }
+/* v10.13: 📅 TRABALHAR NELA TAMBÉM EM: alinhado à esquerda, etiquetas legíveis (antes ficava centralizado e miúdo) */
+.mform .dias-box { flex-direction: row; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 6px; }
+.mform .dias-hint { margin: 0 0 6px; font-size: 12px; text-align: left; }
+.mform .dia-chip { font-family: var(--f-mono); font-size: 12px; font-weight: 700; padding: 3px 4px 3px 9px; letter-spacing: 0; }
+.mform .dia-chip .dia-rm { border: 0; background: none; font: inherit; font-size: 14px; color: var(--muted); cursor: var(--cur-hand, pointer); padding: 0 3px; }
+body:has(.overlay) #combo-pill { display: none; } /* v10.13: a chama do combo não cobre as janelas */
+/* v10.13: passos do ritual (checklist que zera a cada vez) */
+.li .lt .rit-steps { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-top: 4px; font-size: 12.5px; }
+.rit-steps .dia-k.ok .dia-kn { text-decoration: line-through; opacity: .6; }
+.rit-steps .dia-kc { font-size: 15px; }
+.rs-old-i, .rit-steps .dia-kn { overflow-wrap: anywhere; }
+/* v10.13: 💰 VALOR da tarefa */
+.valor-box[hidden] { display: none; }
+.valor-box .pill input { position: absolute; opacity: 0; pointer-events: none; }
+.valor-box .pill:has(input:checked) { background: color-mix(in srgb, var(--c-premio) 22%, var(--panel)); border-color: var(--c-premio); }
+.chip.valor { font-size: 11px; font-weight: 700; padding: 1px 6px; vertical-align: 1px; }
+.chip.valor.in { color: var(--c-ok); border-color: color-mix(in srgb, var(--c-ok) 55%, transparent); }
+.chip.valor.out { color: var(--c-urg); border-color: color-mix(in srgb, var(--c-urg) 45%, transparent); }
+/* v10.13: figurinha grande (tocar numa figurinha do álbum) */
+.alb-slots .stk[data-act] { cursor: var(--cur-hand, pointer); }
+.stk-zoom { text-align: center; }
+.stk-zoom .stk.big { display: inline-grid; place-items: center; width: min(260px, 66vw); height: auto; aspect-ratio: 3 / 4; margin: 4px auto 10px; padding: 14px; }
+.stk-zoom .stk.big img.elenco { width: 100%; height: 100%; max-width: none; max-height: none; object-fit: contain; image-rendering: pixelated; }
+body:has(.overlay) #vila-bark { display: none; } /* v10.13: o balão da vila não cobre as janelas */
+.stk-zoom h2 { margin: 0 0 4px; }

@@ -915,10 +915,23 @@ export function updateTask(id, patch) {
       delete patch.block;
       delete patch.area;
     }
+    const oldDue = t.due || null;
     Object.assign(t, patch);
     if (!t.due) t.due = null;
-   
+    if ('due' in patch && oldDue && (!t.due || t.due > oldDue)) followDue(t, oldDue);
   });
+}
+/** v10.13 (pedido do dono: "os passos da tarefa-mãe que remarco ficam no mesmo lugar no MEU DIA e eu pago de novo pra adiar"):
+ *  ADIAR a mãe leva junto, DE GRAÇA, os passos abertos que venciam até o prazo antigo dela (os de prazo próprio mais longe ficam).
+ *  E os dias de 📅 APARECE NO MEU DIA que já passaram (hoje e antes) saem, pra ela sumir de hoje. */
+function followDue(t, oldDue) {
+  const td = today(), nd = t.due;
+  const cut = (x) => { if (x.dias?.length) { const ds = x.dias.filter((d) => d > td || (nd && d >= nd)); if (ds.length !== x.dias.length) { if (ds.length) x.dias = ds; else delete x.dias; } } };
+  cut(t);
+  for (const k of descendants(t)) {
+    if (!R.isOpen(k) || !k.due) continue;
+    if (k.due <= oldDue && (!nd || k.due < nd)) { k.due = nd || null; cut(k); } // só os que venciam junto (ou antes) da mãe: prazo próprio mais longe fica
+  }
 }
 
 export function deleteTask(id) {
@@ -1238,6 +1251,9 @@ const APP_FEITOS = [
   'tmx9phcdj0m69', 'tmx9p5p3iwdz4',
   // v10.10
   'tmxcknfaj2cyo', 'tmxckpnb03fhb', 'tmxckshiotyu2', 'tmxckvbvzzxch', 'tmxckwxp2hphc', 'tmxcl21p85m69', 'tmxcl3bu3xtue', 'tmxd690v9xaqh', 'tmxd6bra5fdpl', 'tmxd7yc83a3zf',
+  // v10.13
+  'tmxdwwu3fa04y', 'tmxdwxjhmau6g', 'tmxdx0svllq1a', 'tmxe05r536br9', 'tmxe07gk5d72l', 'tmxe09611ozsq', 'tmxe09kulbgpa', 'tmxe0b0lgo5tw', 'tmxe0c1q46o23',
+  'tmxe0f0t6s3lx', 'tmxe0cdppzh8j', 'tmxe0fz5ear1n', 'tmxe0geyand19', 'tmxe0gxqq1jy2', 'tmxe0h6shdjaw', 'tmxe0pozi8q4w', 'tmxeuuvp4l662',
 ];
 /** v9.9: todo bloco na janela BOSSES tem o boss dele (antes, mandar um bloco pra lá não fazia ele aparecer). Roda dentro de um commit. */
 function ensureBosses() {
@@ -1286,8 +1302,9 @@ export function ritualDone(rid, at) {
   return commit(['core'], () => {
     const td = today();
     if (r.last === td) return { msg: 'Já marcado hoje.' };
-    S.core.ritualLog.push({ id: uid('rl'), rid, date: td, xp: R.ritualXp(r), prevLast: r.last || null });
+    S.core.ritualLog.push({ id: uid('rl'), rid, date: td, xp: R.ritualXp(r), prevLast: r.last || null, ...(r.sd?.length ? { sd: r.sd } : {}), prev: { plan: r.plan, rs: r.rs, lambeBase: r.lambeBase } }); // v10.13: o ↺ devolve o dia marcado e as moscas
     r.last = td;
+    delete r.sd; // v10.13: os passos zeram pra próxima vez
     delete r.plan; // feito: o dia marcado já cumpriu o papel
     delete r.rs; delete r.lambeBase; // v9.5: fez = as moscas vão embora
     return { feedback: { ritual: r.name } }; // v10.8: a vila comenta (vila.js)
@@ -1299,7 +1316,9 @@ export function ritualUndo(rid) {
   return commit(['core'], () => {
     const i = S.core.ritualLog.findLastIndex((l) => l.rid === rid && l.date === today());
     if (i < 0) return;
-    r.last = S.core.ritualLog[i].prevLast ?? r.last;
+    r.last = 'prevLast' in S.core.ritualLog[i] ? S.core.ritualLog[i].prevLast : r.last; // v10.13: nunca feito antes = volta a nunca feito (o ?? deixava "feito hoje")
+    if (S.core.ritualLog[i].sd) r.sd = S.core.ritualLog[i].sd; // os passos marcados voltam
+    for (const [k, v] of Object.entries(S.core.ritualLog[i].prev || {})) if (v != null) r[k] = v;
     S.core.ritualLog.splice(i, 1);
   });
 }
@@ -1313,6 +1332,10 @@ export function saveRitual(data) {
     if (!clean.name) return;
     const r = data.id && S.core.rituals.find((x) => x.id === data.id);
     if (data.marks) { const tgt = r || clean; for (const k of RIT_MARKS) { if (data.marks[k]) tgt[k] = true; else delete tgt[k]; } } // v10.8: marcadores nos rituais
+    // v10.13 (pedido do dono): RITUAL COM PASSOS: uma lista que zera toda vez que o ritual é feito (r.steps; marcados em r.sd)
+    if (data.steps) { const old = r?.steps || [], ls = data.steps.map((x) => String(x).replace(/^\s*(↳|>|-|\*|☐|☑)\s*/, '').trim()).filter(Boolean).slice(0, 15);
+      const st = ls.map((text) => ({ id: old.find((o) => o.text === text)?.id || uid('rs'), text })); (r || clean).steps = st;
+      if (!st.length) delete (r || clean).steps; if (r?.sd) r.sd = r.sd.filter((id) => st.some((x) => x.id === id)); }
     if (r) { delete r.every; delete r.dom; delete r.doms; delete r.wd; Object.assign(r, clean); if (data.last !== undefined) r.last = data.last || null; if (data.plan !== undefined) { if (data.plan) r.plan = data.plan; else delete r.plan; } }
     else S.core.rituals.push({ id: uid('r'), ...clean, last: data.last || null, ...(data.plan ? { plan: data.plan } : {}) });
   });
@@ -1381,11 +1404,28 @@ export function showGroup(g) {
   return commit(['core'], () => { S.core.hiddenGroups = (S.core.hiddenGroups || []).filter((x) => x !== g); if (!S.core.hiddenGroups.length) delete S.core.hiddenGroups; }, { label: 'janela de volta' });
 }
 /** marca (ou limpa) o dia em que você vai fazer o ritual */
+/** v10.13: marca/desmarca um passo do ritual (zera quando o ritual é feito) */
+export function ritualStep(rid, sid) {
+  const r = S.core.rituals.find((x) => x.id === rid);
+  if (!r || !r.steps?.some((x) => x.id === sid)) return;
+  return commit(['core'], () => {
+    const sd = new Set(r.sd || []); sd.has(sid) ? sd.delete(sid) : sd.add(sid);
+    r.sd = [...sd]; if (!r.sd.length) delete r.sd;
+    const all = r.steps.every((x) => sd.has(x.id));
+    return { msg: all ? `🔁 ${r.name}: todos os passos feitos! Toque ✓ FIZ pra fechar o ritual.` : '', feedback: all ? { ritualSteps: r.name } : undefined };
+  }, { label: 'passo do ritual' });
+}
+/** v10.13 (pedido do dono): o ritual também ocupa mais de uma hora no MEU DIA (r.horas = as horas a mais, além de r.at) */
+export function setRitualHoras(id, horas) {
+  const r = S.core.rituals.find((x) => x.id === id);
+  if (!r) return;
+  return commit(['core'], () => { const hs = [...new Set((horas || []).filter((h) => h && h !== r.at))].sort(); if (hs.length) r.horas = hs; else delete r.horas; });
+}
 /** v9.1: o horário do ritual (aparece no MEU DIA, na hora certa, todo dia que ele cair). '' tira */
 export function setRitualAt(id, at) {
   const r = S.core.rituals.find((x) => x.id === id);
   if (!r) return;
-  return commit(['core'], () => { if (at) r.at = at; else delete r.at; });
+  return commit(['core'], () => { if (at) { r.at = at; if (r.horas) { r.horas = r.horas.filter((h) => h !== at); if (!r.horas.length) delete r.horas; } } else { delete r.at; delete r.horas; } });
 }
 /** v9.5: refaz as cores pelo prazo (virada do dia) sem entrar no desfazer */
 export const resync = () => commit(['quests'], () => {}, { noUndo: true, quiet: true });

@@ -12,7 +12,7 @@ export const C = {
   RIT_PESSOA: 15, RIT_OUTRO: 20,
   BAU_BASE: 50, BAU_NOTE: 10,
   FERREIRO_XP: 150, /* v9.5: forjar pede mais suor (era 100 por nível) */ MYSTERY: 150, OFFER: 0.3, MAX_PER_DAY: 6, DAILY_GOAL: 80, LOOT_PER_DAY: 2, FOCUS_XP: 10,
-  X_TASK: 3, X_FOCUS: 60, LATE_DAY: 0.2, LATE_MIN: 0.4, RESCHED: 10,
+  X_TASK: 3, X_FOCUS: 60, LATE_DAY: 0.2, LATE_MIN: 0.4, RESCHED: 5,
   // v9.5 (economia rebalanceada: o dono ganhava ~240 XP/dia e gastava quase tudo; as conquistas davam 37% do XP):
   PRICE_MULT: 1.3, // a vida no BARRANCO BAIXO encareceu: preços da feira x1,3
   REPEAT_MULT: 0.3, // levar o MESMO prêmio de novo no mesmo dia: +30% a cada vez (o prazer repetido vale menos)
