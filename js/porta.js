@@ -5,13 +5,14 @@
 // "pular" sem culpa, avisos agrupados em lotes) e a aula 016 (olhar a agenda é um hábito seu, não uma cobrança do app).
 import { S } from './store.js';
 import * as R from './rules.js';
-import { esc } from './util.js';
+import { esc, today } from './util.js';
+import { cheioModal } from './bujo.js';
 import { openModal, closeModal, modalOpen } from './ui.js';
 import { sfx } from './audio.js';
 import { quem, sorte } from './elenco.js';
 import { maybeReview, reviewPending, reviewInbox } from './review.js';
 import { maybePlanAsk, planPending, openPlanTomorrow } from './planos.js';
-import { urgPending, openUrg, rumoPending, openRumo, revisaoPending, openRevisaoHoje } from './organiza.js';
+import { rumoPending, openRumo, revisaoPending, openRevisaoHoje } from './organiza.js';
 import { diaSharePending, openDiaShare } from './engrenagem.js';
 
 let used = false; // já decidiu a porta nesta abertura do app (depois disso nada abre sozinho)
@@ -33,7 +34,7 @@ export function inboxItems() {
   else for (const [k, ic, t, d] of reviewInbox()) add(k, ic, t, d, () => window.__review?.(k));
   if (planPending()) add('plan', '🌙', 'Planejar amanhã', 'dar hora pro que importa', openPlanTomorrow);
   if (revisaoPending()) add('revisao', '🧭', 'Revisão da semana', 'domingo: 10 minutinhos', openRevisaoHoje);
-  { const n = urgPending(); if (n) add('urg', '🔥', 'PRA HOJE demais', `${n} vermelhas: escolha as que esperam`, openUrg); }
+  { const o = R.hojeOverflow(S); let seen = ''; try { seen = localStorage.getItem('gamify-ui:teto') || ''; } catch { /* */ } if (o && seen !== `${today()}|${o.count}`) add('teto', '🌿', 'Dia cheio', `${o.count} pra hoje, cabem ${o.max}: escolha o que vai amanhã, sem custo`, cheioModal); } // v10.14 TETO DO DIA (no lugar do PRA HOJE demais)
   { const n = rumoPending(); if (n) add('rumo', '🗂', 'Sem prazo há dias', `${n} pra dar um dia`, openRumo); }
   { const n = diaSharePending(); if (n) add('share', '📸', 'MEU DIA pro WhatsApp', `${n} coisa(s) hoje`, openDiaShare); }
   return out;

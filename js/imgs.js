@@ -17,7 +17,7 @@ async function idb(mode, fn) {
 }
 const getLocal = (k) => idb('readonly', (s) => s.get(k)).catch(() => null);
 const putLocal = (k, b) => idb('readwrite', (s) => s.put(b, k));
-const task = (id) => S.quests.tasks.find((t) => t.id === id);
+const task = (id) => S.quests.tasks.find((t) => t.id === id) || (S.quests.blocks || []).find((b) => b.id === id); // v10.14: blocos também guardam imagens (b.imgs)
 
 /** reduz: lado maior até 1600 px, JPEG 82% (um print continua legível e fica com uns 200 KB) */
 async function shrink(file) {
@@ -41,7 +41,7 @@ export async function pushPending() {
   if (pushing || !driveOn()) return;
   pushing = true;
   try {
-    for (const t of S.quests.tasks) for (const im of t.imgs || []) {
+    for (const t of [...S.quests.tasks, ...(S.quests.blocks || [])]) for (const im of t.imgs || []) {
       if (im.g) continue;
       const blob = await getLocal(im.k);
       if (!blob) continue;

@@ -2899,3 +2899,16 @@ body:has(.overlay) #combo-pill { display: none; } /* v10.13: a chama do combo n�
 .stk-zoom .stk.big img.elenco { width: 100%; height: 100%; max-width: none; max-height: none; object-fit: contain; image-rendering: pixelated; }
 body:has(.overlay) #vila-bark { display: none; } /* v10.13: o balão da vila não cobre as janelas */
 .stk-zoom h2 { margin: 0 0 4px; }
+
+/* ───── v10.14: passos iguais em tudo, boss da semana, teto do dia ───── */
+.rs-x { border: 0; background: none; color: var(--muted); font: inherit; font-size: 16px; line-height: 1; padding: 2px 6px; cursor: var(--cur-hand, pointer); border-radius: 6px; }
+.rs-x:hover { color: var(--c-urg); background: color-mix(in srgb, var(--c-urg) 10%, transparent); }
+.passos-ed .rs-add { align-self: flex-start; }
+.wboss .wb-name { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 2px 0 6px; font: inherit; font-weight: 700; color: var(--ink); cursor: var(--cur-hand, pointer); overflow-wrap: anywhere; }
+.wboss .wb-name:hover { text-decoration: underline; }
+.wboss.won { border-color: var(--c-ok); }
+.wb-list .li { width: 100%; text-align: left; border: 1px solid var(--line); background: var(--panel); font: inherit; color: var(--ink); cursor: var(--cur-hand, pointer); }
+.wb-list .li.on { border-color: var(--c-premio); }
+.dia-teto { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--c-ok); white-space: nowrap; }
+.dia-teto.over { color: var(--c-atencao); border-color: var(--c-atencao); }
+.dia-t.blk + .dia-kids, .dia-fam .dia-kids { max-width: 100%; }

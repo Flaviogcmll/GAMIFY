@@ -4,7 +4,7 @@
 // A migração do mês e o boss parado ficam na entrevista do dia (review.js); o time box na janela da tarefa (app.js).
 import { selAdd as selAddX, selPaint } from './selecao.js';
 import { destOptions, destBlock } from './organiza.js';
-import { fig, quem } from './elenco.js';
+import { fig, quem, sorte } from './elenco.js';
 import { S } from './store.js';
 import * as A from './actions.js';
 import * as R from './rules.js';
@@ -37,12 +37,25 @@ export function overflowBar() {
   // v9.0 (guia 10.5): a ROSEMIA aparece em cima das caixas quando a lista enche demais
   return `<div class="cheio">${fig('rosemia', 4, 'cheio-art', 'ROSEMIA: as cartas avisaram, tá cheio demais', true)}<span>HOJE tem <b>${o.count}</b> (seu limite é ${o.max}). A ROSEMIA viu nas cartas: cada tarefa a mais deixa resíduo de atenção.</span>${o.suggest.length ? `<button class="btn sm" data-act="cheio">EMPURRAR ${o.suggest.length} PRA AMANHÃ</button>` : '<button class="btn sm" data-act="distribute" title="As atrasadas ganham dias novos pelo seu ritmo">📅 DISTRIBUIR</button>'}</div>`;
 }
-function cheioModal() {
-  const o = R.hojeOverflow(S);
-  if (!o?.suggest.length) return;
-  openModal(`<form data-form="cheio"><h2>🧠 aliviar o HOJE</h2><p class="muted">As menos importantes vão pra AMANHÃ, sem custo. Desmarque o que precisa ficar.</p>
-    <div class="list">${o.suggest.map((t) => `<label class="li"><input type="checkbox" name="id" value="${t.id}" checked> <span class="lt">${esc(clean(t.text))}</span><span class="chip xp">${R.taskXp(S, t).xp}</span></label>`).join('')}</div>
-    <div class="actions"><button type="button" class="btn" data-close>DEIXAR ASSIM</button><button class="btn pri">EMPURRAR</button></div></form>`);
+export function cheioModal() { // v10.14 TETO DO DIA: a ROSEMIA ajuda a escolher o que sai de hoje, sem custo
+  const o = R.hojeOverflow(S), td = today();
+  if (!o) { toast('🌿 Seu dia cabe no teto. Trem bão!', 'good'); return; }
+  try { localStorage.setItem('gamify-ui:teto', `${td}|${o.count}`); } catch { /* */ } // a caixinha 📬 só volta a lembrar se o dia encher mais
+  const sug = new Set(o.suggest.map((t) => t.id)), resp = R.respiroOk(S, td);
+  openModal(`<form data-form="cheio">${quem('rosemia', 4, sorte([`As cartas mostram ${o.count} pra hoje. Cabe ${o.max}. O resto vai amanhã, sem culpa e sem pagar.`, 'Dia cheio demais vira dia nenhum, menino. Escolhe o que respira até amanhã.']))}
+    <h2>🌿 dia cheio: ${o.count} de ${o.max}</h2><p class="muted">Passou <b>${o.extra}</b> do seu teto. Marque o que pode ir pra <b>AMANHÃ</b>: sai <b>sem custo</b> e sem mosca. (Atrasada não entra aqui: ela usa o adiar normal.)</p>
+    <div class="list">${o.movable.map((t) => `<label class="li"><input type="checkbox" name="id" value="${t.id}" ${sug.has(t.id) ? 'checked' : ''}> <span class="lt">${t.prio ? '🐸 ' : ''}${esc(clean(t.text))}<small>${t.at ? t.at + ' · ' : ''}${t.due === td ? 'vence hoje' : 'trabalhar também hoje'}${t.block ? ' · ' + esc(R.blockName(R.findBlock(S, t.block) || {})) : ''}</small></span></label>`).join('') || '<div class="empty">Só sobrou atrasada e o que você está fazendo.</div>'}</div>
+    ${resp ? `<p class="meta" style="margin-top:8px">Pesado demais? <button type="button" class="btn sm" data-act="respiro">🌬 DIA DE RESPIRO</button> leva tudo que não é 🐸/⭐ pra amanhã (1 vez por semana).</p>` : ''}
+    <div class="actions"><button type="button" class="btn" data-close>DEIXA ASSIM</button><button class="btn pri">→ AMANHÃ, SEM CUSTO</button></div></form>`, { wide: true });
+}
+export async function respiroModal() { // v10.14 DIA DE RESPIRO: 1 vez por semana
+  const td = today();
+  if (!R.respiroOk(S, td)) { toast('🌬 O respiro desta semana já foi usado. Semana que vem tem outro.'); return; }
+  const list = R.respiroList(S, td), fica = R.hojeCarga(S, td).length - list.length;
+  closeModal();
+  if (!list.length) { toast('🌬 Hoje só tem 🐸 e ⭐: não sobrou nada pra aliviar.'); return; }
+  if (!(await ask('🌬 dia de respiro', `${list.length} coisa(s) vão pra AMANHÃ, sem custo e sem mosca (atrasadas também). ${fica ? `Ficam só as ${fica} que são 🐸 SAPO ou ⭐ CHATA.` : 'Hoje fica livre.'} Só dá 1 vez por semana.`, 'RESPIRAR', false, quem('tia-mia', 2, 'Respira, meu fio. Amanhã a gente pega de novo.'), 'MELHOR NÃO'))) return;
+  A.pushTomorrow(list.map((t) => t.id), { respiro: true }); sfx('level');
 }
 
 // ───────────── G: PATO DE BORRACHA ─────────────
@@ -104,6 +117,7 @@ export function extendBujo(ACTIONS, FORMS) {
   Object.assign(ACTIONS, {
     'quick-add': quickAdd,
     cheio: cheioModal,
+    respiro: respiroModal,
     duck: (d) => { closeModal(); duckModal(d.id || null); },
   });
   Object.assign(FORMS, {

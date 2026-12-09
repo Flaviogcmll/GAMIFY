@@ -5,7 +5,7 @@ import { S } from './store.js';
 import * as R from './rules.js';
 import * as A from './actions.js';
 import { esc, today, addDays, fmtDM, weekday, DOW, lightNow, diffDays } from './util.js';
-import { openModal, closeModal, modalOpen, toast, ritMk, ritSteps } from './ui.js';
+import { openModal, closeModal, modalOpen, toast, ritMk, ritSteps, passosHtml } from './ui.js';
 import { sfx } from './audio.js';
 import { vitrine, fig, NOMES, quem, sorte } from './elenco.js';
 import { askDestino } from './organiza.js';
@@ -32,10 +32,23 @@ function dayItems(d) {
   const topOf = (t) => { let y = t; for (let i = 0; i < 8 && y.parent && ids.has(y.parent); i++) y = tasks.find((x) => x.id === y.parent); return y; };
   const main = [];
   for (const t of tasks) { const top = topOf(t); if (top === t) main.push(t); else (kids[top.id] ||= []).push(t); }
+  // v10.14 (pedido do dono: "LIMPAR CASA INTEIRA não mostra os passos no MEU DIA"): os passos SEM prazo também moram no cartão da mãe
+  // (antes só entravam os que tinham prazo no dia). Passo com prazo em outro dia fica de fora.
+  for (const t of main) for (const k of A.descendants(t)) if (R.isOpen(k) && !k.due && !(k.dias || []).length && !R.waiting(S, k) && !(kids[t.id] || []).includes(k)) (kids[t.id] ||= []).push(k);
   // v10.10 (pedido do dono: "o bloco CARRO não aparece no MEU DIA"): bloco com prazo no dia aparece como ◆ (tocar abre o bloco)
   // v10.13 (pedido do dono: "no MEU DIA só consigo pôr tarefas, quero pôr BLOCOS também"): + os blocos trazidos pro dia (b.dias), e com hora (b.at)
   const blocks = (S.quests.blocks || []).filter((b) => b.st !== 'done' && b.st !== 'wait' && b.color !== 'black' && ((b.due && (hoje ? b.due <= d : b.due === d)) || (b.dias || []).includes(d)));
-  return { timed: main.filter(hourOf).sort((a, b) => toMin(hourOf(a)) - toMin(hourOf(b))), loose: main.filter((t) => !hourOf(t)), kids, blocks: blocks.filter((b) => !b.at), blocksAt: blocks.filter((b) => b.at), rits: rits.filter((r) => !r.at), ritsAt: rits.filter((r) => r.at) };
+  // v10.14 BLOCO VIRA PASTA (pedido do dono: "bloco às 21h e um passo dele às 12h, como resolver?"): o bloco que está no dia mostra
+  // "▸ N tarefas" dentro dele. As tarefas dele SEM hora moram dentro do bloco (saem da bagunça); as COM hora continuam na hora
+  // delas (com "◆ BLOCO") e, dentro do bloco, aparecem com a hora. As sem prazo do bloco também aparecem dentro, pra ver o que falta.
+  const bIds = new Set(blocks.map((b) => b.id)), blkKids = {};
+  for (const b of blocks) {
+    const own = S.quests.tasks.filter((t) => t.block === b.id && R.isOpen(t) && !R.waiting(S, t) && !(t.parent && S.quests.tasks.some((y) => y.id === t.parent && R.isOpen(y))));
+    const list = own.filter((t) => ids.has(t.id) || (!t.due && !(t.dias || []).length));
+    blkKids[b.id] = list.sort((x, y) => (hourOf(x) ? 0 : 1) - (hourOf(y) ? 0 : 1) || toMin(hourOf(x) || '0') - toMin(hourOf(y) || '0') || (x.ord || 0) - (y.ord || 0)).slice(0, 25);
+  }
+  const loose = main.filter((t) => !hourOf(t) && !(t.block && bIds.has(t.block))), tucked = main.filter((t) => !hourOf(t) && t.block && bIds.has(t.block));
+  return { timed: main.filter(hourOf).sort((a, b) => toMin(hourOf(a)) - toMin(hourOf(b))), loose, tucked, kids, blkKids, blocks: blocks.filter((b) => !b.at), blocksAt: blocks.filter((b) => b.at), rits: rits.filter((r) => !r.at), ritsAt: rits.filter((r) => r.at) };
 }
 /** v10.10 (pedido do dono, "repetir em cada hora"): as horas a mais em que a tarefa também aparece (t.horas), além da principal */
 /** v10.13 (pedido do dono: "não consigo saber de onde vem o ATUALIZAR CNPJ, fico perdido"): de onde a tarefa vem (bloco e janela; passo: a mãe) */
@@ -69,7 +82,7 @@ export function trancoHtml(td = today()) {
  *  vira uma HORDA. O PRIMO comenta e o ⚔ ENFRENTAR A HORDA passa um por um (feita, amanhã, abrir); limpou a horda = bônus 1x por dia. */
 const HORDA_MIN = 5;
 const HORDA_FALA = (n, t3) => (t3 >= 3 ? `Sô, ${n} TREM no dia e ${t3} já TRAPAIADO. Isso é uma HORDA! Bora um de cada vez que a gente vence.` : n >= 10 ? `${n} TREM?! Tá parecendo procissão. Pega o menor primeiro, que o resto desanima.` : `Uai, juntou ${n} TREM pra hoje. Uma horda pequena: dá pra enfrentar numa sentada.`);
-const hordaList = (td) => { const { timed, loose } = dayItems(td); return [...timed, ...loose].map((t) => ({ t, n: tremLevel(t, td) })).filter((x) => x.n).sort((a, b) => b.n - a.n || (a.t.due || '').localeCompare(b.t.due || '')).map((x) => x.t); };
+const hordaList = (td) => { const { timed, loose, tucked } = dayItems(td); return [...timed, ...loose, ...tucked].map((t) => ({ t, n: tremLevel(t, td) })).filter((x) => x.n).sort((a, b) => b.n - a.n || (a.t.due || '').localeCompare(b.t.due || '')).map((x) => x.t); };
 let horda = null;
 export function openHorda() {
   const td = today(), list = hordaList(td);
@@ -95,7 +108,7 @@ async function hordaDo(d) {
 export function diaCard(ui, shut = false) {
   const td = today(), d = addDays(td, ui.agDay || 0), r = S.core.routine, plan = r?.plans?.[Math.min(r.active ?? 0, (r.plans?.length || 1) - 1)];
   const hours = r?.hours?.length ? r.hours : ['07', '08', '09', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22'];
-  const wd = WD[weekday(d)], { timed, loose, rits, ritsAt, kids, blocks, blocksAt } = dayItems(d), kOpen = kidsOpen();
+  const wd = WD[weekday(d)], { timed, loose, tucked, rits, ritsAt, kids, blkKids, blocks, blocksAt } = dayItems(d), kOpen = kidsOpen();
   const now = new Date(), nowM = now.getHours() * 60 + now.getMinutes();
   const slotOf = (hm) => [...hours].reverse().find((h) => toMin(h) <= toMin(hm)) || hours[0];
   const bySlot = {}; for (const t of timed) { (bySlot[slotOf(hourOf(t))] ||= []).push(t); for (const h of repHoras(t)) (bySlot[slotOf(h)] ||= []).push({ rep: h, t }); }
@@ -106,9 +119,13 @@ export function diaCard(ui, shut = false) {
   // v10.10: os passos ↳ moram dentro do cartão da mãe (▸ N passos, toque abre); passo cuja mãe não é do dia mostra "de: MÃE"
   const mae = (t) => { const o = origemOf(t); return o.short ? `<small class="dia-mae">${esc(o.short)}</small>` : ''; };
   const origTip = (t) => { const o = origemOf(t); return o.full ? ` · de: ${esc(o.full)}` : ''; };
-  const blkChip = (b, solto) => `<span class="dia-fam ${solto ? 'solto-f' : ''}"${solto ? ` style="--r:${(seed(b.id) % 7) - 3}deg"` : ''}><button type="button" class="dia-t dia-drag blk ${solto ? 'solto' : ''} ${picked === 'b:' + b.id ? 'picked' : ''}" data-act="dia-pick" data-blk="${b.id}" data-color="${b.color || ''}" title="Bloco ${esc(winName(b))} › ${esc(R.blockName(b))}${b.due ? ` · prazo ${fmtDM(b.due)}` : ''}: toque pra abrir · arraste pra uma hora, pra bagunça ou pra AMANHÃ">${b.at && !solto ? `<b>${esc(b.at)}</b> ` : ''}◆ ${esc(R.blockName(b).slice(0, 40))}${b.due && b.due < td ? ' <small class="dia-mae">atrasado</small>' : `<small class="dia-mae">${esc(winName(b))}</small>`}</button>${(b.dias || []).includes(d) && !(b.due && (d === td ? b.due <= d : b.due === d)) ? `<button type="button" class="dia-x" data-act="dia-blk-del" data-id="${b.id}" data-d="${d}" aria-label="Tirar do dia" title="Tirar este bloco deste dia">×</button>` : ''}</span>`;
-  const kidsHtml = (t) => { const ks = kids[t.id]; if (!ks?.length) return ''; const op = kOpen.has(t.id);
-    return `<span class="dia-kids ${op ? 'open' : ''}"><button type="button" class="dia-kt" data-act="dia-kids" data-id="${t.id}" title="${op ? 'Recolher' : 'Mostrar'} os passos desta tarefa">${op ? '▾' : '▸'} ${ks.length} passo${ks.length > 1 ? 's' : ''}</button>${op ? ks.map((k) => `<span class="dia-k"><button type="button" class="dia-kc" data-act="toggle" data-id="${k.id}" aria-label="Concluir passo" title="Feito!">☐</button><button type="button" class="dia-kn" data-act="edit-task" data-id="${k.id}">${hourOf(k) ? `<b>${esc(hourOf(k))}</b> ` : ''}${esc(clean(k.text).replace(/^\s*(↳|>)\s*/, '').slice(0, 50))}</button></span>`).join('') : ''}</span>`; };
+  const blkChip = (b, solto) => `<span class="dia-fam ${solto ? 'solto-f' : ''}"${solto ? ` style="--r:${(seed(b.id) % 7) - 3}deg"` : ''}><button type="button" class="dia-t dia-drag blk ${solto ? 'solto' : ''} ${picked === 'b:' + b.id ? 'picked' : ''}" data-act="dia-pick" data-blk="${b.id}" data-color="${b.color || ''}" title="Bloco ${esc(winName(b))} › ${esc(R.blockName(b))}${b.due ? ` · prazo ${fmtDM(b.due)}` : ''}: toque pra abrir · arraste pra uma hora, pra bagunça ou pra AMANHÃ">${b.at && !solto ? `<b>${esc(b.at)}</b> ` : ''}◆ ${esc(R.blockName(b).slice(0, 40))}${b.due && b.due < td ? ' <small class="dia-mae">atrasado</small>' : `<small class="dia-mae">${esc(winName(b))}</small>`}</button>${(b.dias || []).includes(d) && !(b.due && (d === td ? b.due <= d : b.due === d)) ? `<button type="button" class="dia-x" data-act="dia-blk-del" data-id="${b.id}" data-d="${d}" aria-label="Tirar do dia" title="Tirar este bloco deste dia">×</button>` : ''}${blkFolder(b)}</span>`;
+  const blkFolder = (b) => { const ks = blkKids[b.id] || []; // v10.14 BLOCO VIRA PASTA: o mesmo "▸ N" dos passos
+    return passosHtml({ open: kOpen.has(b.id), tog: { act: 'dia-kids', id: b.id, what: 'as tarefas deste bloco' }, count: `${ks.length} tarefa${ks.length > 1 ? 's' : ''}`,
+      items: ks.map((k) => ({ check: `data-act="toggle" data-id="${k.id}"`, open: `data-act="edit-task" data-id="${k.id}"`, hour: hourOf(k), text: clean(k.text).replace(/^\s*(↳|>)\s*/, '').slice(0, 50) })) }); };
+  const kidsHtml = (t) => { const ks = kids[t.id]; if (!ks?.length) return ''; // v10.14: o mesmo desenho de passos do ritual e do bloco (passosHtml)
+    return passosHtml({ open: kOpen.has(t.id), tog: { act: 'dia-kids', id: t.id, what: 'os passos desta tarefa' }, count: `${ks.length} passo${ks.length > 1 ? 's' : ''}`,
+      items: ks.map((k) => ({ check: `data-act="toggle" data-id="${k.id}"`, open: `data-act="edit-task" data-id="${k.id}"`, hour: hourOf(k), text: clean(k.text).replace(/^\s*(↳|>)\s*/, '').slice(0, 50) })) }); };
   const chip = (t) => (t.blk ? blkChip(t.blk, false) : t.rit && t.rep ? `<span class="dia-fam"><button class="dia-t dia-drag rit rep" data-act="dia-pick" data-rit="${t.rit.id}" data-rep="${esc(t.rep)}" title="Continua aqui (o mesmo ritual). Arraste pra outra hora; pra bagunça tira desta hora"><b>${esc(t.rep)}</b> ↻ 🔁 ${esc(t.rit.name)}</button><button type="button" class="dia-x" data-act="dia-rep-del" data-rit="${t.rit.id}" data-h="${esc(t.rep)}" aria-label="Tirar desta hora" title="Tirar desta hora">×</button></span>`
     : t.rit ? `<span class="dia-fam"><button class="dia-t dia-drag rit ${picked === 'r:' + t.rit.id ? 'picked' : ''}" data-act="dia-pick" data-rit="${t.rit.id}" title="Ritual: toque pra ir até ele · arraste pra outra hora ou de volta pra bagunça"><b>${esc(t.rit.at)}</b> 🔁 ${esc(t.rit.name)}${ritMk(t.rit)}</button><button type="button" class="dia-grow" data-grow="r:${t.rit.id}" aria-label="Puxar pra ocupar mais horas" title="Leva mais de 1 hora? Puxe pra baixo até a hora em que ele termina (pra cima volta a 1 hora). No PC: arrastar com Alt copia pra outra hora">⇣</button>${ritSteps(t.rit)}</span>`
     : t.rep ? `<span class="dia-fam"><button class="dia-t dia-drag rep" data-act="dia-pick" data-id="${t.t.id}" data-rep="${esc(t.rep)}" data-color="${R.colorOfTask(S, t.t) || ''}" title="Continua aqui (mesma tarefa). Arraste pra outra hora; pra bagunça tira desta hora"><b>${esc(t.rep)}</b> ↻ ${nomeMk(t.t)}</button><button type="button" class="dia-x" data-act="dia-rep-del" data-id="${t.t.id}" data-h="${esc(t.rep)}" aria-label="Tirar desta hora" title="Tirar desta hora">×</button></span>`
@@ -120,20 +137,23 @@ export function diaCard(ui, shut = false) {
     return `<span class="dia-fam solto-f" style="--r:${rot}deg;--dx:${i % 2 ? dx : -dx}px;--dy:${dy}px"><button class="dia-t dia-drag solto ${picked === t.id ? 'picked' : ''}" data-act="dia-pick" data-id="${t.id}" data-color="${R.colorOfTask(S, t) || ''}"${podre(t, td)} title="Arraste até uma hora (no celular: toque aqui e depois na hora)${podreTip(t, td)}${origTip(t)}">${nomeMk(t)}${mae(t)}</button>${kidsHtml(t)}</span>`; }).join('');
   const blocksH = `<div class="dia-blocos">${blocks.map((b) => blkChip(b, true)).join('')}<button type="button" class="btn sm ghost dia-blk-add" data-act="dia-blk-pick" data-d="${d}" title="Trazer um bloco inteiro pra este dia (ex.: FACHADA pra hoje). Depois arraste ele pra uma hora">◆ ＋ BLOCO</button></div>`;
   const ritsH = rits.map((x) => `<span class="dia-fam solto-f" style="--r:${(seed(x.id) % 7) - 3}deg"><button class="dia-t dia-drag rit solto ${picked === 'r:' + x.id ? 'picked' : ''}" data-act="dia-pick" data-rit="${x.id}" title="Ritual do dia: arraste até uma hora (no celular: toque e depois na hora)">🔁 ${esc(x.name)}${ritMk(x)}</button>${ritSteps(x)}</span>`).join('');
-  const lv = [...timed, ...loose].map((t) => tremLevel(t, td)).filter(Boolean);
+  const lv = [...timed, ...loose, ...tucked].map((t) => tremLevel(t, td)).filter(Boolean);
   const nT = [1, 2, 3].map((n) => lv.filter((x) => x === n).length);
   // v10.13 (pedido do dono): cada TREM é uma tarefa: passar o mouse mostra QUAL é e de onde vem; tocar abre ela
-  const trens = [...timed, ...loose].map((t) => ({ t, n: tremLevel(t, td) })).filter((x) => x.n).sort((a, b) => b.n - a.n).slice(0, 8)
+  const trens = [...timed, ...loose, ...tucked].map((t) => ({ t, n: tremLevel(t, td) })).filter((x) => x.n).sort((a, b) => b.n - a.n).slice(0, 8)
     .map(({ t, n }, i) => `<button type="button" class="dia-trem-b" data-act="edit-task" data-id="${t.id}" title="${esc(NOMES['trem-' + n])}: ${esc(clean(t.text).replace(/^\s*(↳|>)\s*/, '').slice(0, 60))}${origTip(t)}${t.rs ? ` · adiada ${t.rs}x` : ''}${podreTip(t, td)}">${fig('trem-' + n, (i % 3) + 1, 'dia-trem', '')}</button>`).join('');
   const resumo = [nT[2] && `${nT[2]} TRAPAIADO`, nT[1] && `${nT[1]} CUSTOSO`, nT[0] && `${nT[0]} FEI`].filter(Boolean).join(' · ');
   const nTot = nT[0] + nT[1] + nT[2], hordaH = d === td && nTot >= HORDA_MIN ? `<div class="horda">${fig('primo', 4, 'horda-primo', 'PRIMO', true)}<p class="horda-say">${esc(HORDA_FALA(nTot, nT[2]))}</p><button type="button" class="btn sm pri" data-act="horda">⚔ ENFRENTAR A HORDA</button></div>` : '';
   const nav = `<div class="row dia-nav"><button class="btn sm" data-act="ag-dia" data-dir="-1" aria-label="Dia anterior">◄</button><span class="meta dia-n"><b>${dayName(d)}</b> ${fmtDM(d)}</span><button class="btn sm" data-act="ag-dia" data-dir="1" aria-label="Próximo dia">►</button>${ui.agDay ? '<button class="btn sm ghost" data-act="ag-dia" data-dir="0">HOJE</button>' : ''}<span class="grow"></span><button class="btn sm" data-act="plan-tomorrow">🌙 PLANEJAR AMANHÃ</button><button class="btn sm" data-act="plan-change">🔀 MUDANÇA DE PLANOS</button></div>`;
   // v10: faixa de resumo do dia (feitas, a próxima com hora, o SAPO) + 📸 COMPARTILHAR (PNG pro WhatsApp)
-  const feitasD = S.quests.tasks.filter((t) => t.st === 'done' && t.doneAt === d).length, totD = feitasD + timed.length + loose.length;
+  const feitasD = S.quests.tasks.filter((t) => t.st === 'done' && t.doneAt === d).length, totD = feitasD + timed.length + loose.length + tucked.length;
   const nowHM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const prox = d === td ? [...timed.map((t) => ({ h: hourOf(t), txt: clean(t.text) })), ...ritsAt.map((r) => ({ h: r.at, txt: '🔁 ' + r.name }))].filter((x) => toMin(x.h) >= toMin(nowHM)).sort((a, b) => toMin(a.h) - toMin(b.h))[0] : null;
-  const sapoD = [...timed, ...loose].find((t) => t.prio);
-  const top = `<div class="dia-top"><div class="dia-prog"><b>✓ ${feitasD}/${totD}</b><span class="dia-bar"><i style="width:${totD ? Math.round((feitasD / totD) * 100) : 0}%"></i></span></div>${prox ? `<span class="dia-prox">⏭ <b>${esc(prox.h)}</b> ${esc(prox.txt.slice(0, 40))}</span>` : ''}${sapoD ? `<span class="dia-sapo">🐸 ${esc(clean(sapoD.text).replace(/[⭐🛡💰]/g, '').slice(0, 36))}</span>` : ''}<button type="button" class="btn sm" data-act="dia-png" data-d="${d}" title="Gera uma imagem do dia pra mandar no WhatsApp (no PC, baixa o arquivo)">📸 COMPARTILHAR</button></div>`;
+  const sapoD = [...timed, ...loose, ...tucked].find((t) => t.prio);
+  // v10.14 TETO DO DIA + DIA DE RESPIRO (pedido do dono: "me sinto sobrecarregado")
+  const carga = d === td ? R.hojeCarga(S, td).length : 0, teto = R.tetoOf(S), over = d === td && carga > teto && R.neuroOn(S, 'cheio');
+  const tetoH = d === td ? `<span class="dia-teto ${over ? 'over' : ''}" title="Teto do dia: quantas coisas cabem no seu dia (AJUSTES). Passou, dá pra mandar o excesso pra amanhã sem custo">🌿 ${carga}/${teto}</span>${over ? `<button type="button" class="btn sm" data-act="cheio" title="Escolher o que vai pra amanhã, sem custo">ALIVIAR ${carga - teto}</button>` : ''}${R.respiroOk(S, td) && R.respiroList(S, td).length ? '<button type="button" class="btn sm ghost" data-act="respiro" title="1 vez por semana: tudo que não é 🐸 nem ⭐ vai pra amanhã, sem custo">🌬 RESPIRO</button>' : ''}` : '';
+  const top = `<div class="dia-top"><div class="dia-prog"><b>✓ ${feitasD}/${totD}</b><span class="dia-bar"><i style="width:${totD ? Math.round((feitasD / totD) * 100) : 0}%"></i></span></div>${prox ? `<span class="dia-prox">⏭ <b>${esc(prox.h)}</b> ${esc(prox.txt.slice(0, 40))}</span>` : ''}${sapoD ? `<span class="dia-sapo">🐸 ${esc(clean(sapoD.text).replace(/[⭐🛡💰]/g, '').slice(0, 36))}</span>` : ''}${tetoH}<button type="button" class="btn sm" data-act="dia-png" data-d="${d}" title="Gera uma imagem do dia pra mandar no WhatsApp (no PC, baixa o arquivo)">📸 COMPARTILHAR</button></div>`;
   const body = `${nav}${top}${d === td ? trancoHtml(td) : ''}<div class="dia-wrap"><div class="dia-grid rot-look">${rows}</div>
     <aside class="dia-mess" data-dia-mess="1"><header><b>🧺 BAGUNÇA DO DIA</b><small class="meta">${loose.length + rits.length ? `${loose.length + rits.length} sem horário: arraste pra uma hora${picked ? ' · <b>agora toque na hora (ou em AMANHÃ / FEITA)</b>' : ''}` : 'tudo encaixado. Trem bão!'}</small></header>
       <form class="addline" data-form="dia-add" data-d="${d}" autocomplete="off"><input class="inp" name="text" placeholder="+ o que fazer ${dayName(d) === 'HOJE' ? 'hoje' : 'nesse dia'} (Enter: o app pergunta a cor)" aria-label="Nova tarefa nesse dia"></form>

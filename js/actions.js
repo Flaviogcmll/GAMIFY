@@ -3,7 +3,7 @@
 import { S, save, deleteDocs } from './store.js';
 
 import * as R from './rules.js';
-import { uid, today, addDays, diffDays, weekStart, weekday, fmtDM } from './util.js';
+import { uid, today, addDays, diffDays, weekStart, weekday, fmtDM, esc } from './util.js';
 
 let feedbackFn = () => {};
 export const onFeedback = (fn) => { feedbackFn = fn; };
@@ -18,7 +18,7 @@ const UNDO_LABEL = {
   cycleHabit: 'hábito', setHabit: 'hábito', updateHabits: 'hábitos', buyTaverna: 'compra', buyMystery: 'baú', buyFerreiro: 'forja', undoPurchase: 'compra desfeita', useItem: 'uso do item', confessItem: 'compra tardia',
   addGold: 'ouro', deleteGold: 'ouro apagado', saveShopItem: 'item da loja', deleteShopItem: 'item apagado', openSunday: 'baú de domingo',
   answerQuestion: 'diário', deleteJournal: 'página do diário', editJournal: 'página do diário', deleteBonus: 'bônus apagado', deleteSunday: 'baú apagado', setRule: 'regra', resetRules: 'regras', addSaving: 'guardei',
-  setWeekly: 'missões da semana', claudeApprove: 'sugestão do Claude', claudeReject: 'sugestão recusada', unlinkTask: 'desvincular', setVcat: 'custo da vila', resetVcat: 'vila', buildStart: 'obra', buildFinish: 'obra acelerada', buildMove: 'prédio movido', ensureVillage: 'vila', restDay: 'descanso', focusDone: 'foco', sosDone: 'SOS', ritualDone: 'ritual',
+  setWeekly: 'missões da semana', setWeekBoss: 'boss da semana', claudeApprove: 'sugestão do Claude', claudeReject: 'sugestão recusada', unlinkTask: 'desvincular', setVcat: 'custo da vila', resetVcat: 'vila', buildStart: 'obra', buildFinish: 'obra acelerada', buildMove: 'prédio movido', ensureVillage: 'vila', restDay: 'descanso', focusDone: 'foco', sosDone: 'SOS', ritualDone: 'ritual',
   migrateKeep: 'migração', pushTomorrow: 'empurrar pra amanhã', pauseBoss: 'pausa do boss', resumeBoss: 'boss de volta', saveDuck: 'pato de borracha',
 };
 const snapNow = () => Object.fromEntries(UDOCS.map((d) => [d, JSON.stringify(S[d])]));
@@ -229,6 +229,14 @@ function sync() {
     achievements.push({ name: '3 MISSÕES DA SEMANA (+1 🎟)', xp: 100 });
     changed = true; S._epoch++;
   }
+  // v10.14 BOSS DA SEMANA: fechou o bloco escolhido dentro da semana = +150 XP e +1 🎟 (uma vez por semana)
+  const wb = R.weekBoss(S, td);
+  if (wb.won && !(S.core.bonus || []).some((b) => b.kind === 'wboss' && b.week === wb.ws)) {
+    S.core.bonus ||= [];
+    S.core.bonus.push({ id: uid('wb'), date: td, week: wb.ws, kind: 'wboss', xp: R.WBOSS_XP, tickets: 1, blockId: wb.b.id, label: `👹 boss da semana: ${R.blockName(wb.b)}` });
+    achievements.push({ name: 'BOSS DA SEMANA DERROTADO (+1 🎟)', xp: R.WBOSS_XP });
+    changed = true; S._epoch++;
+  }
   // v9.7 (pesquisa L, escolha C do dono) BOAS-VINDAS: voltou depois de 2+ dias sem abrir e fez UMA coisa qualquer (tarefa ou hábito) = bônus.
   // O nº 1 do megaestudo de Milkman (2021) foi premiar a VOLTA depois de uma falta, não a meta inteira.
   if (S.core.volta?.d === td && !(S.core.bonus || []).some((b) => b.kind === 'boasvindas' && b.date === td) && (S.quests.tasks.some((t) => t.st === 'done' && t.doneAt === td && !t.byClaude) || R.countX(S, td) > 0)) { // v10.12: pedido riscado pelo Claude não conta
@@ -397,6 +405,10 @@ export function startup() {
   if (!S.core.migrations.includes('v10-passos-soltos')) { // v10.11 (pedido do dono): 5 tarefas antigas estavam gravadas como passo sem a ↳ e sem parecer passo; o dono quis elas como tarefas normais
     for (const t of q.tasks) if (['t157', 't158', 't159', 't160', 'tmwzqnxyzhtjd'].includes(t.id) && t.parent && !/^\s*(↳|>)/.test(t.text)) { delete t.parent; changedQ = true; }
     S.core.migrations.push('v10-passos-soltos'); changedCore = true;
+  }
+  if (!S.core.migrations.includes('v10-lambe5')) { // v10.14 (pedido do dono: "quando adio pela 5ª vez a praga chega"): quem foi marcado na 4ª remarcação sai da marca
+    for (const t of q.tasks) if (t.lambe && (t.rs || 0) < R.LAMBE_RS) { delete t.lambe; changedQ = true; }
+    S.core.migrations.push('v10-lambe5'); changedCore = true;
   }
   if (ensureBosses()) changedQ = true; // v9.9: bloco nos BOSSES sem boss (mandado pra lá antes) ganha o boss dele
   if (!S.core.migrations.includes('v9-tres-off')) { delete S.core.tres; S.core.migrations.push('v9-tres-off'); changedCore = true; } // v9.9: o AS 3 DO DIA saiu (pedido do dono: usar os marcadores que já existem)
@@ -1254,6 +1266,9 @@ const APP_FEITOS = [
   // v10.13
   'tmxdwwu3fa04y', 'tmxdwxjhmau6g', 'tmxdx0svllq1a', 'tmxe05r536br9', 'tmxe07gk5d72l', 'tmxe09611ozsq', 'tmxe09kulbgpa', 'tmxe0b0lgo5tw', 'tmxe0c1q46o23',
   'tmxe0f0t6s3lx', 'tmxe0cdppzh8j', 'tmxe0fz5ear1n', 'tmxe0geyand19', 'tmxe0gxqq1jy2', 'tmxe0h6shdjaw', 'tmxe0pozi8q4w', 'tmxeuuvp4l662',
+  // v10.14 (o PADRÃO EM TUDO tmxfcxycasfza fica aberto: nesta rodada foram só os passos)
+  'tmxfcitci5kku', 'tmxfcx3wrtcoo', 'tmxfczllexycx', 'tmxfdl5ft51vn', 'tmxfdq03af3lo', 'tmxfdqlc6apq7', 'tmxfe4a9swals', 'tmxfe4sz477t4', 'tmxffvohl3nwd',
+  'tmxffws6sicdw', 'tmxfhisq3g7uw',
 ];
 /** v9.9: todo bloco na janela BOSSES tem o boss dele (antes, mandar um bloco pra lá não fazia ele aparecer). Roda dentro de um commit. */
 function ensureBosses() {
@@ -1627,6 +1642,11 @@ export function withdrawSaving(amount, note) {
 /** apaga um lançamento do histórico (pra corrigir erro de digitação) */
 export function deleteSaving(id) {
   return commit(['core'], () => { S.core.savings = (S.core.savings || []).filter((x) => x.id !== id); });
+}
+/** v10.14 BOSS DA SEMANA: escolhe (ou tira, com id vazio) o bloco da semana */
+export function setWeekBoss(id, ws = weekStart(today())) {
+  return commit(['core'], () => { S.core.wboss ||= {}; if (id) S.core.wboss[ws] = id; else delete S.core.wboss[ws]; for (const k of Object.keys(S.core.wboss)) if (k < addDays(today(), -60)) delete S.core.wboss[k];
+    const b = id && S.quests.blocks.find((x) => x.id === id); return { msg: b ? `👹 Boss da semana: <b>${esc(R.blockName(b))}</b>. As tarefas dele valem x1,5 até domingo.` : 'Boss da semana tirado.' }; });
 }
 export function setWeekly(ids, ws = weekStart(today())) {
   return commit(['core'], () => { S.core.weekly ||= {}; S.core.weekly[ws] = ids.slice(0, 3); for (const k of Object.keys(S.core.weekly)) if (k < addDays(today(), -60)) delete S.core.weekly[k]; });
@@ -2220,10 +2240,19 @@ export function migrateKeep(id, due) {
   return commit(['quests'], () => { t.mig = R.ym(); if (!t.due && due) t.due = due; });
 }
 /** F) empurra pra amanhã, SEM custo, as tarefas que passaram do limite de HOJE (planejar não é remarcar) */
-export function pushTomorrow(ids) {
-  const td = today(), tm = addDays(td, 1), list = ids.map(T).filter((t) => t && R.isOpen(t) && t.due === td);
-  if (!list.length) return;
-  return commit(['quests'], () => { for (const t of list) { t.due = tm; } return { feedback: { msg: `📅 ${list.length} tarefa(s) foram pra AMANHÃ, sem custo.` } }; });
+/** empurra pra AMANHÃ sem custo (sem mosca, sem contar adiamento). v10.14: vale pro TETO DO DIA (só o que vence hoje ou está no dia
+ *  por "trabalhar também em") e pro DIA DE RESPIRO (`respiro: true`: atrasadas também, 1 vez por semana). */
+export function pushTomorrow(ids, { respiro = false } = {}) {
+  const td = today(), tm = addDays(td, 1), list = ids.map(T).filter((t) => t && R.isOpen(t) && ((t.due && (respiro ? t.due <= td : t.due === td)) || (t.dias || []).includes(td)));
+  if (!list.length && !respiro) return;
+  return commit(respiro ? ['quests', 'core'] : ['quests'], () => {
+    for (const t of list) {
+      if (t.due && t.due <= td) { const old = t.due; t.due = tm; t.dueSet = td; followDue(t, old); }
+      if ((t.dias || []).includes(td)) { t.dias = t.dias.filter((x) => x !== td); if (!t.dias.length) delete t.dias; }
+    }
+    if (respiro) (S.core.respiro ||= []).push(td), S.core.respiro = S.core.respiro.slice(-12);
+    return { feedback: { msg: respiro ? `🌬 DIA DE RESPIRO: ${list.length} coisa(s) foram pra AMANHÃ, sem custo. Hoje é só o que importa.` : `🌿 ${list.length} coisa(s) foram pra AMANHÃ, sem custo.` } };
+  });
 }
 /** H) pausa o boss até `until` (máx. 14 dias): os prazos das subtarefas andam junto, sem custo */
 export function pauseBoss(id, until) {

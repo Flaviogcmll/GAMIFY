@@ -8,7 +8,7 @@ import { S } from './store.js';
 import * as R from './rules.js';
 import * as A from './actions.js';
 import { esc, fmtDM, fmtN, today, addDays } from './util.js';
-import { openModal, closeModal, toast } from './ui.js';
+import { openModal, closeModal, toast, passosEd } from './ui.js';
 import { sfx } from './audio.js';
 import { quem, sorte } from './elenco.js';
 
@@ -47,29 +47,13 @@ function wantsStep(t, due, quick) {
 }
 
 /** v10.10: os campos de passo do ADIAR COM PASSO: ＋/Enter abre outro, o preço cai a cada passo escrito */
-function wireSteps(t, due) {
+function wireSteps(t, due) { // v10.14: o editor é o passosEd de ui.js (o mesmo do ritual); aqui só recalcula o preço
   const m = document.querySelector('.modal form.resched'); if (!m) return;
-  const box = m.querySelector('.rs-steps'), hid = m.querySelector('[name=passos]');
-  const sync = () => {
-    const vals = [...box.querySelectorAll('[data-rs-step]')].map((i) => i.value.trim()).filter(Boolean);
-    hid.value = vals.join('\n');
-    const c = A.reschedCost(t, due, A.stepMult(vals.length));
+  const hid = m.querySelector('[name=passos]');
+  hid.addEventListener('change', () => {
+    const c = A.reschedCost(t, due, A.stepMult(hid.value.split('\n').filter(Boolean).length));
     m.querySelectorAll('[data-rs-cost]').forEach((x) => { x.textContent = `${c} XP`; });
-  };
-  const add = (focus = true) => {
-    if (box.children.length >= 8) return;
-    const row = document.createElement('div'); row.className = 'rs-step';
-    row.innerHTML = '<span>↳</span><input class="inp" data-rs-step maxlength="120" placeholder="mais um passo (opcional)">';
-    box.appendChild(row); if (focus) row.querySelector('input').focus();
-  };
-  m.addEventListener('input', (e) => { if (e.target.matches('[data-rs-step]')) sync(); });
-  m.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter' || !e.target.matches('[data-rs-step]')) return;
-    e.preventDefault(); if (!e.target.value.trim()) return;
-    const ins = [...box.querySelectorAll('[data-rs-step]')], next = ins[ins.indexOf(e.target) + 1];
-    if (next) next.focus(); else add(); sync();
   });
-  m.querySelector('[data-rs-add]')?.addEventListener('click', () => { add(); sync(); });
 }
 export async function setDue(id, due, { extra = {}, reopen, quick = false } = {}) {
   const t = S.quests.tasks.find((x) => x.id === id);
@@ -106,8 +90,7 @@ export async function setDue(id, due, { extra = {}, reopen, quick = false } = {}
       <p class="muted">"<b>${esc(clean(t))}</b>" ${due ? `vai pra <b>${dayTxt(due)}</b>` : 'fica <b>sem data</b>'}. Antes, escreva o <b>menor passo</b> dela (dá pra fazer em 5 min). Cada passo vira um ↳ ${due ? 'com o prazo novo' : '(sem data, igual a ela)'}${cost0 ? ' e deixa o adiar mais barato' : ''}.</p>
       ${kids.length ? `<div class="rs-old"><small class="meta">Passos que ela já tem (${kids.length}) <span>· vão junto pro dia novo, sem pagar</span></small>${kids.slice(0, 12).map((k) => `<span class="rs-old-i" style="--dep:${Math.min(3, depth(k, t))}">↳ ${esc(clean(k))}${k.due ? ` <small class="meta">${dayTxt(k.due)}</small>` : ''}</span>`).join('')}${kids.length > 12 ? `<small class="meta">+${kids.length - 12}</small>` : ''}</div>` : ''}
       <label class="lbl">Passos <small class="meta">(Enter confirma e abre o próximo)</small></label>
-      <div class="rs-steps"><div class="rs-step"><span>↳</span><input class="inp" data-rs-step maxlength="120" ${kids.length ? '' : 'required'} placeholder="${kids.length ? 'outro passo (opcional)' : 'ex.: abrir o arquivo e ler a 1ª página'}"></div></div>
-      <button type="button" class="btn sm ghost rs-add" data-rs-add>＋ PASSO</button><input type="hidden" name="passos" value="">
+      ${passosEd('passos', [], { max: 8, req: !kids.length, ph: 'mais um passo (opcional)', first: kids.length ? 'outro passo (opcional)' : 'ex.: abrir o arquivo e ler a 1ª página' })}
       ${lambe ? '<p class="muted">🐺 É a ' + n + 'ª remarcação: ela fica marcada pelo <b>LAMBEHOMI</b>. Se passar do prazo de novo, vem a <b>PRAGA</b> na hora.</p>' : ''}
       ${cost0 ? `<p class="muted rs-cost">💸 Adiar custa <b data-rs-cost>${cost0} XP</b> <small class="meta">(sem passo: ${cost0} XP · saldo ${fmtN(bal)})</small></p>` : ''}
       <p class="meta">Ou nem adia: ▶ COMEÇAR 5 MIN agora (aguentou = +${R.COMECO_XP} XP).</p>`,
@@ -120,10 +103,10 @@ export async function setDue(id, due, { extra = {}, reopen, quick = false } = {}
     extra = { ...extra, _mult: A.stepMult(steps.length) };
     paid = true;
   }
-  // v10.2 (pedido do dono): a 4ª remarcação chama o LAMBEHOMI. Avisa antes: se atrasar de novo, é PRAGA na hora e a BRASINHA corre risco.
+  // v10.2 (pedido do dono): a 5ª remarcação (era a 4ª até a v10.13) chama o LAMBEHOMI. Avisa antes: se atrasar de novo, é PRAGA na hora e a BRASINHA corre risco.
   if (!paid && t.due && (!due || due > t.due) && (t.rs || 0) + 1 >= R.LAMBE_RS) {
     asked = true;
-    const r = await choose(`${quem('lambehomi', 2, 'Quarta vez, é? Agora essa é MINHA.')}<h2>🐺 ${(t.rs || 0) + 1}ª remarcação</h2><p class="muted">"<b>${esc(clean(t))}</b>" vai ficar marcada pelo <b>LAMBEHOMI</b>. Se ela passar do prazo de novo, vem a <b>PRAGA</b> na hora e ele rouba a BRASINHA. Talvez ela esteja grande demais: quebrar em passos menores ajuda.</p>`,
+    const r = await choose(`${quem('lambehomi', 2, `${(t.rs || 0) + 1}ª vez, é? Agora essa é MINHA.`)}<h2>🐺 ${(t.rs || 0) + 1}ª remarcação</h2><p class="muted">"<b>${esc(clean(t))}</b>" vai ficar marcada pelo <b>LAMBEHOMI</b>. Se ela passar do prazo de novo, vem a <b>PRAGA</b> na hora e ele rouba a BRASINHA. Talvez ela esteja grande demais: quebrar em passos menores ajuda.</p>`,
       [['no', 'CANCELAR'], ['ok', 'REMARCAR MESMO ASSIM', 'pri']]);
     if (!r) return back(false);
   }
