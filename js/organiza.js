@@ -16,9 +16,9 @@ import { markBtns } from './planos.js';
 
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } } };
 const clean = (t) => String(t?.text || '').replace(/\s*\(\d+\s*XP\)/i, '').replace(/^\s*(↳|>)\s*/, '');
-const loose = () => S.quests.tasks.filter((t) => R.isOpen(t) && t.st !== 'wait' && t.color !== 'black'); // v9.5: tarefas de verdade (em qualquer janela)
+const loose = () => S.quests.tasks.filter((t) => R.isOpen(t) && t.st !== 'wait' && t.color !== 'black' && !R.isPlano(S, t)); // v10.16: 🌱 PLANO não é cobrado por estar sem prazo // v9.5: tarefas de verdade (em qualquer janela)
 // v9.5: a cor vem do prazo; organizar = dar um PRAZO (HOJE, AMANHÃ, +7 ou uma data)
-const orgRow = (t) => { const td = today(), b = t.block && R.findBlock(S, t.block); return `<div class="li org-row"><div class="lt">${esc(clean(t))}<small>${b ? esc(R.blockName(b)) + ' · ' : ''}${t.due ? fmtDM(t.due) : 'sem prazo'}</small></div><span class="row org-acts">${[['HOJE', td], ['AMANHÃ', addDays(td, 1)], ['+7', addDays(td, 7)]].map(([n, d]) => `<button class="btn sm ghost" data-act="org-due" data-id="${t.id}" data-d="${d}">${n}</button>`).join('')}<input class="inp pc-date" type="date" data-org-due="${t.id}" min="${td}" aria-label="Outro dia">${markBtns(t)}</span></div>`; };
+const orgRow = (t) => { const td = today(), b = t.block && R.findBlock(S, t.block); return `<div class="li org-row"><div class="lt">${esc(clean(t))}<small>${b ? esc(R.blockName(b)) + ' · ' : ''}${t.due ? fmtDM(t.due) : 'sem prazo'}</small></div><span class="row org-acts">${[['HOJE', td], ['AMANHÃ', addDays(td, 1)], ['+7', addDays(td, 7)]].map(([n, d]) => `<button class="btn sm ghost" data-act="org-due" data-id="${t.id}" data-d="${d}">${n}</button>`).join('')}<input class="inp pc-date" type="date" data-org-due="${t.id}" min="${td}" aria-label="Outro dia">${t.due ? '' : `<button class="btn sm ghost" data-act="org-plano" data-id="${t.id}" title="Não é cobrança, é meta futura: vira 🌱 PLANO (sem dia, sem cobrança)">🌱 É PLANO</button>`}${markBtns(t)}</span></div>`; };
 
 // ───── 4) LIMITE DE URGENTE ─────
 /** v9.5: pra onde uma tarefa vai (toda tarefa mora numa janela, dentro de um bloco). Opções: os blocos de cada janela + "📥 AVULSAS" da janela */
@@ -80,7 +80,7 @@ const SEM_DIAS = 3;
 const semRumo = () => loose().filter((t) => !t.due && t.created && t.created <= addDays(today(), -SEM_DIAS)); // v9.5: sem PRAZO há 3+ dias
 function orgHtml(list, titulo) {
   return `<div class="org">${quem('cajulina', 2, sorte(['Tem papel sem data na mesa, sô. Me diz quando que eu carimbo.', 'Sem prazo fica sem rumo. Bora dar um dia pra cada?']))}
-    <h2>${titulo}</h2><p class="meta">Dê um prazo: a cor vem sozinha (hoje ou atrasada PRA HOJE, até 7 dias ESSA SEMANA, depois MAIS PRA FRENTE).</p>
+    <h2>${titulo}</h2><p class="meta">Dê um prazo (ou, se é meta futura, 🌱 É PLANO): a cor vem sozinha (hoje ou atrasada PRA HOJE, até 7 dias ESSA SEMANA, depois MAIS PRA FRENTE).</p>
     <div class="list org-list">${list.map(orgRow).join('') || '<div class="empty">tudo organizado. Trem bão!</div>'}</div>
     <div class="actions"><button class="btn pri" data-close>PRONTO</button></div></div>`;
 }
@@ -170,6 +170,7 @@ export function extendOrganiza(ACTIONS, FORMS) {
     'dc-drop': (d) => { closeModal(); A.setStatus(d.id, 'cancel'); sfx('tab'); toast('✕ Largou. Às vezes não fazer também é decidir. (↩ desfaz)'); },
     'org-cor': (d) => { A.setCor(d.id, d.cor); sfx('tab'); redrawOrg(); },
     organizar: () => openOrganizar(loose().filter((t) => !t.due), '🗂 Dar prazo pro que está sem'),
+    'org-plano': (d) => { A.setPlano('t', d.id, true); sfx('tab'); orgList = orgList.filter((x) => x !== d.id); redrawOrg(); },
     'org-due': async (d) => { await setDue(d.id, d.d, { reopen: () => openOrganizar(orgList.map((id) => S.quests.tasks.find((t) => t.id === id)).filter((t) => t && R.isOpen(t)), '🗂 Dar prazo pro que está sem') }); redrawOrg(); },
     'foco-open': (d) => { closeModal(); setTimeout(() => openFoco(d.id), 50); },
     'foco-sair': () => closeModal(),

@@ -2354,3 +2354,25 @@ export function useModelo(taskId, modeloId) {
   if (!t || !m) return { error: 'Modelo não encontrado.' };
   return batch('usar modelo', () => { for (const p of m.passos) addTask({ text: '↳ ' + p, block: t.block, parent: t.id }); return { n: m.passos.length }; }, `🧩 ${m.passos.length} passo${m.passos.length > 1 ? 's' : ''} do modelo "${esc(m.name)}".`);
 }
+
+// ───── v10.16 📌 COMPROMISSO × 🌱 PLANO ─────
+/** liga/desliga o PLANO numa tarefa ('t') ou bloco ('b'). Plano não tem dia (só mês): o prazo sai. Quem chama cuida do custo
+ *  (tarefa com prazo passa antes pelo setDue(id, '')). mes = 'AAAA-MM' ou '' (algum dia). */
+export function setPlano(kind, id, on, mes = '') {
+  const x = kind === 'b' ? B(id) : T(id); if (!x) return;
+  return commit(['quests'], () => {
+    if (on) { x.plano = true; if (mes) x.mes = mes; else delete x.mes; x.due = kind === 'b' ? null : undefined; if (kind === 't') { delete x.due; delete x.at; delete x.horas; } else { delete x.at; delete x.dias; } }
+    else { delete x.plano; delete x.mes; }
+    return { msg: on ? `🌱 Virou PLANO${mes ? ` pra ${R.mesNome(mes)}` : ' (algum dia)'}: sem cobrança até virar compromisso.` : '📌 Virou COMPROMISSO.' };
+  });
+}
+/** plano vai pra outro mês (de graça: é só planejamento) */
+export function setPlanoMes(kind, id, mes) { const x = kind === 'b' ? B(id) : T(id); if (!x) return; return commit(['quests'], () => { x.plano = true; if (mes) x.mes = mes; else delete x.mes; }); }
+/** plano ganhou um DIA = vira compromisso (de graça: ainda não tinha prazo pra adiar) */
+export function planoToDia(kind, id, due) {
+  const x = kind === 'b' ? B(id) : T(id); if (!x) return;
+  return commit(['quests'], () => { delete x.plano; delete x.mes; x.due = due; if (kind === 't') x.dueSet = today(); return { msg: `📌 Virou COMPROMISSO pro dia ${fmtDM(due)}.` }; });
+}
+/** MIGRAÇÃO DO MÊS: marca o item como já visto neste mês (k = id da tarefa ou 'b:<id>') */
+export function migraVisto(k, m = R.ym()) { return commit(['core'], () => { S.core.migra ||= {}; for (const key of Object.keys(S.core.migra)) if (key !== '_last' && key < R.addMes(m, -2)) delete S.core.migra[key]; (S.core.migra[m] ||= {})[k] = 1; }); }
+export function migraFim(m = R.ym()) { return commit(['core'], () => { S.core.migra ||= {}; S.core.migra._last = m; }); }

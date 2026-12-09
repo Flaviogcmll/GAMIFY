@@ -32,6 +32,7 @@ export function inboxItems() {
   const add = (k, ic, t, d, fn) => out.push([k, ic, t, d, fn]);
   if (reviewPending()) add('bomdia', '☀', 'Bom dia', 'a entrevista curta do dia', () => window.__review?.());
   else for (const [k, ic, t, d] of reviewInbox()) add(k, ic, t, d, () => window.__review?.(k));
+  if (R.migraPending(S)) add('migra', '🗓', 'Migração do mês', `${R.migraBujo(S).n} pra decidir: ainda vale?`, () => window.__migra?.()); // v10.16 bullet journal
   if (planPending()) add('plan', '🌙', 'Planejar amanhã', 'dar hora pro que importa', openPlanTomorrow);
   if (revisaoPending()) add('revisao', '🧭', 'Revisão da semana', 'domingo: 10 minutinhos', openRevisaoHoje);
   { const o = R.hojeOverflow(S); let seen = ''; try { seen = localStorage.getItem('gamify-ui:teto') || ''; } catch { /* */ } if (o && seen !== `${today()}|${o.count}`) add('teto', '🌿', 'Dia cheio', `${o.count} pra hoje, cabem ${o.max}: escolha o que vai amanhã, sem custo`, cheioModal); } // v10.14 TETO DO DIA (no lugar do PRA HOJE demais)

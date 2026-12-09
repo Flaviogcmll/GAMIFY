@@ -46,7 +46,7 @@ function buildSteps(gap, only) {
 /** o que a caixinha 📬 oferece da entrevista (cada um abre só aquele passo) */
 export function reviewInbox() {
   const out = [];
-  if (R.migrationPending(S)) out.push(['mes', '🗓', 'Migração do mês', 'mês novo: o que ainda vale?']);
+  // v10.16: a migração do mês agora é a do bullet (mes.js, openMigra) e mora direto na caixinha 📬 (porta.js)
   if (habBlankToday()) { const m = S.marks.days[today()]?.h || {}; out.push(['hab', '✓', 'Hábitos de hoje', `faltam ${S.core.habits.filter((h) => !m[h.id]).length}`]); }
   else if (blanksYesterday().length) out.push(['ontem', '✓', 'Hábitos de ontem', `${blanksYesterday().length} em branco`]);
   if (late().length) out.push(['atras', '⏰', 'Atrasadas', `${late().length} pra decidir`]);
