@@ -1720,3 +1720,13 @@ export function blockDue(s, b) {
   if (b.due) ds.push(b.due);
   return ds.sort()[0] || null;
 }
+
+// ───── v10.15 SEMANA vs SEMANA (ideia do Duolingo, pedido do dono): bater o XP da semana passada abre um baú (uma vez por semana) ─────
+export const LIGA_XP = 50, LIGA_MIN = 30; // a semana passada precisa ter pelo menos LIGA_MIN XP (senão qualquer coisa "ganha")
+export function ligaSemana(s, d = today()) {
+  const ws = weekStart(d), prev = addDays(ws, -7), x = idx(s).xpByDay, liga = (s.core?.bonus || []).filter((b) => b.kind === 'liga');
+  const sum = (a, n) => { let t = 0; for (let i = 0; i < n; i++) t += x[addDays(a, i)] || 0; return t; };
+  const dias = Math.min(7, diffDays(ws, d) + 1), own = liga.find((b) => b.week === ws);
+  const cur = sum(ws, 7) - (own?.xp || 0), last = sum(prev, 7) - (liga.find((b) => b.week === prev)?.xp || 0), lastSame = sum(prev, dias);
+  return { ws, cur, last, lastSame, dias, won: !!own, beat: last >= LIGA_MIN && cur > last, falta: Math.max(0, last + 1 - cur) };
+}

@@ -2912,3 +2912,65 @@ body:has(.overlay) #vila-bark { display: none; } /* v10.13: o balão da vila nã
 .dia-teto { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--c-ok); white-space: nowrap; }
 .dia-teto.over { color: var(--c-atencao); border-color: var(--c-atencao); }
 .dia-t.blk + .dia-kids, .dia-fam .dia-kids { max-width: 100%; }
+/* v10.15 D) DURAÇÃO DE VERDADE: as horas seguidas da mesma tarefa viram uma faixa contínua ("10:00–17:00") */
+.dia-fam.cont { display: flex; flex-wrap: nowrap; width: 100%; }
+.dia-t.dia-cont { flex: 1; min-width: 0; text-align: left; opacity: .75; border-style: dashed; border-radius: 0 0 8px 8px; font-size: 12px; padding: 2px 8px; min-height: 22px; }
+.dia-fam.cont:not(.end) .dia-t.dia-cont { border-radius: 0; border-bottom: 0; }
+.dia-t.dia-cont small { color: var(--muted); font-weight: 700; }
+/* v10.15 C) LINHA DO AGORA */
+.dia-h { position: relative; }
+.dia-agora { position: absolute; left: 0; right: 0; top: calc(var(--p, 0) * 100%); height: 0; border-top: 2px solid var(--c-urg); pointer-events: none; z-index: 2; }
+.dia-agora::before { content: ''; position: absolute; left: -4px; top: -6px; width: 10px; height: 10px; border-radius: 50%; background: var(--c-urg); }
+.dia-agora b { position: absolute; right: 4px; top: -9px; font-size: 10px; line-height: 1; padding: 1px 4px; border-radius: 6px; background: var(--c-urg); color: var(--panel); }
+/* v10.15 B) SEMANA e F) CAMADAS */
+.dia-seg { gap: 0; flex-wrap: nowrap; }
+.dia-seg button.btn { font: 700 12px/1 var(--f-ui, inherit); padding: 6px 9px; border-radius: 0; }
+.dia-seg button.btn:first-child { border-radius: 8px 0 0 8px; }
+.dia-seg button.btn:last-child { border-radius: 0 8px 8px 0; }
+.dia-seg button.btn.on { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+.cam-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 6px 0; }
+.cam-bar small { font-weight: 700; letter-spacing: .04em; }
+.cam { font: 700 11px/1 inherit; padding: 4px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink); cursor: var(--cur-hand, pointer); }
+.cam.off { opacity: .5; text-decoration: line-through; background: transparent; }
+.sem-tip { margin: 2px 0 6px; font-size: 12px; }
+.sem-scroll { overflow-x: auto; overscroll-behavior-x: contain; max-width: 100%; border-radius: var(--rad, 12px); }
+.sem-grid { display: grid; grid-template-columns: 40px repeat(7, minmax(96px, 1fr)); gap: 2px; min-width: 720px; }
+.sem-corner { position: sticky; left: 0; z-index: 3; background: var(--panel); }
+.sem-hd { position: sticky; top: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); color: var(--ink); font: 12px/1.1 inherit; cursor: var(--cur-hand, pointer); }
+.sem-hd b { font-size: 12px; }
+.sem-hd small { font-size: 11px; color: var(--muted); }
+.sem-hd.hoje { border-color: var(--c-acao); box-shadow: 0 0 0 2px var(--c-acao) inset; }
+.sem-hd.past { opacity: .6; }
+.sem-hh { position: sticky; left: 0; z-index: 1; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: var(--muted); background: var(--panel); border-radius: 6px; }
+.sem-c { position: relative; min-height: 34px; padding: 2px; border-radius: 6px; background: var(--panel-2); display: flex; flex-direction: column; gap: 2px; }
+.sem-c.past { opacity: .55; }
+.sem-c.hoje { outline: 1px solid color-mix(in srgb, var(--c-acao) 40%, transparent); }
+.sem-c.now { box-shadow: 0 0 0 2px var(--c-urg) inset; }
+.sem-c.over { box-shadow: 0 0 0 2px var(--accent, var(--c-acao)) inset; }
+.sem-rot { font-size: 9px; line-height: 1.1; opacity: .7; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sem-t { display: block; width: 100%; text-align: left; font: 11px/1.2 inherit; padding: 3px 5px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; cursor: var(--cur-hand, grab); user-select: none; -webkit-user-select: none; }
+.sem-t b { font-size: 10px; }
+.sem-t.cont { opacity: .6; border-style: dashed; -webkit-line-clamp: 1; cursor: var(--cur-hand, pointer); }
+.sem-t.picked { box-shadow: 0 0 0 2px var(--c-acao); }
+.sem-t[data-color="red"] { border-left: 3px solid var(--c-urg); }
+.sem-t[data-color="yellow"] { border-left: 3px solid var(--c-quase); }
+.sem-t[data-color="green"] { border-left: 3px solid var(--c-ok); }
+.sem-t[data-color="purple"] { border-left: 3px solid var(--c-espera); }
+.sem-t.rit { border-left: 3px solid var(--c-calma); }
+.sem-t.blk { border-left: 3px solid var(--c-premio); }
+.sem-t[data-podre] { background: color-mix(in srgb, var(--c-urg) 10%, var(--panel)); }
+/* v10.15 MODELOS DE PASSOS */
+.modelos { margin: 10px 0 0; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.mod-list { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.mod { display: inline-flex; align-items: center; gap: 2px; }
+.mod small { opacity: .7; }
+/* v10.15 SEMANA vs SEMANA */
+.liga { margin: 10px 0 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--rad, 12px); background: var(--panel-2); display: flex; flex-direction: column; gap: 4px; }
+.liga.won { border-color: var(--c-premio); box-shadow: 0 0 0 1px var(--c-premio) inset; }
+.liga-t { font-size: 12px; }
+.liga-r { display: grid; grid-template-columns: 64px 1fr 44px; align-items: center; gap: 8px; font-size: 11px; font-weight: 700; }
+.liga-r b { text-align: right; }
+.liga-bar { position: relative; height: 10px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 10%, transparent); overflow: visible; }
+.liga-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--c-premio); }
+.liga-r.last .liga-bar i { background: color-mix(in srgb, var(--c-neutro) 70%, transparent); }
+.liga-bar u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); text-decoration: none; }

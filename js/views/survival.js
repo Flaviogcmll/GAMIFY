@@ -39,9 +39,19 @@ function grid(ui) {
       <div class="row hweek-nav"><button class="btn sm" data-act="hweek" data-dir="-1" aria-label="Semana anterior">◄</button><span class="meta">${fmtDM(days[0])} – ${fmtDM(days[6])}</span><button class="btn sm" data-act="hweek" data-dir="1" aria-label="Próxima semana" ${(ui.hweek || 0) >= 0 ? 'disabled' : ''}>►</button></div>
     <div class="grid2w"><table class="hg"><thead><tr><th></th>${head}<th class="info-h" title="🔥 dias seguidos · bônus de XP · ⚒ quanto falta pra forjar (66 dias)">SEQUÊNCIA</th></tr></thead><tbody>${body}
       <tr><th class="hn dim">XP DO DIA</th>${xpRow}<td></td></tr><tr><th class="hn dim">STATUS <span class="meta">(toque)</span></th>${stRow}<td></td></tr></tbody></table></div>
-  ${weekCard(today(), ui)}` }); // v10.5 (pedido do dono): o RESUMO DA SEMANA saiu; os DESAFIOS ficaram pequenos, em duas colunas
+  ${weekCard(today(), ui)}${ligaBar()}` }); // v10.5 (pedido do dono): o RESUMO DA SEMANA saiu; os DESAFIOS ficaram pequenos, em duas colunas
 }
 
+/** v10.15 SEMANA vs SEMANA (ideia do Duolingo): esta semana contra a passada, com o "no mesmo ponto" pra comparação justa */
+function ligaBar() {
+  if (!R.neuroOn(S, 'liga')) return '';
+  const l = R.ligaSemana(S), max = Math.max(l.cur, l.last, 1), pct = (v) => Math.round((v / max) * 100);
+  const msg = l.won ? '🏆 Ganhou da semana passada! Baú aberto (+50 XP e 1 🎟).' : l.last < R.LIGA_MIN ? `A semana passada foi fraca (${l.last} XP): esta conta como recomeço. Na próxima tem baú.` : l.cur >= l.lastSame ? `Na frente do ritmo da semana passada (no mesmo dia ela tinha ${l.lastSame} XP). Faltam ${l.falta} XP pro baú.` : `Atrás do ritmo: no mesmo dia a semana passada tinha ${l.lastSame} XP. Faltam ${l.falta} XP pro baú.`;
+  return `<div class="liga ${l.won ? 'won' : ''}" title="Passar o XP da semana passada abre um baú, uma vez por semana (dá pra desligar na ENGRENAGEM)"><b class="liga-t">🏆 SEMANA vs SEMANA</b>
+    <div class="liga-r"><span>ESTA</span><span class="liga-bar"><i style="width:${pct(l.cur)}%"></i></span><b>${l.cur}</b></div>
+    <div class="liga-r last"><span>PASSADA</span><span class="liga-bar"><i style="width:${pct(l.last)}%"></i><u style="left:${pct(l.lastSame)}%" title="onde ela estava no mesmo dia"></u></span><b>${l.last}</b></div>
+    <small class="meta">${msg}</small></div>`;
+}
 /** v10.7 (pedido do dono): o que vale como REDENÇÃO (aparece ao passar o mouse e na janela dela) */
 export const RD_OPTS = ['1 AULA DE CURSO', 'MEDITAÇÃO', 'YOGA', 'ALONGAMENTO'];
 const RD_TIP = `⚔ REDENÇÃO: faça 1 destas: ${RD_OPTS.join(', ').toLowerCase()}. Vale +${R.C.RD_XP} XP e cura ☠ envenenado e 🌫 neblina.`;

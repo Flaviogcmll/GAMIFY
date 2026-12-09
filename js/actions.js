@@ -229,6 +229,14 @@ function sync() {
     achievements.push({ name: '3 MISSÕES DA SEMANA (+1 🎟)', xp: 100 });
     changed = true; S._epoch++;
   }
+  // v10.15 SEMANA vs SEMANA: passou o XP da semana passada = baú (+50 XP e +1 🎟), uma vez por semana
+  const lg = R.ligaSemana(S, td);
+  if (lg.beat && !lg.won && R.neuroOn(S, 'liga')) {
+    S.core.bonus ||= [];
+    S.core.bonus.push({ id: uid('lg'), date: td, week: lg.ws, kind: 'liga', xp: R.LIGA_XP, tickets: 1, label: `🏆 semana melhor que a passada (${lg.cur} > ${lg.last} XP)` });
+    achievements.push({ name: 'SEMANA MELHOR QUE A PASSADA (+1 🎟)', xp: R.LIGA_XP });
+    changed = true; S._epoch++;
+  }
   // v10.14 BOSS DA SEMANA: fechou o bloco escolhido dentro da semana = +150 XP e +1 🎟 (uma vez por semana)
   const wb = R.weekBoss(S, td);
   if (wb.won && !(S.core.bonus || []).some((b) => b.kind === 'wboss' && b.week === wb.ws)) {
@@ -2325,3 +2333,24 @@ export function payAdd(bid, v, d = today()) { const b = B(bid); if (!b || !(+v >
 export function payDel(bid, id) { const b = B(bid); if (!b?.pay?.got) return; return commit(['quests'], () => { b.pay.got = b.pay.got.filter((x) => x.id !== id); }); }
 export function payTotal(bid, v) { const b = B(bid); if (!b) return; return commit(['quests'], () => { (b.pay ||= { got: [] }); if (+v > 0) b.pay.total = +v; else delete b.pay.total; }); }
 
+
+// ───── v10.15 MODELOS DE PASSOS (ideia do goblin.tools, pedido do dono): os passos de uma tarefa viram um modelo pra reaproveitar ─────
+/** core.modelos = [{ id, name, passos: ['…'], at }] (até 20). Mesmo nome = atualiza */
+export function saveModelo(name, passos) {
+  name = String(name || '').trim().slice(0, 40);
+  passos = (passos || []).map((x) => String(x).replace(/^\s*(↳|>)+\s*/, '').trim().slice(0, 120)).filter(Boolean).slice(0, 15);
+  if (!name || !passos.length) return { error: 'O modelo precisa de um nome e de pelo menos 1 passo.' };
+  return commit(['core'], () => {
+    const l = (S.core.modelos ||= []), old = l.find((m) => m.name.toLowerCase() === name.toLowerCase());
+    if (old) Object.assign(old, { passos, at: today() }); else l.unshift({ id: uid('md'), name, passos, at: today() });
+    S.core.modelos = l.slice(0, 20);
+    return { modelo: old || S.core.modelos[0], msg: `🧩 Modelo "${esc(name)}" guardado (${passos.length} passo${passos.length > 1 ? 's' : ''}).` };
+  });
+}
+export function delModelo(id) { return commit(['core'], () => { S.core.modelos = (S.core.modelos || []).filter((m) => m.id !== id); }); }
+/** cria os passos ↳ do modelo dentro da tarefa (num ↩ só) */
+export function useModelo(taskId, modeloId) {
+  const t = S.quests.tasks.find((x) => x.id === taskId), m = (S.core.modelos || []).find((x) => x.id === modeloId);
+  if (!t || !m) return { error: 'Modelo não encontrado.' };
+  return batch('usar modelo', () => { for (const p of m.passos) addTask({ text: '↳ ' + p, block: t.block, parent: t.id }); return { n: m.passos.length }; }, `🧩 ${m.passos.length} passo${m.passos.length > 1 ? 's' : ''} do modelo "${esc(m.name)}".`);
+}
