@@ -165,10 +165,6 @@ function miniProg(t) {
   return ` <span class="mini-prog" title="passos deste mini-boss"><i style="width:${Math.round((done / kids.length) * 100)}%"></i><b>${done}/${kids.length}</b></span>`;
 }
 export const segBar = (pct, cls = '') => `<div class="seg-bar ${cls}"><i style="width:${Math.max(0, Math.min(100, pct * 100)).toFixed(1)}%"></i></div>`;
-export const pbar = (label, value, goal, extra = '') => {
-  const ok = value >= goal;
-  return `<div class="bar-row"><span>${label}</span><b class="num ${ok ? 'good' : ''}" style="font-size:8px">${ok ? '✓ ' : ''}${fmtN(Math.min(value, goal))}/${fmtN(goal)}${extra}</b>${segBar(value / goal, ok ? 'good sm' : 'sm')}</div>`;
-};
 
 export function statusChips(st, alerts = []) {
   const chips = [];

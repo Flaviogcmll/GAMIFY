@@ -253,7 +253,7 @@ document.addEventListener('drop', (e) => {
   if (!d) return;
   e.preventDefault();
   const id = dragTid; dragTid = null;
-  const t = S.quests.tasks.find((x) => x.id === id), due = d.dataset.d;
+  const due = d.dataset.d;
   setDue(id, due); // v9.1: o caminho único de remarcar
 });
 
@@ -329,7 +329,6 @@ export function extend4(ACTIONS, render) {
       const x = S.core.journal?.[d.d];
       if (x) openModal(`<form data-v4form="journal-edit" data-d="${esc(d.d)}" autocomplete="off"><h2>📔 ${fmtDM(d.d)} · ${DOW[weekday(d.d)]}</h2><p class="muted">${esc(x.q)}</p><textarea class="inp" name="a" rows="4" maxlength="240" autofocus aria-label="Resposta">${esc(x.a)}</textarea><div class="actions"><button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">SALVAR</button></div></form>`);
     },
-    'journal-del': (d) => A.deleteJournal(d.d),
     'weight-del': (d) => A.deleteWeight(d.d),
     'goal-apply': (d) => { A.setRule('DAILY_GOAL', +d.v); sfx('coin'); },
     'hist-del': async (d) => {

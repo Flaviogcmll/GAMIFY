@@ -4,7 +4,7 @@
 // A migração do mês e o boss parado ficam na entrevista do dia (review.js); o time box na janela da tarefa (app.js).
 import { selAdd as selAddX, selPaint } from './selecao.js';
 import { destOptions, destBlock } from './organiza.js';
-import { fig, quem, sorte } from './elenco.js';
+import { quem, sorte } from './elenco.js';
 import { S } from './store.js';
 import * as A from './actions.js';
 import * as R from './rules.js';
@@ -31,12 +31,6 @@ export function quickAdd(text = '', where = '') {
 
 // ───────────── F: HOJE CHEIO DEMAIS ─────────────
 /** faixa curta no topo da lista HOJE (vazia quando está tudo bem) */
-export function overflowBar() {
-  const o = R.hojeOverflow(S);
-  if (!o) return '';
-  // v9.0 (guia 10.5): a ROSEMIA aparece em cima das caixas quando a lista enche demais
-  return `<div class="cheio">${fig('rosemia', 4, 'cheio-art', 'ROSEMIA: as cartas avisaram, tá cheio demais', true)}<span>HOJE tem <b>${o.count}</b> (seu limite é ${o.max}). A ROSEMIA viu nas cartas: cada tarefa a mais deixa resíduo de atenção.</span>${o.suggest.length ? `<button class="btn sm" data-act="cheio">EMPURRAR ${o.suggest.length} PRA AMANHÃ</button>` : '<button class="btn sm" data-act="distribute" title="As atrasadas ganham dias novos pelo seu ritmo">📅 DISTRIBUIR</button>'}</div>`;
-}
 export function cheioModal() { // v10.14 TETO DO DIA: a ROSEMIA ajuda a escolher o que sai de hoje, sem custo
   const o = R.hojeOverflow(S), td = today();
   if (!o) { toast('🌿 Seu dia cabe no teto. Trem bão!', 'good'); return; }
@@ -115,7 +109,6 @@ async function selEnd() {
 // ───────────── liga tudo ─────────────
 export function extendBujo(ACTIONS, FORMS) {
   Object.assign(ACTIONS, {
-    'quick-add': quickAdd,
     cheio: cheioModal,
     respiro: respiroModal,
     duck: (d) => { closeModal(); duckModal(d.id || null); },

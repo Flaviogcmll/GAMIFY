@@ -341,7 +341,7 @@ export function primoHead() {
       <div class="meta pstat">${status}${st.left ? ` · <span data-countdown="${Date.now() + st.left}">${mmss(st.left)}</span>` : ''}</div></div></div>`;
 }
 export function primoCard() {
-  const c = R.companion(S), n = claudeCount();
+  const c = R.companion(S);
   return `<div class="card comp-card"><header><h2>${esc(c.name)}</h2><span class="row" style="gap:6px;flex-wrap:nowrap">${hearts()}<button class="icon-btn" data-act="comp-rename" title="Nome" aria-label="Renomear">✎</button></span></header>${body(false, true)}</div>`; // v8.5: a imagem e a fala moram no primoHead void n; // v6.3: o PRIMO voltou pro cantinho dele (pedido do dono)
 }
 export function openPrimoHub() {
@@ -372,10 +372,8 @@ function openDiary() {
 
 export function extendPrimo(ACTIONS) {
   Object.assign(ACTIONS, {
-    claude: () => openClaude(),
     'claude-ok': (d) => { const r = A.claudeApprove(d.id); if (r?.error) toast(esc(r.error), 'bad'); else sfx('upgrade'); closeModal(); setTimeout(openClaude, 60); },
     'claude-no': (d) => { A.claudeReject(d.id); closeModal(); setTimeout(openClaude, 60); },
-    'primo-prosa': () => { const r = Math.random(); primoReact(r < 0.6 ? 'piada' : r < 0.82 ? 'ditado' : 'causo'); sfx('tab'); },
     saber: (d) => { primoReact('saber', { group: d.g || 'all' }); if (!document.querySelector('.modal')) openSaber(d.g || 'all'); },
     'saber-go': (d) => { closeModal(); setTimeout(() => { openSaber(d.g); }, 30); },
     diary: () => openDiary(),

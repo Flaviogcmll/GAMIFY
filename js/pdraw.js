@@ -1,6 +1,6 @@
 // O DESENHO DO PRIMO — rosto e busto em pixel art ORIGINAL (tudo desenhado em código, nada copiado de outro jogo).
 // drawPortrait(ctx, {tier, expr, wear, talk, f, look}) → 72 x 88 px · drawMascot(ctx, stage, f, happy) → 32 x 32 px.
-const OL = '#2a1a14', SK = '#f0bf94', SKS = '#d9a074', SKL = '#f8d6b4', HR = '#40261a', HRL = '#5e3b28', RED = '#c4513a';
+const OL = '#2a1a14';
 export const PW = 72, PH = 96;
 const rect = (c, x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
 function rr(c, x, y, w, h, r, col) {

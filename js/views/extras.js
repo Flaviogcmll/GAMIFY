@@ -130,13 +130,11 @@ export function viewConquistas(ui) {
   const list = R.achievementList(S);
   const got = list.filter((a) => a.unlocked).sort((a, b) => ((a.date || '') < (b.date || '') ? 1 : -1));
   const left = list.filter((a) => !a.unlocked).sort((a, b) => b.pct - a.pct);
-  const near = left.filter((a) => a.pct >= 0.5);
   const xp = got.reduce((a, x) => a + (S.core.achievements[x.key]?.xp || x.xp), 0), last = got[0];
   const f = ui?.cq || 'todas';
   const medal = (a) => `<div class="medal ${a.unlocked ? 'on' : a.pct >= 0.5 ? 'near' : ''}" data-ach="${esc(a.key)}"><div class="mi">${px(a.unlocked ? 'conquistas' : 'lock', 24)}</div>
       <div><div class="mn">${esc(a.name)} <span class="xpc">+${a.xp}</span></div><div class="md">${esc(a.desc)}</div>
       ${a.unlocked ? `<div class="md good">desbloqueada ${fmtDM(a.date)}</div>` : `${segBar(a.pct, 'sm')}<div class="md num">${fmtN(Math.min(a.value, a.goal))}/${fmtN(a.goal)}${a.pct >= 0.5 ? ` · falta${a.goal - a.value > 1 ? 'm' : ''} ${fmtN(a.goal - a.value)}` : ''}</div>`}</div></div>`;
-  const sec = (title, items, empty) => `<h2 class="sec-h">${title} <span class="meta">${items.length}</span></h2>${items.length ? `<div class="medals">${items.map(medal).join('')}</div>` : `<div class="empty">${empty}</div>`}`;
   // v9.5 (pedido do dono): os botões de filtro (QUASE LÁ, FALTAM) saíram; os quadrinhos só informam
   const strip = tiles([
     { label: '🏆 Desbloqueadas', value: `${got.length}/${list.length}`, tone: 'premio', sub: `${Math.round((got.length / list.length) * 100)}% do galpão` },

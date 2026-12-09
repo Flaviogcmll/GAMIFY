@@ -466,7 +466,7 @@ export function dayStatus(s, d) {
   if (weekday(d) === 6) add('sabado', { habit: 50 });
   if ((s.core?.rests || []).includes(y1)) add('descansado', { habit: 20 });
   // v4: ecossistema
-  const week = range(addDays(d, -6), 7), dayMs = (x) => new Date(x + 'T00:00:00').getTime();
+  const week = range(addDays(d, -6), 7);
   if ((s.core?.savings || []).some((g) => g.amount > 0 && week.includes(g.date))) add('poupador', { shop: 0.9 }); // só guardar conta; retirada não dá o bônus
   if ((s.core?.focus || []).filter((f) => f.ok && week.includes(f.date)).length >= 3) add('focado', { task: 10 });
   // v7.2: o buff EXPLORADOR saiu junto com a EXPEDIÇÃO
@@ -589,7 +589,6 @@ export function xpBetween(s, from, to) {
 export function stats(s) {
   const c = cache(s);
   if (c.stats) return c.stats;
-  const t = idx(s).tasks;
   const done = idx(s).comps;
   const days = Object.keys(s.marks?.days || {}).sort();
   const regDays = days.filter((d) => registered(s, d));
@@ -1363,7 +1362,6 @@ export function migrationCandidates(s, td = today()) {
     && (!t.due || ((t.created || td) <= old && t.due > far))).sort((a, b) => (a.created || '').localeCompare(b.created || ''));
 }
 /** a migração deste mês ainda não foi oferecida e tem o que migrar */
-export const migrationPending = (s, td = today()) => neuroOn(s, 'mig') && s.core?.migrated !== ym(td) && td.slice(8) <= '10' && migrationCandidates(s, td).length > 0;
 
 // H) PAUSA DE META: o boss fica pausado até a data (no máximo 14 dias); passou a data, volta sozinho.
 export const BOSS_PAUSE_MAX = 14;

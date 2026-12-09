@@ -21,18 +21,6 @@ export function loboNivel() {
 const POSE = { calmo: ['guarana', 4], tregua: ['guarana', 2], emburrado: ['guarana', 3], lambehomi: ['lambehomi', 4] };
 
 /** o cantinho fixo (fica no body: atravessa as abas). Chamado depois de cada redesenho */
-export function loboTermo() {
-  let el = document.getElementById('lobo-termo');
-  const l = S.core ? R.lobo(S) : null;
-  if (!l?.on) { el?.remove(); return; }
-  if (!el) { el = document.createElement('button'); el.id = 'lobo-termo'; el.type = 'button'; el.dataset.act = 'lobo-termo'; document.body.appendChild(el); }
-  const n = loboNivel(), [who, pose] = POSE[l.mood] || POSE.calmo, key = `${l.mood}|${n}`;
-  if (el.dataset.k === key) return;
-  el.dataset.k = key; el.dataset.mood = l.mood; el.dataset.n = n;
-  el.title = `${l.name} (${l.sub}): ${l.tip}`;
-  el.setAttribute('aria-label', `Termômetro do lobo: ${l.name}, ${l.sub}`);
-  el.innerHTML = `${fig(who, pose, 'lt-art')}<span class="lt-bar" aria-hidden="true">${[4, 3, 2, 1, 0].map((i) => `<i class="${i <= n ? 'on' : ''}" data-i="${i}"></i>`).join('')}</span>`;
-}
 
 /** a janela do termômetro: o que é, em que pé está, o que fazer */
 export function openTermo() {

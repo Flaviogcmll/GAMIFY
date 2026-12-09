@@ -1,7 +1,7 @@
 // QUESTS — a casa e o painel (como na planilha): listas + BOSS em cima, blocos embaixo, painel à direita.
 import { S } from '../store.js';
 import * as R from '../rules.js';
-import { esc, fmtDM, fmtN, today, diffDays, weekday, addDays } from '../util.js';
+import { esc, fmtDM, fmtN, today, weekday, addDays } from '../util.js';
 import { taskRow, segBar, dueChip, mkPre, mkPost, ritMk } from '../ui.js';
 import { px } from '../icons.js';
 import { isCollapsed, companionCard } from '../v3.js';
@@ -18,8 +18,6 @@ export function qsortOf(ui, tab) {
   if (!ui.qsort) { try { ui.qsort = JSON.parse(localStorage.getItem('gamify-ui:qsort')) || {}; } catch { ui.qsort = {}; } }
   return ui.qsort[tab] === 'urg' ? 'urg' : ''; // v9.9 (pedido do dono): voltou o ORDENAR POR URGÊNCIA (só ele; a data já está na cor). Desligado = a ordem que você arrasta
 }
-const URG_RANK = { hoje: 0, amanha: 1, semana: 2, depois: 3, sem: 4, wait: 5 };
-const byDue = (a, b) => (a.due || '9').localeCompare(b.due || '9') || sortOrd(a, b);
 /** v7.7: nas janelas de blocos o ≡ ORDENAR mexe nos BLOCOS inteiros (as subtarefas ficam na ordem delas). Só na tela. */
 const taskSorter = () => sortOrd;
 /** v10.11 (bug do dono): cada passo aparece LOGO ABAIXO da tarefa-mãe (antes, um passo com ord antigo ficava solto no meio do bloco
@@ -180,10 +178,7 @@ export function togglePin(id) {
 }
 export const pinnedBlockIds = () => pinned;
 export function sidePanel(ui) {
-  const td = today(), tot = R.totals(S), st = R.dayStatus(S, td), al = R.alerts(S, td), ch = S.core.chapter || {};
-  const open = R.openTasks(S), over = open.filter((t) => t.due && t.due < td).length, hoje = open.filter((t) => t.due === td).length;
-  const w7 = open.filter((t) => t.due > td && t.due <= addDays(td, 7)).length;
-  const left = ch.until ? diffDays(td, ch.until) : null;
+  const td = today();
   // v3.5: cada cartão do painel pode ser recolhido (toque no título), arrastado (alça ⠿) e escondido (⚙ PERSONALIZAR)
   // um bloco fixado (📌) fica sempre no topo do painel, à mão enquanto você mexe no resto
   // v6: o bloco fixado virou um post-it flutuante (postit.js), visível em todas as abas (v7.5: vários)

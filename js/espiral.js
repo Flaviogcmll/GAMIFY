@@ -20,7 +20,3 @@ export function espiralCalor(pct, size = 34, title = '') {
   return `<svg class="espiral" viewBox="0 0 30 30" width="${size}" height="${size}" shape-rendering="crispEdges" role="img" aria-label="${title}">${title ? `<title>${title}</title>` : ''}${rects}</svg>`;
 }
 /** a espiral se desenhando (carregando): cada quadradinho acende em sequência (só CSS anima) */
-export function espiralLoader(size = 56) {
-  const n = pts.length;
-  return `<svg class="espiral loader" viewBox="0 0 30 30" width="${size}" height="${size}" shape-rendering="crispEdges" aria-hidden="true">${pts.map(([x, y], i) => `<rect x="${x}" y="${y}" width="2" height="2" fill="${COLS[Math.min(COLS.length - 1, Math.floor((i / n) * COLS.length))]}" style="--i:${i}"/>`).join('')}</svg>`;
-}

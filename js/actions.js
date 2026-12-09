@@ -1130,16 +1130,6 @@ export function nestTask(id, parentId) {
     return { msg: `↳ "${t.text.replace(/^↳\s*/, '').slice(0, 40)}" virou passo de "${dad.text.replace(/^↳\s*/, '').slice(0, 40)}".` };
   }, { label: 'virar passo' });
 }
-export function moveBlock(id, dir) {
-  const b = B(id);
-  if (!b) return;
-  return commit(['quests'], () => {
-    const list = S.quests.blocks.filter((x) => x.group === b.group).sort((a, c) => a.ord - c.ord);
-    const i = list.indexOf(b), o = list[i + dir];
-    if (!o) return;
-    [b.ord, o.ord] = [o.ord, b.ord];
-  });
-}
 /** cria um bloco 🎯 com mini-bosses ⚔ e passos ↳ (usado pela IA e pelo modelo de meta) */
 export function addGoalBlock(title, minis) {
   return commit(['quests'], () => {
@@ -1459,9 +1449,6 @@ export function planRitual(id, date) {
   return commit(['core'], () => { if (date && before && date > before) r.rs = (r.rs || 0) + 1; if (date) r.plan = date; else delete r.plan; return { msg: !date ? `${r.name}: dia desmarcado.` : R.ritPush(r) >= R.LAMBE_RS ? `🐺 ${r.name}: ${r.rs}º adiamento. O LAMBEHOMI marcou esse ritual: se atrasar, vem a PRAGA.` : `📅 ${r.name}: marcado.` }; });
 }
 /** REVISADO de uma lista do QUESTS (selo de 2 dias) */
-export function reviewList(k) {
-  return commit(['core'], () => { S.core.rev ||= {}; if (R.listReviewed(S, k)) delete S.core.rev[k]; else S.core.rev[k] = Date.now(); });
-}
 /** REVISADO: você olhou o bloco e está tudo em ordem. Vale 2 dias (é só um selo: não dá XP). */
 export function reviewBlock(id) {
   const b = B(id);
@@ -1640,13 +1627,6 @@ export function addSaving(amount, note) {
   return commit(['core'], () => { S.core.savings ||= []; S.core.savings.push({ id: uid('sv'), date: today(), amount: +amount, note: String(note || '').trim() }); return { msg: `💰 R$ ${(+amount).toLocaleString('pt-BR')} guardados: dano no boss!` }; });
 }
 /** retirada: você tirou dinheiro do que estava guardado. Fica no histórico com valor negativo e o boss do capítulo recupera essa vida. */
-export function withdrawSaving(amount, note) {
-  amount = +amount;
-  if (!(amount > 0)) return;
-  const got = R.chapterBoss(S)?.got ?? 0;
-  if (amount > got) return { error: `Só dá pra retirar até R$ ${got.toLocaleString('pt-BR')}: é o que está guardado neste capítulo.` };
-  return commit(['core'], () => { S.core.savings ||= []; S.core.savings.push({ id: uid('sv'), date: today(), amount: -amount, note: String(note || '').trim() }); return { msg: `💸 R$ ${amount.toLocaleString('pt-BR')} retirados: o boss recuperou vida.` }; });
-}
 /** apaga um lançamento do histórico (pra corrigir erro de digitação) */
 export function deleteSaving(id) {
   return commit(['core'], () => { S.core.savings = (S.core.savings || []).filter((x) => x.id !== id); });
@@ -2308,7 +2288,6 @@ export function delScratch(id) {
  *  k = 'prio' (🐸 SAPO, fica em t.prio) · 'star' (⭐ chata x2) · 'home' (🛡 casa) · 'money' (💰 dinheiro); os 3 últimos moram no texto */
 /** v10.8 (pedido do dono): os rituais também têm marcadores (campos no próprio ritual) */
 export const RIT_MARKS = ['prio', 'star', 'quick', 'home', 'money', 'goal'];
-export function toggleRitMark(id, k) { const r = S.core.rituals.find((x) => x.id === id); if (!r || !RIT_MARKS.includes(k)) return; return commit(['core'], () => { if (r[k]) delete r[k]; else r[k] = true; }); }
 export const MARKS = { prio: '🐸 SAPO', star: '⭐ CHATA', home: '🛡 CASA', money: '$ DINHEIRO', goal: '🎯 META', mini: '⚔ MINI-BOSS', quick: '⚡ RÁPIDA' };
 /** v10.7 (pedido do dono): todos os marcadores moram em campos, nenhum preso ao título. Vale pra tarefa e pra bloco. */
 export const hasMark = (t, k) => (k === 'prio' ? !!t.prio : !!R.parse(t)[k]);

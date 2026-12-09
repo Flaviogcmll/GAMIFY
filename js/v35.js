@@ -75,22 +75,7 @@ export function bond() {
 
 export { primoLine, lastExpr };
 
-// ───────────────────────── PERGUNTA DO DIA (diário) ─────────────────────────
-const QS = ['O que faria hoje valer a pena?', 'Qual tarefa você está evitando? O que tem nela que assusta?', 'Quem merece uma mensagem sua essa semana?', 'O que te deu energia ontem?',
-  'Se você só tivesse 2 horas hoje, no que gastaria?', 'Qual pequena vitória de ontem passou despercebida?', 'O que você de um ano atrás acharia de você hoje?', 'Qual hábito está mais fácil? E o mais difícil?',
-  'Do que você quer se orgulhar no fim deste capítulo?', 'O que dá pra delegar, cortar ou simplificar?', 'Qual projeto mais te anima agora? Por quê?', 'Pra onde foi o seu tempo ontem?',
-  'O que você aprendeu essa semana?', 'Uma coisa pela qual você é grato hoje:', 'Como está o corpo hoje, de 1 a 10? O que ajudaria?', 'Qual conversa difícil você está adiando?',
-  'Se a semana tivesse um título, qual seria?', 'Quanto dá pra guardar a mais esse mês pro APÊ?', 'Qual o próximo passo concreto pro APÊ?', 'O que você faria hoje se não tivesse medo de errar?',
-  'Qual vício roubou tempo essa semana? Como cortar 10%?', 'Que conteúdo você pode publicar essa semana?', 'Quem do seu network você não fala há tempo?', 'Qual tarefa de 2 minutos dá pra resolver agora?',
-  'Como você quer se sentir às 18h de hoje?', 'Qual decisão você está empurrando?', 'Do que você precisa descansar?', 'Que ideia de projeto apareceu essa semana?',
-  'O que você fez hoje só por você?', 'Qual foi o melhor momento de ontem?', 'Se o PRIMO pudesse te ajudar em uma coisa hoje, qual seria?', 'O que a PRIMOS precisa de você essa semana?',
-  'O que você quer que digam do seu trabalho daqui a 5 anos?', 'Que hábito novo valeria testar por 7 dias?', 'Qual foi a última vez que você se divertiu de verdade?'];
 
-// ───────────────────────── CARINHO ─────────────────────────
-function pet() {
-  primoReact('carinho');
-  if (S.core.bond?.last?.pet !== today()) setTimeout(() => A.bondTouch('pet'), 2600);
-}
 
 // ───────────────────────── ABERTURA DO DIA ─────────────────────────
 function maybeBrief() {
@@ -306,7 +291,6 @@ export function extend35(ACTIONS, render) {
   applyTheme();
   Object.assign(ACTIONS, {
     'comp-poke': () => { if (R.neuroOn(S, 'ciencia') && Math.random() < 0.3) import('./ciencia.js').then((m) => import('./vila.js').then((v) => v.bark('primo', 2, m.lembrete(), true))); else primoReact('carinho'); }, // v10.2: às vezes, tocar no PRIMO = ele relembra uma da CIÊNCIA
-    'primo-pet': () => pet(),
     'comp-talk': () => talk(),
     'chat-chip': (d) => { const m = document.querySelector('.modal'); if (m) sendChat(m, d.t); },
     'chat-mic': (d, e, el) => listen(el.closest('form').q),

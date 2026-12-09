@@ -14,20 +14,6 @@ export function tiles(items) {
 }
 
 /** PERKS: índice no topo com os cartões da página (1 toque leva até ele e abre se estiver recolhido) */
-export function perksNav(main) {
-  const page = main.querySelector('.page-title');
-  if (!page || main.querySelector('.perks-nav')) return;
-  const cards = [...main.querySelectorAll('.grid > .card > header > h2, .grid .sitem > .card > header > h2')];
-  if (cards.length < 4) return;
-  const nav = document.createElement('nav');
-  nav.className = 'perks-nav';
-  nav.setAttribute('aria-label', 'Índice de PERKS AND RULES');
-  nav.innerHTML = `<button type="button" class="btn sm pri" data-act="backup-download">⬇ BAIXAR BACKUP</button>` + cards.map((h, i) => {
-    const txt = h.textContent.replace(/^[▸▾]\s*/, '').split('·')[0].split(':')[0].trim();
-    return `<button type="button" class="chip" data-act="perks-go" data-i="${i}">${esc(txt.slice(0, 28))}</button>`;
-  }).join('');
-  page.after(nav);
-}
 export function perksGo(i) {
   const h = [...document.querySelectorAll('main .grid > .card > header > h2, main .grid .sitem > .card > header > h2')][+i];
   const card = h?.closest('.card');

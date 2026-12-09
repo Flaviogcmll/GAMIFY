@@ -35,11 +35,6 @@ export function season(ds = today()) {
 }
 export const SEASON_NAME = { verao: 'VERÃO', outono: 'OUTONO', inverno: 'INVERNO', primavera: 'PRIMAVERA' };
 /** fase da lua real: 0 = nova, 0,5 = cheia */
-export function moonPhase(d = new Date()) {
-  const syn = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14);
-  return ((((d - ref) / 864e5) % syn) + syn) % syn / syn;
-}
-export const MOON_NAME = (p) => (p < 0.03 || p > 0.97 ? 'lua nova' : p < 0.22 ? 'lua crescente' : p < 0.28 ? 'quarto crescente' : p < 0.47 ? 'crescente gibosa' : p < 0.53 ? 'lua cheia' : p < 0.72 ? 'minguante gibosa' : p < 0.78 ? 'quarto minguante' : 'lua minguante');
 /**
  * clima do reino: espelha o seu dia.
  * neblina (debuff) → névoa · envenenado → miasma verde · dia perfeito → arco-íris · senão, sorteio fixo do dia pela estação

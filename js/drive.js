@@ -93,7 +93,6 @@ function pill(st, extra = '') {
 export async function driveSync({ interactive = true, render = () => {} } = {}) {
   if (busy || backendKind() !== 'local') return;
   busy = true;
-  if (interactive) warned = false;
   const quiet = interactive === 'gesture'; // v10: reconexão pelo 1º toque: sem avisos de "já está igual"
   pill('sync');
   let ok = false;
@@ -119,7 +118,7 @@ export async function driveSync({ interactive = true, render = () => {} } = {}) 
     if (interactive && !quiet) { sfx('error'); toast('☁ ' + esc(e.message || 'Não deu certo'), 'bad'); }
   } finally { busy = false; if (ok) { ls.set('gamify-ui:gsync-at', String(Date.now())); pill('ok'); } }
 }
-let warned = false, soonT = 0;
+let soonT = 0;
 /** v8.3: depois de cada mudança, manda pro Drive (20 s depois da última, pra juntar várias). Antes só mandava ao abrir e ao sair da aba,
  *  e no celular o "ao sair" quase nunca rodava (o navegador congela a aba): o que foi feito no celular não chegava no PC. */
 export function driveSoon(render) {

@@ -28,7 +28,7 @@ import { sfx, startAmbience, stopAmbience, ambienceOn, prefs, setVol, toggleMute
 
 import { viewQuests, togglePin, curfewSkip, qsortOf, filaCard } from './views/quests.js';
 
-import { viewSurvival, RD_OPTS } from './views/survival.js';
+import { viewSurvival } from './views/survival.js';
 
 import { viewAgenda } from './views/agenda.js';
 
@@ -575,17 +575,6 @@ function editRitual(id) {
     <label class="lbl" for="r-notes">Notas</label><input class="inp" id="r-notes" name="notes" value="${esc(r.notes || '')}">`)}
     <div class="actions">${id ? `<div class="left"><button type="button" class="btn sm goto" data-act="jump-rit" data-id="${id}" title="Fecha a janela, vai até ele nas SOBREVIVÊNCIA e faz piscar">📍 IR ATÉ</button><button type="button" class="btn sm danger" data-act="del-ritual" data-id="${id}">APAGAR</button></div>` : ''}<button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">SALVAR</button></div></form>`);
 }
-function editItem(kind, id, cat) {
-  const it = id ? S.loja[kind].find((x) => x.id === id) : { name: '', xp: 100, nv: 1, cat: cat || S.loja.cats[0] || 'EU' };
-  const m = R.itemMeta(it);
-  openModal(`<form data-form="item" data-kind="${kind}" data-id="${id || ''}" autocomplete="off"><h2>${kind === 'taverna' ? 'recompensa da ALQUIMISTA' : 'item do ferreiro'}</h2>
-    <div class="row"><div style="width:80px"><label class="lbl" for="i-icon">Ícone</label><input class="inp" id="i-icon" name="icon" value="${esc(it.icon || m.icon)}" style="text-align:center;font-size:20px"></div>
-      <div class="grow"><label class="lbl" for="i-name">Nome</label><input class="inp" id="i-name" name="name" value="${esc(it.name)}" required autofocus></div></div>
-    ${kind === 'taverna' ? `<div class="row"><div class="grow"><label class="lbl" for="i-xp">Preço (XP)</label><input class="inp" id="i-xp" name="xp" type="number" min="1" value="${it.xp}"></div><div class="grow"><label class="lbl" for="i-min">Cronômetro (min, 0 = sem)</label><input class="inp" id="i-min" name="min" type="number" min="0" value="${m.min}"></div></div>`
-    : `<div class="row"><div class="grow"><label class="lbl" for="i-cat">Categoria</label><input class="inp" id="i-cat" name="cat" list="cats" value="${esc(it.cat)}"><datalist id="cats">${S.loja.cats.map((c) => `<option value="${esc(c)}">`).join('')}</datalist></div><div style="width:100px"><label class="lbl" for="i-nv">Nível</label><input class="inp" id="i-nv" name="nv" type="number" min="1" value="${it.nv}"></div></div>
-      <label style="display:block;margin-top:10px;font-size:12.5px"><input type="checkbox" name="repeat" ${it.repeat ? 'checked' : ''}> recorrente (pode comprar várias vezes)</label>`}
-    <div class="actions">${id ? `<div class="left"><button type="button" class="btn sm danger" data-act="del-item" data-kind="${kind}" data-id="${id}">APAGAR</button></div>` : ''}<button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">SALVAR</button></div></form>`);
-}
 function editHabits() {
   const row = (h) => `<div class="row hrow" style="margin-bottom:6px" data-id="${esc(h.id)}"><input class="inp" name="icon" value="${esc(h.icon)}" style="width:60px;text-align:center" aria-label="Ícone"><input class="inp grow" name="name" value="${esc(h.name)}" aria-label="Nome"><button type="button" class="icon-btn" data-act="hab-row-del" aria-label="Remover">×</button></div>`;
   openModal(`<form data-form="habits" autocomplete="off"><h2>hábitos</h2><p class="meta" style="margin:0 0 10px">O histórico fica guardado. NO PH, TREINO, SONO e CASA têm regras de buff/debuff ligadas a eles.</p>
@@ -615,13 +604,6 @@ function editBoss(id) {
     ${R.neuroOn(S, 'why') ? `<label class="lbl" for="bo-why">💡 Por que isso importa pra mim?</label><textarea class="inp" id="bo-why" name="why" rows="2" maxlength="300" placeholder="opcional">${esc(b.why || '')}</textarea>
     <label class="lbl" for="bo-fear" title="Quando o boss ficar ${R.BOSS_IDLE_DAYS} dias parado, o PRIMO te lembra destas respostas">⚠ O que acontece se eu NÃO fizer?</label><textarea class="inp" id="bo-fear" name="fear" rows="2" maxlength="300" placeholder="opcional">${esc(b.fear || '')}</textarea>` : ''}`)}
     <div class="actions"><div class="left">${b.block ? `<button type="button" class="btn sm goto" data-act="jump-block" data-id="${b.block}" title="Fecha a janela, vai até ele nas MISSÕES e faz piscar">📍 IR ATÉ</button>` : ''}<button type="button" class="btn sm danger" data-act="del-boss" data-id="${id}">APAGAR</button></div><button type="button" class="btn" data-close>FECHAR</button><button class="btn pri">SALVAR</button></div></form>`);
-}
-function redemption() {
-  const td = today(), done = S.marks.days[td]?.h?.rd === 'x';
-  const opts = RD_OPTS; // v10.7: YOGA e ALONGAMENTO também valem (pedido do dono)
-  openModal(`<h2>⚔ missão de redenção</h2><p class="muted">+${R.C.RD_XP} XP e cura ☠ envenenado e 🌫 neblina. Escolha a sua:</p>
-    <div class="list">${opts.map((o) => `<button class="li" style="width:100%;text-align:left;border:0;background:none;cursor:var(--cur-hand,pointer)" data-act="rd-do" data-o="${esc(o)}"><span class="lt">⚔ ${esc(o)}</span><span class="chip xp">+${R.C.RD_XP}</span></button>`).join('')}</div>
-    <div class="actions">${done ? '<button class="btn danger" data-act="rd-undo">DESFAZER A DE HOJE</button>' : ''}<button class="btn" data-close>FECHAR</button></div>`);
 }
 function tour(step = 0) {
   const steps = [
@@ -697,12 +679,6 @@ async function askClaude(prompt) {
   const res = await sample(prompt, { modelTier: 'default' });
   const mm = String(res.text || '').match(/\{[\s\S]*\}/);
   return JSON.parse(mm ? mm[0] : res.text);
-}
-function aiBreakdown() {
-  openModal(`<form data-form="ai" autocomplete="off"><h2>🤖 quebrar meta com IA</h2><p class="meta" style="margin:0">A IA devolve um bloco 🎯 com ⚔ mini-bosses (escritos como a vitória) e ↳ passos de até 2h. Você revisa antes de criar.</p>
-    <label class="lbl" for="ai-goal">Meta</label><input class="inp" id="ai-goal" name="goal" placeholder="EX.: COMPRAR O APARTAMENTO EM POÇOS" required autofocus>
-    <label class="lbl" for="ai-ctx">Contexto (opcional)</label><textarea class="inp" id="ai-ctx" name="ctx" rows="3" placeholder="prazo, quanto já tem, o que trava, quem está envolvido…"></textarea>
-    <div id="ai-out"></div><div class="actions"><button type="button" class="btn" data-close>FECHAR</button><button class="btn pri" id="ai-go">GERAR PLANO</button></div></form>`, { wide: true });
 }
 async function runAi(form) {
   const goal = form.goal.value.trim(), ctx = form.ctx.value.trim(), out = form.querySelector('#ai-out'), go = form.querySelector('#ai-go');
@@ -815,7 +791,6 @@ const ACTIONS = {
   'edit-task': (d) => editTask(d.id),
   'set-status': (d) => { A.setStatus(d.id, d.st); closeModal(); },
   'due-quick': (d, e, el) => { el.closest('form').due.value = d.d; },
-  'move-task': (d) => A.moveTask(d.id, +d.dir),
   'modelo-use': (d) => { const r = A.useModelo(d.id, d.m); if (r?.error) { toast(esc(r.error), 'bad'); return; } sfx('ready'); const t = S.quests.tasks.find((x) => x.id === d.id); closeModal(); if (t) stepPrompt(t); },
   'modelo-del': async (d) => { const m = (S.core.modelos || []).find((x) => x.id === d.m); if (!m || !(await ask('Apagar o modelo?', `"${esc(m.name)}" (${m.passos.length} passos). As tarefas que já usaram ele não mudam.`, 'APAGAR', true))) return; A.delModelo(d.m); const t = S.quests.tasks.find((x) => x.id === d.id); if (t) stepPrompt(t); },
   'modelo-save': (d) => {
@@ -866,19 +841,16 @@ const ACTIONS = {
 
   voz: (d) => { voz(d.k); const f = FALAS[d.k]; if (f) toast(`<b>${esc(NOMES[d.k] || '')}:</b> ${esc(f[Math.floor(Math.random() * f.length)])}`); }, // v9.0: tocar num personagem = a voz e uma fala dele
   'edit-block': (d) => editBlock(d.id),
-  'move-block': (d) => A.moveBlock(d.id, +d.dir),
   'del-block': async (d) => { closeModal(); if (await ask('Apagar bloco inteiro?', 'O bloco e todas as subtarefas somem de vez.', 'APAGAR', true, quem('boi-nilton', 4, 'Derrubar a obra inteira? Pensa bem antes, sô.'))) A.deleteBlock(d.id); },
   'boss-toggle': (d, e) => A.toggleBoss(d.id, at(e)),
   'edit-boss': (d) => editBoss(d.id),
   'del-boss': async (d) => { closeModal(); if (await ask('Apagar boss?', 'Essa meta some da lista.', 'APAGAR', true)) A.deleteBoss(d.id); },
   habit: (d, e) => { A.cycleHabit(d.d, d.h, at(e)); sfx('habit'); if (Math.random() < 0.3) primoReact('habito_feito'); },
-  redemption: () => redemption(),
   'rd-do': (d) => { closeModal(); if (S.marks.days[today()]?.h?.rd !== 'x') { A.setHabit(today(), 'rd', 'x'); toast(`⚔ Redenção: ${esc(d.o)}. +${R.C.RD_XP} XP e debuffs curados.`, 'good'); } else toast('A redenção de hoje já foi feita.'); },
   'rd-undo': () => { closeModal(); A.setHabit(today(), 'rd', ''); },
   'rest-day': async () => { if (await ask('Dia de descanso?', 'Doença ou dia ruim: todos os hábitos de HOJE viram folga (–), sem punição. Dia ruim passa: hoje só o essencial, nada de decisão grande, longe de notícias e álcool; um treino leve ou um chá ajudam, e dormir cedo resolve muito. Vai ficar fora mais dias? Use o botão ✈ VIAGEM.', 'DESCANSAR')) A.restDay(today()); },
   hweek: (d) => { ui.hweek = Math.min(0, (ui.hweek || 0) + +d.dir); render(); },
   'tl-week': (d) => { ui.tlWeek = +d.dir === 0 ? 0 : (ui.tlWeek || 0) + +d.dir; render(); },
-  'ag-filter': (d) => { ui.agB = d.b; render(); },
   'ritual-done': (d, e) => { A.ritualDone(d.id, at(e)); },
   'rit-step': (d) => { A.ritualStep(d.id, d.s); sfx('tab'); }, // v10.13: passos do ritual
   'rit-steps': (d) => { toggleRitSteps(d.id); sfx('tab'); render(); },
@@ -894,7 +866,6 @@ const ACTIONS = {
   },
   'plan-quick': (d, e, el) => { el.closest('form').plan.value = d.d; },
   'review-block': (d) => { A.reviewBlock(d.id); sfx('tab'); },
-  'review-list': (d) => { A.reviewList(d.k); sfx('tab'); },
   'curfew-skip': () => { curfewSkip(); render(); },
   'curfew-pay': () => { A.payCurfew(); sfx('buy'); render(); },
   'boa-noite': () => { sfx('tab'); toast('😴 Boa noite! Amanhã o jogo continua.', 'good'); setTimeout(() => { try { window.close(); } catch { /* */ } }, 900); },
@@ -935,8 +906,6 @@ const ACTIONS = {
       <div class="actions"><button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">COMEÇAR</button></div></form>`);
   },
   // v5.16 (2E) FOCO AGORA: concluir, pular pra outra sugestão, ir até a tarefa
-  'focus-skip': (d) => { (ui.focusSkip ||= []).push(d.id); sfx('tab'); render(); },
-  'focus-reset': () => { ui.focusSkip = []; sfx('tab'); render(); },
   'rot-chip-del': (d) => { const l = [...(S.core.routine?.[d.k] || [])]; l.splice(+d.i, 1); A.setRoutineList(d.k, l); sfx('tab'); },
   credits: () => openModal(`<h2>ⓘ créditos</h2><p class="muted">PRIMO, rostos, BRASINHA, cenários e ícone: arte gerada por IA com direção do autor do app.</p>
     <p class="muted">Porquinho clássico em pixel: "Free Pets Pack" por <a href="https://frakassets.itch.io/free-pets-pack" target="_blank" rel="noopener">Frakassets</a> (CC BY 4.0). Ícones da loja: Kenney (CC0). Fogueira: "Fireplace sound loop" (CC0). Lo-fi: gerado no aparelho. Fontes: Press Start 2P e Roboto Mono (licença aberta).</p>
@@ -987,7 +956,6 @@ const ACTIONS = {
   mystery: () => mystery(false),
   'mystery-ticket': () => mystery(true),
   forge: (d) => { const it = S.loja.ferreiro.find((x) => x.id === d.id); openModal(`<form data-form="forge" data-id="${d.id}"><h2>⚒ ${esc(it.name)}</h2><p class="muted">Custa <b class="acc">${R.ferreiroXp(it)} XP</b> + o gold (dinheiro real) que você gastou.</p><label class="lbl" for="fg-gold">Quanto gastou (R$ = gold)?</label><input class="inp" id="fg-gold" name="gold" type="number" min="0" value="0" autofocus><div class="actions"><button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">FORJAR</button></div></form>`); },
-  'edit-item': (d) => editItem(d.kind, d.id, d.cat),
   'del-item': async (d) => { closeModal(); if (await ask('Apagar item?', 'O histórico de compras continua.', 'APAGAR', true)) A.deleteShopItem(d.kind, d.id); },
   'undo-buy': async (d) => { if (await ask('Devolver?', 'O produto volta pra barraca e o XP, o ferro ou o ticket volta pro seu bolso.', 'DEVOLVER', false, quem('eve-la', 1, 'Não gostou, sô? Pode devolver, que aqui é feira de confiança.'))) A.undoPurchase(d.id); },
   'nf-esvaziar': async () => { if (await ask('Esvaziar a nota fiscal?', 'As compras já usadas com mais de 7 dias viram uma linha por mês. O saldo não muda; a última semana, a sacola e os forjados ficam.', 'ESVAZIAR', false, quem('eve-la', 4, 'Papel demais pesa a feira. Eu junto tudo num resuminho.'))) { const r = A.compactPurchases(); if (r?.msg) toast(r.msg); } },
@@ -1048,7 +1016,6 @@ const ACTIONS = {
       <div class="actions"><button type="button" class="btn" data-close>PRONTO</button></div></form>`);
   },
   'rot-hour-del': (d) => { A.setRoutineHours((S.core.routine?.hours || []).filter((h) => h !== d.h)); ACTIONS['rot-hours'](); },
-  'ai-breakdown': () => aiBreakdown(),
   'primo-hub': () => openPrimoHub(),
   sos: (d) => { sos(d.id); },
   'sos-pick': (d) => { const t = S.quests.tasks.find((x) => x.id === d.id); A.setStatus(d.id, 'doing'); sosTimerFor(t.text, d.id); },
