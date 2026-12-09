@@ -122,7 +122,7 @@ export function toggleRitSteps(id) { const o = ritStepsOpen(); o.has(id) ? o.del
  *  tog = { act, id, what } (o botão de abrir/recolher) · items = [{ ok, check: 'data-…' (atributos do ☐), open: 'data-…' (atributos do nome), hour, text }] */
 export function passosHtml({ open, tog, items, count, cls = '' }) {
   if (!items.length) return '';
-  return `<span class="dia-kids ${cls} ${open ? 'open' : ''}"><button type="button" class="dia-kt" data-act="${tog.act}" data-id="${tog.id}" title="${open ? 'Recolher' : 'Mostrar'} ${tog.what}">${open ? '▾' : '▸'} ${count || items.length}</button>${open ? items.map((x) => `<span class="dia-k ${x.ok ? 'ok' : ''}"><button type="button" class="dia-kc" ${x.check} aria-label="${x.ok ? 'Desmarcar' : 'Concluir'}" title="${x.ok ? 'Feito (toque pra desmarcar)' : 'Feito!'}">${x.ok ? '☑' : '☐'}</button>${x.open ? `<button type="button" class="dia-kn" ${x.open}>` : '<span class="dia-kn">'}${x.hour ? `<b>${esc(x.hour)}</b> ` : ''}${esc(x.text)}${x.open ? '</button>' : '</span>'}</span>`).join('') : ''}</span>`;
+  return `<span class="dia-kids ${cls} ${open ? 'open' : ''}"><button type="button" class="dia-kt" data-act="${tog.act}" data-id="${tog.id}" title="${open ? 'Recolher' : 'Mostrar'} ${tog.what}">${open ? '▾' : '▸'} ${count || items.length}</button>${open ? items.map((x) => `<span class="dia-k ${x.ok ? 'ok' : ''}"><button type="button" class="dia-kc" ${x.check} aria-label="${x.ok ? 'Desmarcar' : 'Concluir'}" title="${x.ok ? 'Feito (toque pra desmarcar)' : 'Feito!'}">${x.ok ? '☑' : '☐'}</button>${x.open ? `<button type="button" class="dia-kn" ${x.open} data-full="${esc(x.full || x.text)}">` : '<span class="dia-kn">'}${x.hour ? `<b>${esc(x.hour)}</b> ` : ''}${esc(x.text)}${x.open ? '</button>' : '</span>'}</span>`).join('') : ''}</span>`;
 }
 export function ritSteps(r) {
   if (!r.steps?.length) return '';
@@ -148,8 +148,9 @@ export function taskRow(t, opts = {}) {
   // v9: moscas = podridão, no próprio card (0 em dia · 1 FEI · 2 CUSTOSO · 3 TRAPAIADO · auréola = LAMBEHOMI). Os dias são do dono (PERKS → 🧠).
   const ms = R.moscasOf(S, t);
   // v9.4: na TODAS (opts.lite) a linha mostra só texto, data, horário e moscas (pedido do dono)
-  const lite = () => `${t.color === 'black' && R.isOpen(t) ? moscaMortaHtml() : moscasHtml(ms.n, ms.title)}${t.at || t.box?.at ? `<span class="chip box">${esc(t.at || t.box.at)}</span>` : ''}${dueChip(t.due, !R.isOpen(t))}`;
-  const full = () => `${t.color === 'black' && R.isOpen(t) ? moscaMortaHtml() : moscasHtml(ms.n, ms.title)}${t.who || t.dep ? `<span class="chip wait" title="aguardando: ${esc(R.waitingOn(S, t).label)}">⏳ ${esc((t.who || '🔗').slice(0, 14))}</span>` : ''}${t.prio ? '<span class="chip prio" title="SAPO: sua prioridade (engole primeiro)">🐸</span>' : ''}${t.box && R.isOpen(t) ? `<span class="chip box" title="time box: ${esc(t.box.at || '')}${t.box.min ? ' por ' + t.box.min + ' min' : ''}">${esc(t.box.at || t.box.min + 'min')}</span>` : ''}${t.cycle ? `<span class="chip cyc" title="vai e volta">🔁${rounds ? ' ' + rounds : ''}</span>` : ''}${t.imgs?.length ? `<span class="chip" title="${t.imgs.length} imagem(ns): abra a tarefa pra ver">🖼${t.imgs.length > 1 ? ' ' + t.imgs.length : ''}</span>` : ''}${dueChip(t.due, !R.isOpen(t))}`;
+  const planoC = t.plano ? `<span class="plano-chip" title="🌱 PLANO: meta futura, sem cobrança">🌱 ${esc(R.mesNome(t.mes) || 'ALGUM DIA')}</span>` : ''; // v10.16
+  const lite = () => `${t.color === 'black' && R.isOpen(t) ? moscaMortaHtml() : moscasHtml(ms.n, ms.title)}${t.at || t.box?.at ? `<span class="chip box">${esc(t.at || t.box.at)}</span>` : ''}${dueChip(t.due, !R.isOpen(t))}${planoC}`;
+  const full = () => `${planoC}${t.color === 'black' && R.isOpen(t) ? moscaMortaHtml() : moscasHtml(ms.n, ms.title)}${t.who || t.dep ? `<span class="chip wait" title="aguardando: ${esc(R.waitingOn(S, t).label)}">⏳ ${esc((t.who || '🔗').slice(0, 14))}</span>` : ''}${t.prio ? '<span class="chip prio" title="SAPO: sua prioridade (engole primeiro)">🐸</span>' : ''}${t.box && R.isOpen(t) ? `<span class="chip box" title="time box: ${esc(t.box.at || '')}${t.box.min ? ' por ' + t.box.min + ' min' : ''}">${esc(t.box.at || t.box.min + 'min')}</span>` : ''}${t.cycle ? `<span class="chip cyc" title="vai e volta">🔁${rounds ? ' ' + rounds : ''}</span>` : ''}${t.imgs?.length ? `<span class="chip" title="${t.imgs.length} imagem(ns): abra a tarefa pra ver">🖼${t.imgs.length > 1 ? ' ' + t.imgs.length : ''}</span>` : ''}${dueChip(t.due, !R.isOpen(t))}`;
   return `<li class="${cls}" data-id="${t.id}" ${dep > 1 && !opts.flat ? `style="--dep:${dep}"` : ''} ${col ? `data-color="${col}"` : ''} ${ms.n ? `data-moscas="${ms.n}"` : ''} ${pg ? `data-praga="${pg.phase}" title="🪰 ${R.PRAGA_NAMES[pg.phase]}: atrasada há ${pg.days} dia(s) · fase ${pg.phase} de 4"` : ''}>${pg ? quedaHtml(t.id, today()) : ''}<span class="handle" data-handle="task" data-id="${t.id}" title="Segure e arraste">⠿</span>
     <button class="check" data-act="toggle" data-id="${t.id}" aria-label="Concluir ${esc(t.text)}">${CHECK[t.st] || ''}</button>
     <div class="txt" data-act="${opts.go ? 'jump' : 'edit-task'}" data-id="${t.id}" ${opts.go ? 'title="Toque pra ir até a tarefa"' : ''}>${mkPre(t, p)}${esc(t.text.replace(/\s*\(\d+\s*XP\)/i, ''))}${mkPost(t, p)}${valorChip(t)}${p.mini ? miniProg(t) : ''}${opts.kids ? `<button type="button" class="tkids" data-act="collapse" data-k="t:${t.id}" title="${opts.kidsShut ? 'Mostrar' : 'Recolher'} os passos">${opts.kidsShut ? '▸' : '▾'} ${opts.kids} passo${opts.kids > 1 ? 's' : ''}</button>` : ''}${sub}${sent}</div>
@@ -223,3 +224,24 @@ export function wirePassos() {
     if (x) { const ed = edOf(x), row = x.closest('.rs-step'); if (ed.querySelectorAll('.rs-step').length > 1) row.remove(); else row.querySelector('input').value = ''; sync(ed); }
   });
 }
+
+// v10.16 (pedido do dono: "os títulos cortam no MEU DIA"): NOME INTEIRO AO TOCAR. Tudo que tem data-full e está cortado
+// (reticências, linha presa ou texto encurtado) mostra o nome todo num balão: no PC ao passar o mouse, no celular ao tocar.
+let fullEl = null, fullT = 0;
+const cut = (el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 2 || (el.dataset.full || '').replace(/\s+/g, ' ').trim().length > el.textContent.replace(/\s+/g, ' ').trim().length + 1;
+function showFull(el, ms = 0) {
+  const txt = el?.dataset?.full; if (!txt || !cut(el)) return;
+  let b = document.getElementById('fulltip'); if (!b) { b = document.createElement('div'); b.id = 'fulltip'; b.setAttribute('role', 'tooltip'); document.body.appendChild(b); }
+  if (fullEl && fullEl !== el) hideFull();
+  if (el.title) { el.dataset.ttl = el.title; el.removeAttribute('title'); } // sem o balão nativo por cima
+  b.textContent = txt; b.classList.add('on'); fullEl = el;
+  const r = el.getBoundingClientRect(), w = Math.min(320, innerWidth - 16); b.style.maxWidth = w + 'px';
+  const bw = b.offsetWidth, bh = b.offsetHeight, x = Math.max(8, Math.min(innerWidth - bw - 8, r.left + r.width / 2 - bw / 2)), up = r.top - bh - 8;
+  b.style.left = x + 'px'; b.style.top = (up > 8 ? up : r.bottom + 8) + 'px';
+  clearTimeout(fullT); if (ms) fullT = setTimeout(hideFull, ms);
+}
+function hideFull() { clearTimeout(fullT); if (fullEl?.dataset.ttl) { fullEl.title = fullEl.dataset.ttl; delete fullEl.dataset.ttl; } fullEl = null; document.getElementById('fulltip')?.classList.remove('on'); }
+let hovT = 0;
+addEventListener('pointerover', (e) => { if (e.pointerType !== 'mouse') return; const el = e.target.closest?.('[data-full]'); clearTimeout(hovT); if (!el) { if (fullEl) hideFull(); return; } if (el !== fullEl) hovT = setTimeout(() => showFull(el), 350); });
+addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') { hideFull(); return; } const el = e.target.closest?.('[data-full]'); if (el) showFull(el, 2600); else hideFull(); }, true);
+addEventListener('scroll', () => { if (fullEl) hideFull(); }, { passive: true, capture: true });

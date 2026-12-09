@@ -51,6 +51,7 @@ import { autoSnapshot, backupBanner, extendBackup, markBackup, restoreDocs } fro
 import { tripBanner, tripCheck, extendTrip } from './trip.js';
 import { extendReview } from './review.js';
 import { extendPlanos, diaCard } from './planos.js';
+import { viewAgora } from './views/agora.js';
 import { extendBujo, afterRenderBujo } from './bujo.js';
 import { extendSelecao, selPaint, selRange, selToggle } from './selecao.js';
 import { perksGo, applyCursor, CURSOR_KEY } from './telas.js';
@@ -62,6 +63,7 @@ import { renderPostit } from './postit.js';
 
 // abas na mesma ordem da planilha
 const ROUTES = [
+  ['agora', 'AGORA', 'quests', viewAgora, ''], // v10.16: a tela calma que abre o app (só o de hoje + 1 plano)
   ['quests', 'MISSÕES', 'quests', viewQuests, 'q'], ['survival', 'SOBREVIVÊNCIA', 'survival', viewSurvival, 's'], ['agenda', 'AGENDA', 'agenda', viewAgenda, 'a'],
   ['shop', 'FEIRA', 'shop', viewShop, 'l'], ['domingo', 'REFLEXÃO', 'domingo', (u) => { setTimeout(() => { history.replaceState(null, '', '#survival'); document.getElementById('reflexao')?.scrollIntoView({ block: 'start' }); }, 80); return viewSurvival(u); }, 'b'], ['conquistas', 'CONQUISTAS', 'conquistas', viewConquistas, ''],
   ['filtro', 'FILTRO', 'filtro', (u) => { setTimeout(() => { history.replaceState(null, '', '#agenda'); document.getElementById('filtro-v')?.scrollIntoView({ block: 'start' }); }, 80); return viewAgenda(u); }, 'f'], ['rotina', 'ROTINA', 'rotina', (u) => { setTimeout(() => { history.replaceState(null, '', '#survival'); document.getElementById('v-rotina')?.scrollIntoView({ block: 'start' }); }, 80); return viewSurvival(u); }, 'r'],
@@ -72,7 +74,7 @@ const ROUTES = [
   ['hoje', 'MEU DIA', 'agenda', () => `<div class="page-title"><div><h1><em>meu dia</em>.</h1></div><div class="page-actions"><button class="btn pri" data-act="dia-png" data-d="${today()}">📸 MANDAR PRO WHATSAPP</button><button class="btn" data-act="listas">📝 LISTA RÁPIDA</button><a class="btn" href="#quests">ABRIR O APP ▸</a></div></div>${diaCard({ agDay: 0 }, false)}`, ''],
 ];
 /** a ordem das abas de cima é sua: arraste uma aba sobre outra */
-const HIDDEN_TABS = ['filtro', 'fila', 'hoje', 'domingo', 'rotina']; // v9.5: a ROTINA mora dentro da SOBREVIVÊNCIA
+const HIDDEN_TABS = ['agora', 'filtro', 'fila', 'hoje', 'domingo', 'rotina']; // v9.5: a ROTINA mora dentro da SOBREVIVÊNCIA
  // v6.1: o FILTRO mora dentro da AGENDA · v8.5: a FILA é só pelo atalho
 function tabOrder() {
   let saved = [];
@@ -180,13 +182,14 @@ function recolherView(c) {
 }
 function render() {
   if (!status.loaded) return;
-  const cur = route();
+  let cur = route();
   if (status.empty) { $main.innerHTML = welcome(); return; }
   if (!S.core || !S.quests || !S.marks || !S.loja) { $main.innerHTML = '<div class="empty px" style="padding:60px;text-align:center">carregando…</div>'; return; }
   if (!started) {
     started = true;
     autoSnapshot(); // cópia de segurança do dia, antes de o app ajustar qualquer coisa sozinho
     A.startup();
+    if ((!location.hash || location.hash === '#') && R.neuroOn(S, 'agora')) { history.replaceState(null, '', '#agora'); cur = 'agora'; } // v10.16 TELA DO AGORA
     { const sf = S._startFb; S._startFb = null; if (sf && (sf.released?.length || sf.voltou?.length || sf.aguardou?.length || sf.voltouCiclo?.length)) setTimeout(() => A.notify?.({ released: sf.released, voltou: sf.voltou, aguardou: sf.aguardou, voltouCiclo: sf.voltouCiclo }), 1800); } // v10.7: liberou/voltou enquanto o app estava fechado
     if (S._ladderUp) toast(`🪜 <b>7 dias seguidos na meta!</b> Ela subiu um degrau: agora é ${R.dailyGoal(S).goal} XP. O difícil está virando fácil.`, 'good');
     if (S._ladderDown) toast(`🪜 Semana mais fraca: a meta desceu um degrau (${R.dailyGoal(S).goal} XP). Sem culpa: ela volta a subir com 7 dias bons.`, 'good');
@@ -199,18 +202,19 @@ function render() {
   const bn = (k, n, ic, cls = '') => `<a href="#${k}" class="${cls} ${k === cur ? 'on' : ''}">${px(ic, 18)}${n}</a>`;
   document.getElementById('bottom').innerHTML = bn('quests', 'MISSÕES', 'quests') + bn('survival', 'SOBREVIVÊNCIA', 'survival') + bn('agenda', 'AGENDA', 'agenda') + bn('shop', 'FEIRA', 'shop', 'primo-btn') + `<a href="#" data-act="more">${px('regras', 18)}MAIS</a>`;
   const banners = [];
+  const calma = cur === 'agora'; // v10.16 TELA DO AGORA: sem avisos de backup, viagem e Praga por cima (eles continuam nas outras abas)
   if (status.error) banners.push(`<div class="banner bad">${esc(status.error)}</div>`);
   if (status.stale) banners.push('<div class="banner info">Ainda não consegui confirmar os dados com o servidor. Pode estar desatualizado.</div>');
   if (status.mode === 'local' && !localStorage.getItem('gamify-ui:localok')) setTimeout(() => { try { localStorage.setItem('gamify-ui:localok', '1'); } catch { /* */ } }, 20000);
-  if (status.mode === 'local' && !status.error && !localStorage.getItem('gamify-ui:localok')) banners.push(typeof window.claude === 'undefined' ? '<div class="banner info">📱 Modo app: seus dados ficam neste aparelho. Conecte o Google Drive em PERKS AND RULES para sincronizar celular e PC, ou baixe um backup. <button class="btn sm ghost" data-act="local-ok">ENTENDI</button></div>' : '<div class="banner info">Modo local: os dados ficam só neste navegador. Abra pelo link do claude.ai pra sincronizar celular e PC.</div>');
-  if (!status.error) banners.push(backupBanner());
-  banners.push(tripBanner());
-  try { pragaPaint(); banners.push(pragaBanner()); } catch (err) { console.error(err); }
+  if (status.mode === 'local' && !status.error && !calma && !localStorage.getItem('gamify-ui:localok')) banners.push(typeof window.claude === 'undefined' ? '<div class="banner info">📱 Modo app: seus dados ficam neste aparelho. Conecte o Google Drive em PERKS AND RULES para sincronizar celular e PC, ou baixe um backup. <button class="btn sm ghost" data-act="local-ok">ENTENDI</button></div>' : '<div class="banner info">Modo local: os dados ficam só neste navegador. Abra pelo link do claude.ai pra sincronizar celular e PC.</div>');
+  if (!status.error && !calma) banners.push(backupBanner());
+  if (!calma) banners.push(tripBanner());
+  try { pragaPaint(); if (!calma) banners.push(pragaBanner()); } catch (err) { console.error(err); }
   const y = scrollY, refocus = captureFocus(), sideY = $main.querySelector('.side')?.scrollTop || 0, redraft = captureDrafts();
   const flip = flipCapture(cur); // v10.7: onde cada tarefa estava, pra ela deslizar até o lugar novo
   let bodyHtml;
   $main.dataset.route = cur; // v10.5: o CSS sabe em que aba está
-  try { bodyHtml = sceneBanner(cur, ui) + ROUTES.find((r) => r[0] === cur)[3](ui); } catch (err) {
+  try { bodyHtml = (calma ? '' : sceneBanner(cur, ui)) + ROUTES.find((r) => r[0] === cur)[3](ui); } catch (err) {
     console.error(err);
     bodyHtml = `<div class="banner bad"><b>Erro ao desenhar esta aba:</b> ${esc(String(err?.message || err))}<br><small>${esc(String(err?.stack || '').split('\n').slice(1, 4).join(' · '))}</small><br>Recarregue com Ctrl+Shift+R. Se continuar, me mande esta mensagem.</div>`;
   }
@@ -411,6 +415,12 @@ const swatches = (cur, due = null) => { const auto = R.autoCor(S, due), nm = { r
 const pill = (type, name, value, on, label, tip) => `<label class="pill" title="${tip}"><input type="${type}" name="${name}" ${value != null ? `value="${value}"` : ''} ${on ? 'checked' : ''}><span>${label}</span></label>`;
 /** v10.8 FICHA SIMPLES (pedido do dono: janelas mais visuais): marcador grande = ícone + nome curto; atalhos de prazo; o resto em ⚙ MAIS OPÇÕES */
 const mkb = (name, on, icon, label, tip) => `<label class="mkb" title="${tip}"><input type="checkbox" name="${name}" ${on ? 'checked' : ''}><b>${icon}</b><small>${label}</small></label>`;
+/** v10.16 📌 COMPROMISSO × 🌱 PLANO: a natureza da tarefa/bloco. PLANO esconde o prazo e mostra o MÊS (ou algum dia) */
+const natuField = (x, kind) => { const pl = !!x.plano; return `<div class="natu" role="radiogroup" aria-label="Compromisso ou plano">
+  <label class="natu-o ${pl ? '' : 'on'}" title="Tem dia e é cobrado: prazo, moscas, Praga, custo de adiar"><input type="radio" name="natu" value="comp" ${pl ? '' : 'checked'}><span>📌 COMPROMISSO</span></label>
+  <label class="natu-o plano ${pl ? 'on' : ''}" title="Meta futura, algo que quero fazer: só um MÊS (ou algum dia), sem cobrança"><input type="radio" name="natu" value="plano" ${pl ? 'checked' : ''}><span>🌱 PLANO</span></label>
+  <span class="natu-mes"><input class="inp" type="month" name="mes" value="${esc(x.mes || '')}" aria-label="Mês do plano" style="width:auto"><small class="meta">vazio = algum dia</small></span></div>`; };
+document.addEventListener('change', (e) => { const r = e.target.closest?.('[name=natu]'); if (!r) return; const f = r.closest('form'); f?.classList.toggle('is-plano', r.value === 'plano'); f?.querySelectorAll('.natu-o').forEach((l) => l.classList.toggle('on', l.querySelector('input').checked)); });
 const quickDue = (td) => [['HOJE', td], ['AMANHÃ', addDays(td, 1)], ['+7', addDays(td, 7)], ['SEM', '']].map(([n, d]) => `<button type="button" class="pill" data-act="due-quick" data-d="${d}"><span>${n}</span></button>`).join('');
 const mais = (hint, body) => `<details class="mais" ${localStorage.getItem('gamify-ui:mais') === '1' ? 'open' : ''}><summary>⚙ MAIS OPÇÕES${hint ? ` <span class="meta">${hint}</span>` : ''}</summary>${body}</details>`;
 addEventListener('toggle', (e) => { if (e.target.matches?.('details.mais')) localStorage.setItem('gamify-ui:mais', e.target.open ? '1' : '0'); }, true);
@@ -453,7 +463,7 @@ function editTask(id) {
   const color = t.st === 'wait' ? 'wait' : t.color || '';
   const suggestCycle = t.cycle === undefined && /PREFEITURA|APROVA|AN[AÁ]LISE|PROTOCOLO/i.test(t.text);
   const where = t.block ? R.findBlock(S, t.block)?.title || '' : R.areaName(t.area);
-  openModal(`<form data-form="task" data-id="${id}" autocomplete="off" class="mform">
+  openModal(`<form data-form="task" data-id="${id}" autocomplete="off" class="mform ${t.plano ? 'is-plano' : ''}">
     <div class="mhead"><span class="mtype">${p.mini ? '⚔ mini-boss' : p.step ? '↳ passo' : 'tarefa'}</span><span class="mwhere">${esc(where)}</span>
       <span class="chip xp" title="${now.parts.length ? esc(now.parts.join(' · ')) : 'XP desta tarefa'}">${t.st === 'done' ? `+${t.xp}` : now.xp} XP</span></div>
     <textarea class="inp mtitle" id="t-text" name="text" rows="2" aria-label="Texto" autofocus>${esc(t.text.replace(MARK_RE.star, '').replace(MARK_RE.home, '').replace(MARK_RE.xp, '').replace(/💰/g, '$').replace(/^(⚔|↳|>)\s*/, '').trim())}</textarea>${(t.pragaLog || []).length ? `<p class="meta" title="Motivos que você escreveu ao remarcar um TREM TRAPAIADO">🐛 ${t.pragaLog.map((x) => `${esc(x.d.slice(8))}/${esc(x.d.slice(5, 7))}: ${esc(x.why)}`).join(' · ')}</p>` : ''}
@@ -461,7 +471,8 @@ function editTask(id) {
     <div class="msplit">
       <div><label class="lbl">Status</label><div class="pills">${[['', '○ ABERTA', 'Ainda por fazer'], ['done', '✓ FEITA', 'Concluída (ganha o XP)'], ['cancel', '✕ CANCELADA', 'Não vale mais: sem XP e sem punição']].map(([k, n, tip]) => `<button type="button" class="pill ${st === k ? 'on' : ''}" data-act="set-status" data-id="${id}" data-st="${k}" title="${tip}"><span>${n}</span></button>`).join('')}</div></div>
       <div><label class="lbl">Cor</label>${swatches(color, t.due)}</div></div>
-    <label class="lbl" for="t-due">📅 Prazo <span class="meta">· ⏰ horário opcional (aparece no MEU DIA)</span></label><div class="row"><input class="inp" type="date" id="t-due" name="due" value="${t.due || ''}" style="width:auto"><input class="inp" type="time" name="at" value="${esc(t.at || '')}" style="width:auto" aria-label="Horário">
+    ${R.isOpen(t) ? natuField(t, 't') : ''}
+    <label class="lbl" for="t-due">📅 Prazo <span class="meta">· ⏰ horário opcional (aparece no MEU DIA)</span></label><div class="row"><input class="inp" type="date" id="t-due" name="due" value="${t.due || ''}" style="width:auto"><input class="inp" type="time" name="at" value="${esc(t.at || '')}" style="width:auto" aria-label="Horário"><select class="inp" name="aviso" style="width:auto" aria-label="Aviso antes do horário" title="Quando o app avisa antes do horário (só com o app aberto)">${[['', '⏰ 10 min antes'], ['30', '⏰ 30 min antes'], ['60', '⏰ 1 h antes'], ['1440', '⏰ 1 dia antes'], ['0', '🔕 sem aviso']].map(([v, n]) => `<option value="${v}" ${String(t.aviso ?? '') === v ? 'selected' : ''}>${n}</option>`).join('')}</select>
       ${quickDue(td)}
       ${t.due ? `<span class="minfo" title="${t.due < td ? `Atrasada: concluir agora paga ${Math.round(Math.max(R.C.LATE_MIN, 1 - R.C.LATE_DAY * diffDays(t.due, td)) * 100)}% do XP. ` : ''}Empurrar o prazo custa ${A.reschedBase({ ...t, due: '0' }, '9')} XP${A.freeResched() ? ' (a 1ª da semana é grátis)' : ''}. Antecipar é de graça.">${t.due < td ? '⏰' : 'ⓘ'}${t.rs ? ` remarcada ${t.rs}x` : ''}</span>` : ''}${t.due && R.isOpen(t) ? `<button type="button" class="btn sm adiar-sem" data-act="adiar-sem" data-id="${id}" title="Tira a data e deixa pra depois. Conta como adiar: custa XP, junta mosca e pede o 1º passo">⏸ ADIAR SEM DATA</button>` : ''}</div>
     <label class="lbl">Marcadores <span class="meta">· toque pra ligar</span></label><div class="mkrow">${mkb('prio', t.prio, '🐸', 'SAPO', 'A que importa: sobe pro topo da fila e o PRIMO cobra ela primeiro')}${mkb('star', p.star, '⭐', 'CHATA', 'Tarefa que você vive adiando: vale x2 (2 adiamentos e ela vira chata sozinha)')}${mkb('quick', p.quick, '⚡', '15 MIN', 'Menos de 15 min: sobe pro topo do bloco e aparece no ⚡ PEGAR NO TRANCO do MEU DIA')}${mkb('home', p.home, '🛡', 'CASA', 'Casa e família: vale mais')}${mkb('money', p.money, '$', 'DINHEIRO', 'Traz dinheiro: vale x1,5')}${mkb('mini', p.mini, '⚔', 'MINI-BOSS', 'Uma vitória no meio do caminho: vale mais XP, solta fogos e dá o BAÚ NA PARADA')}</div>${valorField(t, p.money)}</div>
@@ -494,7 +505,7 @@ function editBlock(id) {
   const items = S.quests.tasks.filter((t) => t.block === b.id && t.st !== 'cancel'), open = items.filter(R.isOpen), done = items.length - open.length;
   const p = R.parse(b), xpFix = p.xpFix ?? '';
   const where = R.winOf(S, b)?.name || R.GROUPS[b.group]?.name || '';
-  openModal(`<form data-form="block" data-id="${id}" autocomplete="off" class="mform">
+  openModal(`<form data-form="block" data-id="${id}" autocomplete="off" class="mform ${b.plano ? 'is-plano' : ''}">
     <div class="mhead"><span class="mtype">${b.group === 'bs' ? '👹 boss' : '▣ bloco'}</span><span class="mwhere">${esc(where)}</span>
       <span class="chip xp" title="Fechar o bloco vale isso${R.projectValue(b.title) ? ` · projeto de ${fmtN(R.projectValue(b.title))}` : ''}">${R.blockXp(b)} XP</span></div>
     <textarea class="inp mtitle" id="b-title" name="title" rows="2" aria-label="Título" autofocus>${esc(b.title.replace(/💰/g, '$').replace(/\s*\(\d+\s*XP\)/i, '').replace(/^(\s*(?:🎯|⭐|🛡)\uFE0F?\s*)+/u, ''))}</textarea>
@@ -504,6 +515,7 @@ function editBlock(id) {
       <div><label class="lbl">Andamento</label>${segBar(items.length ? done / items.length : 0, 'good sm')}<p class="meta" style="margin:6px 0 0">${done}/${items.length} feitas${open.length ? ` · ${open.length} em aberto` : ''}</p>
         ${open.length && b.st !== 'done' ? `<button type="button" class="btn sm" data-act="done-all" data-id="${id}" title="Concluir todas as tarefas deste bloco" style="margin-top:6px">✓ CONCLUIR TUDO</button>` : ''}</div>
       <div><label class="lbl">Cor</label>${swatches(color, R.blockDue(S, b))}</div></div>
+    ${b.st !== 'done' && b.group !== 'bs' ? natuField(b, 'b') : ''}
     <label class="lbl" for="b-due">📅 Prazo final <span class="meta">· só do bloco (as subtarefas têm o prazo delas)</span></label><div class="row"><input class="inp" type="date" id="b-due" name="due" value="${b.due || ''}" style="width:auto">
       ${quickDue(td)}</div>
     <label class="lbl">Marcadores <span class="meta">· toque pra ligar</span></label><div class="mkrow">${mkb('prio', !!b.prio, '🐸', 'SAPO', 'O bloco que importa agora: o PRIMO cobra ele primeiro')}${mkb('star', p.star, '⭐', 'CHATO', 'O bloco que você vive adiando')}${mkb('home', p.home, '🛡', 'CASA', 'Casa e família')}${mkb('money', p.money || R.projectValue(b.title) > 0, '$', 'DINHEIRO', 'Mexe com dinheiro: ganha o 💰 PAGAMENTOS (quanto entrou e quanto falta)')}${mkb('goal', p.goal, '🎯', 'META', 'Uma meta grande (vale mais XP)')}</div><p class="meta valor-box" ${p.money || R.projectValue(b.title) > 0 ? '' : 'hidden'} style="margin:6px 0 0">💰 O valor do bloco, o que já entrou e o que falta ficam em <b>💰 PAGAMENTOS</b> (botão aqui embaixo${isMoney(b) ? '' : ', aparece depois de SALVAR'}). Valor de uma tarefa só: ligue o $ na janela dela.</p></div>
@@ -556,7 +568,7 @@ function editRitual(id) {
       <div class="rp-dom" style="width:120px"><label class="lbl" for="r-dom">Dias do mês</label><input class="inp" id="r-dom" name="dom" placeholder="5, 15" value="${esc((r.doms || (r.dom ? [r.dom] : [5])).join(', '))}"></div></div>
     <div class="row wd-pick" title="Escolha os dias (vale quando REPETE = DIAS DA SEMANA)">${['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'].map((n, i) => `<label class="btn sm ghost"><input type="checkbox" name="wd" value="${i}" ${r.wd?.includes(i) ? 'checked' : ''}> ${n}</label>`).join('')}</div>
     <label class="lbl" for="r-plan">📅 Vou fazer em <span class="meta">· opcional: o dia que você escolheu (aparece na AGENDA)</span></label><div class="row"><input class="inp" id="r-plan" name="plan" type="date" value="${(id && R.ritualPlan(r)) || ''}" style="width:auto">${[['HOJE', td], ['AMANHÃ', addDays(td, 1)], ['+7', addDays(td, 7)], ['SEM', '']].map(([n, d]) => `<button type="button" class="pill" data-act="set-field" data-name="plan" data-v="${d}"><span>${n}</span></button>`).join('')}</div>
-    <label class="lbl">🪜 Passos <span class="meta">· opcional · ＋ PASSO ou Enter abre outro · voltam a ☐ toda vez que você faz o ritual</span></label>${passosEd('steps', (r.steps || []).map((x) => x.text), { max: 15, ph: 'mais um passo', first: 'ex.: banheiro' })}
+    <label class="lbl">🪜 Passos <span class="meta">· opcional · ＋ PASSO ou Enter abre outro · voltam a ☐ toda vez que você faz o ritual</span></label>${passosEd('steps', (r.steps || []).map((x) => x.text), { max: 15, ph: 'mais um passo', first: 'ex.: banheiro' })}${modeloFill('steps')}
     <label class="lbl">Marcadores <span class="meta">· toque pra ligar</span></label><div class="mkrow">${mkb('prio', r.prio, '🐸', 'SAPO', 'O ritual que importa: o PRIMO cobra ele primeiro')}${mkb('star', r.star, '⭐', 'CHATO', 'O ritual que você vive adiando')}${mkb('quick', r.quick, '⚡', '15 MIN', 'Rapidinho: menos de 15 minutos')}${mkb('home', r.home, '🛡', 'CASA', 'Casa e família')}${mkb('money', r.money, '$', 'DINHEIRO', 'Mexe com dinheiro')}${mkb('goal', r.goal, '🎯', 'META', 'Faz parte de uma meta grande')}</div></div>
     ${mais(r.notes ? '📝 tem nota' : '', `
     <label class="lbl" for="r-last">Última vez</label><input class="inp" id="r-last" name="last" type="date" value="${r.last || ''}" style="width:auto">
@@ -804,6 +816,13 @@ const ACTIONS = {
   'set-status': (d) => { A.setStatus(d.id, d.st); closeModal(); },
   'due-quick': (d, e, el) => { el.closest('form').due.value = d.d; },
   'move-task': (d) => A.moveTask(d.id, +d.dir),
+  'modelo-use': (d) => { const r = A.useModelo(d.id, d.m); if (r?.error) { toast(esc(r.error), 'bad'); return; } sfx('ready'); const t = S.quests.tasks.find((x) => x.id === d.id); closeModal(); if (t) stepPrompt(t); },
+  'modelo-del': async (d) => { const m = (S.core.modelos || []).find((x) => x.id === d.m); if (!m || !(await ask('Apagar o modelo?', `"${esc(m.name)}" (${m.passos.length} passos). As tarefas que já usaram ele não mudam.`, 'APAGAR', true))) return; A.delModelo(d.m); const t = S.quests.tasks.find((x) => x.id === d.id); if (t) stepPrompt(t); },
+  'modelo-save': (d) => {
+    const t = S.quests.tasks.find((x) => x.id === d.id); if (!t) return;
+    const passos = A.descendants(t).filter((x) => x.st !== 'cancel').map((x) => x.text.replace(/^\s*(↳|>)+\s*/, ''));
+    openModal(`<form data-form="modelo-save" data-id="${t.id}" autocomplete="off"><h2>💾 Guardar como modelo</h2><p class="meta" style="margin:0 0 6px">${passos.map((x) => `↳ ${esc(x)}`).join('<br>')}</p><label class="lbl" for="md-name">Nome do modelo</label><input class="inp" id="md-name" name="name" required maxlength="40" placeholder="ex.: VIAGEM, MUDANÇA, OBRA NOVA" value="${esc(t.text.replace(/^\s*(↳|>)\s*/, '').replace(/[⭐🛡💰🐸]/g, '').trim().slice(0, 30))}"><div class="actions"><button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">GUARDAR</button></div></form>`);
+  },
   'add-step': (d) => { const t = S.quests.tasks.find((x) => x.id === d.id); closeModal(); stepPrompt(t); },
   'del-task': async (d) => { closeModal(); if (await ask('Apagar tarefa?', 'Ela some de vez (e os passos ↳ dela também).', 'APAGAR', true, quem('megg', 1, 'Apagar é pra sempre, viu? Se não vale mais, CANCELAR deixa registrado.'))) A.deleteTask(d.id); },
   'cycle-back': (d) => { // v10.7 (pedido do dono): VOLTOU = escolhe o prazo novo, de graça
@@ -1081,8 +1100,28 @@ function windowModal(id) {
     <div class="actions">${(g || w) && !sozinha ? `<div class="left"><button type="button" class="btn sm danger" data-act="win-del" data-id="${esc(id)}">APAGAR JANELA</button></div>` : ''}<button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">${g || w ? 'SALVAR' : 'CRIAR'}</button></div>
     ${sozinha ? '<p class="meta" style="margin:8px 0 0">É a única janela que sobrou (fora os BOSSES): não dá pra apagar.</p>' : g || w ? '<p class="meta" style="margin:8px 0 0">Apagar a janela não apaga os blocos: eles mudam pra janela escolhida acima.</p>' : ''}</form>`);
 }
+/** v10.15 MODELOS DE PASSOS (ideia do goblin.tools): na janela "+ ↳ passo", usar um modelo guardado ou guardar os passos desta tarefa como modelo */
+function modelosBar(t) {
+  const ms = S.core.modelos || [], kids = S.quests.tasks.filter((x) => x.parent === t.id && x.st !== 'cancel');
+  if (!ms.length && !kids.length) return '';
+  return `<div class="modelos"><label class="lbl">🧩 Modelos de passos <span class="meta">· passos que se repetem (mudança, viagem, obra…)</span></label>
+    ${ms.length ? `<div class="mod-list">${ms.map((m) => `<span class="mod"><button type="button" class="btn sm" data-act="modelo-use" data-id="${t.id}" data-m="${m.id}" title="${esc(m.passos.join(' · '))}">＋ ${esc(m.name)} <small>${m.passos.length}</small></button><button type="button" class="dia-x" data-act="modelo-del" data-id="${t.id}" data-m="${m.id}" aria-label="Apagar o modelo ${esc(m.name)}" title="Apagar o modelo">×</button></span>`).join('')}</div>` : ''}
+    ${kids.length ? `<button type="button" class="btn sm ghost" data-act="modelo-save" data-id="${t.id}" title="Guardar os ${kids.length} passos desta tarefa pra usar em outras">💾 GUARDAR OS ${kids.length} PASSOS COMO MODELO</button>` : ''}</div>`;
+}
+/** o mesmo, no editor de passos do ritual: escolher um modelo preenche os campos */
+function modeloFill(name) {
+  const ms = S.core.modelos || []; if (!ms.length) return '';
+  return `<select class="inp" data-modelo-fill="${esc(name)}" style="width:auto;margin:4px 0" aria-label="Preencher com um modelo de passos"><option value="">🧩 usar um modelo de passos…</option>${ms.map((m) => `<option value="${m.id}">${esc(m.name)} (${m.passos.length})</option>`).join('')}</select>`;
+}
+document.addEventListener('change', (e) => {
+  const sel = e.target.closest?.('[data-modelo-fill]'); if (!sel || !sel.value) return;
+  const m = (S.core.modelos || []).find((x) => x.id === sel.value), ed = sel.closest('form')?.querySelector(`.passos-ed input[type=hidden][name="${sel.dataset.modeloFill}"]`)?.closest('.passos-ed');
+  if (!m || !ed) return;
+  const cur = ed.querySelector('input[type=hidden]').value.split('\n').filter(Boolean);
+  ed.outerHTML = passosEd(sel.dataset.modeloFill, [...cur, ...m.passos].slice(0, 15), { max: 15 }); sel.value = ''; sfx('tab');
+});
 function stepPrompt(t) {
-  openModal(`<form data-form="step" data-id="${t.id}" autocomplete="off"><h2>+ ↳ passo</h2><p class="meta" style="margin:0">dentro de: ${esc(t.text)}</p><label class="lbl" for="st-text">Passo (até 2h)</label><input class="inp" id="st-text" name="text" required autofocus><div class="actions"><button type="button" class="btn" data-close>FECHAR</button><button class="btn pri">ADICIONAR</button></div></form>`);
+  openModal(`<form data-form="step" data-id="${t.id}" autocomplete="off"><h2>+ ↳ passo</h2><p class="meta" style="margin:0">dentro de: ${esc(t.text)}</p><label class="lbl" for="st-text">Passo (até 2h)</label><input class="inp" id="st-text" name="text" required autofocus>${modelosBar(t)}<div class="actions"><button type="button" class="btn" data-close>FECHAR</button><button class="btn pri">ADICIONAR</button></div></form>`);
 }
 document.addEventListener('click', (e) => {
   const close = e.target.closest('[data-close]');
@@ -1116,7 +1155,7 @@ const FORMS = {
     const text = rebuildText(f.text.value, { xp: +f.xp.value || null, kind: f.kind.value }), typed = A.stripMarks(A.normalizeMoney(f.text.value)).mk;
     const mk = {}; for (const k of ['star', 'home', 'money', 'mini', 'quick']) mk[k] = f[k]?.checked || typed[k] || undefined; // v10.7: marcadores = campos
     if (t.star && !mk.star) mk.starOff = true; // tirou a ⭐ na mão: o adiamento não põe de novo
-    const patch = { ...mk, text, due: f.due.value || null, at: f.at?.value || undefined, prio: f.prio.checked || undefined, cycle: f.cycle.checked, volta: voltaOf(f) };
+    const patch = { ...mk, text, due: f.due.value || null, at: f.at?.value || undefined, aviso: f.aviso?.value ? +f.aviso.value : undefined, prio: f.prio.checked || undefined, cycle: f.cycle.checked, volta: voltaOf(f) };
     if (t.st === 'sent' && patch.volta && JSON.stringify(patch.volta) !== JSON.stringify(t.volta || null)) patch.backAt = R.nextVolta(patch.volta, t.sentAt || today()) || undefined; // mudou a regra com ela fora: recalcula a volta
     if (f.box_at?.value && patch.due && t.due && patch.due > t.due) patch.box = { at: f.box_at.value, min: +f.box_min.value || 25 }; // v5.16 E) time box destrava a remarcação
     const col = f.querySelector('[name=color]:checked')?.value ?? (t.color || '');
@@ -1128,12 +1167,17 @@ const FORMS = {
     // v9.1: o prazo passa pelo caminho único de remarcar (remarcar.js): ele resolve bloco, time box e custo numa janela só
     if (f.cat && (f.cat.value || '') !== (t.cat || '')) A.setCat(t.id, f.cat.value); // v9.4: assunto
     const { due, box, ...rest } = patch;
+    // v10.16 🌱 PLANO: sem dia. Virar plano tirando um prazo = adiar sem data (compromisso cobra); plano não tem custo
+    const natu = f.querySelector('[name=natu]:checked')?.value;
+    if (natu === 'plano') { delete rest.at; delete rest.dias; }
     const r = A.updateTask(t.id, rest);
     if (r?.error) { toast(esc(r.error), 'bad'); return; }
     closeModal();
     // v9.9: MUDAR DE LUGAR (outro bloco/janela, ou virar bloco novo/BOSS)
     const mv = f.move?.value;
     if (mv) { const m = mv.startsWith('blk:') ? A.taskToBlock(t.id, mv.slice(4)) : A.moveToBlock(t.id, destBlock(mv)); if (m?.error) { toast(esc(m.error), 'bad'); return; } sfx('upgrade'); toast(m?.msg ? esc(m.msg) : '📦 Mudou de lugar.', 'good'); if (mv.startsWith('blk:')) return; }
+    if (natu === 'plano') { if (t.due && !(await setDue(t.id, '', { reopen: () => editTask(t.id) }))) return; A.setPlano('t', t.id, true, f.mes?.value || ''); return; }
+    if (natu === 'comp' && t.plano) { if (due) { A.planoToDia('t', t.id, due); return; } A.setPlano('t', t.id, false); }
     if ((due || null) !== (t.due || null) || box) { const cost = A.reschedCost(t, due || null); if (await setDue(t.id, due, { extra: box ? { box } : {}, reopen: () => editTask(t.id) }) && cost) primoReact('remarcou', { xp: cost }); }
   },
   block: (f) => {
@@ -1148,6 +1192,9 @@ const FORMS = {
     if (b.star && !mk.star) mk.starOff = true;
     const patch = { ...mk, title: title.trim(), due: f.due.value || null, group: gw ? gw.base : gv, win: gw ? gw.id : undefined, prio: f.prio?.checked || undefined };
     if (b.st !== 'done') { waitPatch(b, f, col, patch); if (patch.st !== 'wait' && b.st !== 'wait') patch.st = b.st === 'doing' ? 'doing' : ''; } // v10.7: o mesmo AGUARDANDO da tarefa
+    const natu = f.querySelector('[name=natu]:checked')?.value; // v10.16 🌱 PLANO
+    if (natu === 'plano') { patch.due = null; patch.plano = true; patch.mes = f.mes?.value || undefined; patch.at = undefined; patch.dias = undefined; }
+    else if (natu === 'comp' && b.plano) { patch.plano = undefined; patch.mes = undefined; }
     A.updateBlock(b.id, patch);
     closeModal();
   },
@@ -1194,6 +1241,7 @@ const FORMS = {
     A.updateHabits(list);
     closeModal();
   },
+  'modelo-save': (f) => { const t = S.quests.tasks.find((x) => x.id === f.dataset.id); if (!t) return; const r = A.saveModelo(f.querySelector('[name=name]').value, A.descendants(t).filter((x) => x.st !== 'cancel').map((x) => x.text)); if (r?.error) { toast(esc(r.error), 'bad'); return; } sfx('ready'); closeModal(); stepPrompt(t); },
   step: (f) => { const t = S.quests.tasks.find((x) => x.id === f.dataset.id); A.addTask({ text: '↳ ' + f.text.value.replace(/^(↳|>)\s*/, ''), block: t.block, parent: t.id }); f.text.value = ''; f.text.focus(); },
   'rot-cell': (f) => { A.setRoutineCell(+f.dataset.p, f.dataset.key, f.v.value.trim()); closeModal(); },
   'sos-tiny': (f) => { const v = f.text.value.trim(); if (!v) return; const r = A.addTask({ text: v, area: 'imed', due: today() }); A.setStatus(r.task.id, 'doing'); sosTimerFor(v, r.task.id); },

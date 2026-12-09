@@ -20,6 +20,8 @@ export const PECAS = [
   ['fazedor', '🔨', 'DO APRENDEDOR AO FAZEDOR', 'concluiu uma tarefa de estudo (aula, curso, livro)? o FROG pergunta o que você vai aplicar e anota', 'neuro'],
   ['praga', '🐺', 'A PRAGA', 'atrasadas viram TREM TRAPAIADO e LAMBEHOMI, com moscas guiando até elas', 'neuro'],
   ['combo', '🎆', 'COMBO', 'concluir uma atrás da outra (até 12 min entre elas) sobe o COMBO: x2, x3, x5… com festa e um bônus pequeno', 'neuro'],
+  ['agora', '🌿', 'TELA DO AGORA', 'ao abrir o app aparece só o de hoje (compromissos e rituais) e um 🌱 plano pra avançar, em vez da lista inteira', 'neuro'],
+  ['liga', '🏆', 'SEMANA vs SEMANA', 'passar o XP da semana passada abre um baú (+50 XP e 1 🎟), uma vez por semana. A barra fica nos HÁBITOS', 'neuro'],
   ['album', '🃏', 'ÁLBUM DO ELENCO', 'às vezes concluir uma tarefa solta uma figurinha do elenco; página completa dá XP e 🎟 (CONQUISTAS)', 'neuro'],
   ['vila', '🏡', 'A VILA FALA', 'os moradores comentam o que você faz (e às vezes uma fala rara)', 'neuro'],
   ['ciencia', '📚', 'O PRIMO RELEMBRA', 'de vez em quando, uma da CIÊNCIA (como quebrar meta, Marco Aurélio, os estudos)', 'neuro'],

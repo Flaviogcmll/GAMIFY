@@ -1720,3 +1720,43 @@ export function blockDue(s, b) {
   if (b.due) ds.push(b.due);
   return ds.sort()[0] || null;
 }
+
+// ───── v10.15 SEMANA vs SEMANA (ideia do Duolingo, pedido do dono): bater o XP da semana passada abre um baú (uma vez por semana) ─────
+export const LIGA_XP = 50, LIGA_MIN = 30; // a semana passada precisa ter pelo menos LIGA_MIN XP (senão qualquer coisa "ganha")
+export function ligaSemana(s, d = today()) {
+  const ws = weekStart(d), prev = addDays(ws, -7), x = idx(s).xpByDay, liga = (s.core?.bonus || []).filter((b) => b.kind === 'liga');
+  const sum = (a, n) => { let t = 0; for (let i = 0; i < n; i++) t += x[addDays(a, i)] || 0; return t; };
+  const dias = Math.min(7, diffDays(ws, d) + 1), own = liga.find((b) => b.week === ws);
+  const cur = sum(ws, 7) - (own?.xp || 0), last = sum(prev, 7) - (liga.find((b) => b.week === prev)?.xp || 0), lastSame = sum(prev, dias);
+  return { ws, cur, last, lastSame, dias, won: !!own, beat: last >= LIGA_MIN && cur > last, falta: Math.max(0, last + 1 - cur) };
+}
+
+// ───── v10.16 📌 COMPROMISSO × 🌱 PLANO (pedido do dono + o Future Log do bullet journal) ─────
+// PLANO = meta futura, algo que quero fazer: tem só um MÊS (x.mes = 'AAAA-MM') ou nada. Sem dia não há atraso: sem moscas, Praga,
+// cor de prazo, custo nem cobrança de "sem prazo". COMPROMISSO = o resto (tem dia, cobra como sempre).
+// Tarefa sem prazo dentro de um bloco PLANO também é plano; com prazo, é um compromisso a caminho do plano.
+export function isPlano(s, x) {
+  if (!x) return false;
+  if (x.plano) return true;
+  if (x.title !== undefined) return false; // é bloco
+  const b = x.block && (s.quests?.blocks || []).find((y) => y.id === x.block);
+  return !x.due && !!b?.plano;
+}
+/** o mês do plano (o dele, ou o do bloco plano) */
+export const planoMes = (s, x) => x?.mes || (x?.block && (s.quests?.blocks || []).find((y) => y.id === x.block)?.mes) || '';
+export const MESES = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
+export const MESES_LONGO = ['JANEIRO', 'FEVEREIRO', 'MARÇO', 'ABRIL', 'MAIO', 'JUNHO', 'JULHO', 'AGOSTO', 'SETEMBRO', 'OUTUBRO', 'NOVEMBRO', 'DEZEMBRO'];
+export const mesNome = (m, longo = false) => (m ? `${(longo ? MESES_LONGO : MESES)[+m.slice(5, 7) - 1]}${longo ? ' DE ' : '/'}${longo ? m.slice(0, 4) : m.slice(2, 4)}` : '');
+/** soma n meses a 'AAAA-MM' */
+export const addMes = (m, n) => { const y = +m.slice(0, 4), mo = +m.slice(5, 7) - 1 + n, yy = y + Math.floor(mo / 12), mm = ((mo % 12) + 12) % 12; return `${yy}-${String(mm + 1).padStart(2, '0')}`; };
+/** o mesmo dia em outro mês (31/01 → 28/02) */
+export const diaNoMes = (d, m) => { const last = new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate(); return `${m}-${String(Math.min(+d.slice(8, 10), last)).padStart(2, '0')}`; };
+
+/** v10.16 MIGRAÇÃO DO MÊS (bullet journal): o que ficou do mês que passou e os planos marcados pra este mês (ou antes) */
+export function migraBujo(s, td = today()) {
+  const m = ym(td), feito = s.core?.migra?.[m] || {};
+  const blocks = (s.quests?.blocks || []).filter((b) => b.st !== 'done' && b.group !== 'bs' && b.st !== 'wait' && !feito['b:' + b.id] && (b.plano ? !b.mes || b.mes <= m : b.due && b.due < m + '-01'));
+  const tasks = openTasks(s).filter((t) => !t.parent && t.st !== 'wait' && !feito[t.id] && (t.plano ? !t.mes || t.mes <= m : t.due && t.due < m + '-01' && !(blocks.some((b) => b.id === t.block))));
+  return { m, blocks, tasks, n: blocks.length + tasks.length };
+}
+export const migraPending = (s, td = today()) => neuroOn(s, 'mig') && s.core?.migra?._last !== ym(td) && migraBujo(s, td).n > 0;

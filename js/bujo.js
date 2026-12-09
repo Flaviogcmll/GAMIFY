@@ -22,7 +22,7 @@ export function quickAdd(text = '', where = '') {
   openModal(`<form data-form="quick" autocomplete="off">${quem('brasinha', Math.max(0, Math.min(4, S.core.brasinha?.stage ?? 0)) + 1, 'Piu! Escreve com a minha pena: nada fica sem casa.')}<h2>✎ anotar rápido <button type="button" class="btn sm ghost" data-act="listas" style="float:right" title="Várias coisas de uma vez, tipo lista de mercado">📝 LISTA RÁPIDA</button></h2>
     <input class="inp" name="text" placeholder="o que veio na cabeça?" aria-label="Tarefa" autofocus data-kbd maxlength="200" value="${esc(text)}">
     <label class="lbl">É</label><div class="row seg qtipo">${[['task', '✎ UMA TAREFA'], ['block', '📦 UM BLOCO NOVO']].map(([v, n], i) => `<label class="btn sm ghost"><input type="radio" name="tipo" value="${v}" ${i ? '' : 'checked'}> ${n}</label>`).join('')}</div>
-    <label class="lbl">Dia <span class="meta">· a cor vem do prazo: hoje ou atrasada PRA HOJE, até 7 dias ESSA SEMANA, depois MAIS PRA FRENTE</span></label><div class="row seg qwhen">${[[td, 'HOJE'], [addDays(td, 1), 'AMANHÃ'], ['outro', 'OUTRO'], ['', 'SEM PRAZO']].map(([d, n], i) => `<label class="btn sm ghost"><input type="radio" name="due" value="${d}" ${i ? '' : 'checked'}> ${n}</label>`).join('')}<input class="inp" type="date" name="dia" aria-label="Outro dia" style="width:auto"></div>
+    <label class="lbl">Dia <span class="meta">· a cor vem do prazo: hoje ou atrasada PRA HOJE, até 7 dias ESSA SEMANA, depois MAIS PRA FRENTE</span></label><div class="row seg qwhen">${[[td, 'HOJE'], [addDays(td, 1), 'AMANHÃ'], ['outro', 'OUTRO'], ['', 'SEM PRAZO'], ['plano', '🌱 PLANO']].map(([d, n], i) => `<label class="btn sm ghost"><input type="radio" name="due" value="${d}" ${i ? '' : 'checked'}> ${n}</label>`).join('')}<input class="inp" type="date" name="dia" aria-label="Outro dia" style="width:auto"></div>
     <label class="lbl">Onde mora</label><select class="inp" name="dest" aria-label="Janela e bloco">${destOptions(where || (() => { try { return localStorage.getItem('gamify-ui:qdest'); } catch { return null; } })() || 'new:bd')}</select>
     <label class="lbl">Marcadores <span class="meta">· o 🐸 SAPO é a que importa (o PRIMO cobra primeiro); ⭐ chata vale x2</span></label><div class="pills qmarks">${[['prio', '🐸 SAPO'], ['star', '⭐ CHATA'], ['quick', '⚡ -15 MIN'], ['home', '🛡 CASA'], ['money', '$ DINHEIRO']].map(([k, n]) => `<label class="pill"><input type="checkbox" name="mk-${k}"><span>${n}</span></label>`).join('')}</div>
     <label class="row" style="gap:6px;margin-top:8px"><input type="checkbox" name="wait"> ⏳ aguardando alguém</label>
@@ -129,7 +129,8 @@ export function extendBujo(ACTIONS, FORMS) {
       const prio = !!f['mk-prio']?.checked;
       if (!text) return;
       let due = f.querySelector('[name=due]:checked')?.value || null;
-      if (due === 'outro' || f.dia.value) due = f.dia.value || null; // digitou uma data: ela vale
+      const plano = due === 'plano'; if (plano) due = null; // v10.16 🌱 PLANO: meta futura, sem dia e sem cobrança (o mês se escolhe no ANO/MÊS da AGENDA)
+      if (!plano && (due === 'outro' || f.dia.value)) due = f.dia.value || null; // digitou uma data: ela vale
       // v9.7 (pedido do dono): a mesma linha cria um BLOCO novo, na janela escolhida em "Onde mora"
       if (f.querySelector('[name=tipo]:checked')?.value === 'block') {
         const v = f.dest.value, ob = !v.startsWith('new:') && S.quests.blocks.find((x) => x.id === v);
@@ -137,6 +138,7 @@ export function extendBujo(ACTIONS, FORMS) {
         const w = key.startsWith('w:') && R.windows(S).find((x) => x.id === key.slice(2));
         const r = A.addBlock(w ? w.base : key, text, { win: w ? w.id : undefined, due });
         if (r?.block && f.wait.checked) A.updateBlock(r.block.id, { st: 'wait' });
+        if (r?.block && plano) A.setPlano('b', r.block.id, true);
         closeModal(); sfx('tab'); toast(`📦 Bloco novo: <b>${esc(text)}</b>${due ? ' · prazo ' + fmtDM(due) : ''}.`);
         return;
       }
@@ -144,10 +146,11 @@ export function extendBujo(ACTIONS, FORMS) {
       const block = destBlock(f.dest.value);
       const r = A.addTask({ text, block, due, area: 'block', marks });
       if (prio && r?.task) A.toggleMark(r.task.id, 'prio');
+      if (plano && r?.task) A.setPlano('t', r.task.id, true);
       if (f.wait.checked && r?.task) A.setStatus(r.task.id, 'wait');
       closeModal(); sfx('tab');
       const b = block && S.quests.blocks.find((x) => x.id === block);
-      toast(`✎ Anotado em <b>${esc(b?.title || '')}</b>${due ? ` · ${due === today() ? 'HOJE' : due === addDays(today(), 1) ? 'AMANHÃ' : due.slice(8) + '/' + due.slice(5, 7)}` : ' · sem prazo'}.`);
+      toast(`✎ Anotado em <b>${esc(b?.title || '')}</b>${due ? ` · ${due === today() ? 'HOJE' : due === addDays(today(), 1) ? 'AMANHÃ' : due.slice(8) + '/' + due.slice(5, 7)}` : plano ? ' · 🌱 PLANO' : ' · sem prazo'}.`);
     },
     cheio: (f) => { const ids = [...f.querySelectorAll('[name=id]:checked')].map((x) => x.value); closeModal(); if (ids.length) { A.pushTomorrow(ids); sfx('tab'); } },
     duck: (f) => {
