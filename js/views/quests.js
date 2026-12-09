@@ -1,12 +1,16 @@
 // QUESTS — a casa e o painel (como na planilha): listas + BOSS em cima, blocos embaixo, painel à direita.
+import { sfx } from '../audio.js';
+import { openModal, toast, closeModal } from '../ui.js';
+import * as A from '../actions.js';
+
 import { S } from '../store.js';
 import * as R from '../rules.js';
 import { esc, fmtDM, fmtN, today, weekday, addDays } from '../util.js';
 import { taskRow, segBar, dueChip, mkPre, mkPost, ritMk } from '../ui.js';
 import { px } from '../icons.js';
-import { isCollapsed, companionCard } from '../v3.js';
-import { primoHead } from '../primo.js';
-import { arrange } from '../v35.js';
+import { isCollapsed } from '../recolher.js';
+import { primoHead, primoCard } from '../primo.js';
+import { arrange } from '../painel.js';
 import { moscasHtml, moscaMortaHtml } from '../moscas.js';
 import { soltas } from '../organiza.js';
 import { payChip } from '../pagamentos.js';
@@ -185,7 +189,7 @@ export function sidePanel(ui) {
   return `<aside class="side">${primoHead()}${arrange('side', [
     // v8 (pedido do dono, sem redundância): o relógio do corpo entrou no FOCO AGORA (a fase do dia e a dica); ele não sugere mais tarefa
     // v7.2: STATUS DO DIA (em ícones) e COMANDOS moram dentro do cartão do PRIMO
-    ['primo', '🔥 PRIMO', companionCard()],
+    ['primo', '🔥 PRIMO', primoCard()],
     ['ouro', '💰 Carteira (quando tem)', goldCard(td)],
     ['fila', '⏰ Fila de prazos', filaCard(td)],
   ])}
@@ -290,4 +294,19 @@ function topStrip() {
       ${wm.tasks.length ? `<ul class="tasks">${wm.tasks.map((t) => taskRow(t, { go: true, sub: t.block ? R.findBlock(S, t.block)?.title : R.areaName(t.area) })).join('')}</ul>` : '<div class="empty">Escolha as 3 pedras grandes da semana. O resto é backlog, sem culpa.</div>'}</div>
     ${wbCard(wb, sunday)}
   </div>`;
+}
+
+/** trocar de janela (tocar de novo = memento mori) e as 3 MISSÕES DA SEMANA */
+export function extendQuests(ACTIONS, FORMS, render) {
+  window.__weeklyPick = () => ACTIONS['weekly-pick']();
+  Object.assign(ACTIONS, {
+    qtab: (d) => { const ui = window.__ui; if ((document.querySelector('.qbar .seg button.on')?.dataset.tab || ui.qtab || 'listas') === d.tab && !ui.mm) ui.mm = true; else { ui.mm = false; ui.qtab = d.tab; } render(); sfx('tab'); }, // v6: tocar de novo na janela aberta = memento mori
+    'mm-off': () => { window.__ui.mm = false; render(); sfx('tab'); },
+    'weekly-pick': () => { // v10.8 (bug do dono: "as avulsas não aparecem"): entram também as AGUARDANDO e as do VAI E VOLTA enviadas
+      const sunday = new Date().getDay() === 0, target = sunday ? addDays(today(), 1) : today();
+      const cur = new Set(R.weeklyMissions(S, target).ids), list = [...R.openTasks(S), ...S.quests.tasks.filter((t) => t.st === 'sent')].sort((a, b) => (cur.has(b.id) - cur.has(a.id)) || (R.parse(b).star - R.parse(a).star) || (a.due || '9').localeCompare(b.due || '9'));
+      openModal(`<form data-form="weekly" data-target="${target}"><h2>📌 3 missões da ${sunday ? 'próxima semana' : 'semana'}</h2><input class="inp" data-v4filter=".wk-list" placeholder="🔍 buscar missão…" aria-label="Buscar missão" style="margin-bottom:8px"><div class="list wk-list" style="max-height:52vh;overflow:auto">${list.map((t) => `<label class="li" style="cursor:var(--cur-hand,pointer)"><span class="lt"><input type="checkbox" name="w" value="${t.id}" ${cur.has(t.id) ? 'checked' : ''}> ${esc(t.text)}<small>${esc(t.block ? R.findBlock(S, t.block)?.title || '' : R.AREAS[t.area])}${t.due ? ' · ' + fmtDM(t.due) : ''}</small></span></label>`).join('')}</div><div class="actions"><button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">SALVAR</button></div></form>`, { wide: true });
+    },
+  });
+  FORMS.weekly = (f) => { const ids = [...f.querySelectorAll('[name=w]:checked')].map((x) => x.value); if (ids.length > 3) { toast('Só 3. Foco é escolher o que fica de fora.', 'bad'); return; } A.setWeekly(ids, R.weeklyMissions(S, f.dataset.target).ws); closeModal(); };
 }

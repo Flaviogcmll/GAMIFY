@@ -1628,9 +1628,6 @@ export function addSaving(amount, note) {
 }
 /** retirada: você tirou dinheiro do que estava guardado. Fica no histórico com valor negativo e o boss do capítulo recupera essa vida. */
 /** apaga um lançamento do histórico (pra corrigir erro de digitação) */
-export function deleteSaving(id) {
-  return commit(['core'], () => { S.core.savings = (S.core.savings || []).filter((x) => x.id !== id); });
-}
 /** v10.14 BOSS DA SEMANA: escolhe (ou tira, com id vazio) o bloco da semana */
 export function setWeekBoss(id, ws = weekStart(today())) {
   return commit(['core'], () => { S.core.wboss ||= {}; if (id) S.core.wboss[ws] = id; else delete S.core.wboss[ws]; for (const k of Object.keys(S.core.wboss)) if (k < addDays(today(), -60)) delete S.core.wboss[k];
@@ -2122,14 +2119,6 @@ export function emptyArchive(list) {
 
 // ───────────────────────── v3.5: O PRIMO VIVO ─────────────────────────
 /** amizade com o PRIMO: +1 por tipo de carinho por dia (afagar, conversar, responder a pergunta do dia) */
-export function bondTouch(kind) {
-  const td = today(), b = S.core.bond || { pts: 0, last: {} };
-  if (b.last?.[kind] === td) return null;
-  return commit(['core'], () => {
-    S.core.bond = { pts: (b.pts || 0) + 1, last: { ...(b.last || {}), [kind]: td } };
-    return { feedback: { bond: kind } };
-  });
-}
 /** pergunta do dia: guarda a resposta (até 240 letras, últimas 200 respostas) e dá +5 XP uma vez por dia */
 export function answerQuestion(q, a) {
   const td = today(), text = String(a || '').trim().slice(0, 240);

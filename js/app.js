@@ -5,7 +5,7 @@ import { extendLobo } from './lobo.js';
 import { extendPagamentos, isMoney, valorField, askCarteira } from './pagamentos.js';
 import { extendQuebrar } from './quebrar.js';
 import { showParada } from './bau.js';
-import { festa, comboPill, stickerZoom } from './festa.js';
+import { festa, comboPill, stickerZoom, chapterCard } from './festa.js';
 import { extendLista } from './lista.js';
 import { ateField, diasField, ligarCampos } from './campos.js';
 import { maybeFazedor, extendFazedor } from './fazedor.js';
@@ -26,24 +26,30 @@ import { px } from './icons.js';
 import { embers, confetti, floatXp, fireworks, poof } from './fx.js';
 import { sfx, startAmbience, stopAmbience, ambienceOn, prefs, setVol, toggleMute, voz } from './audio.js';
 
-import { viewQuests, togglePin, curfewSkip, qsortOf, filaCard } from './views/quests.js';
+import { viewQuests, togglePin, curfewSkip, qsortOf, filaCard, extendQuests } from './views/quests.js';
 
 import { viewSurvival } from './views/survival.js';
 
-import { viewAgenda } from './views/agenda.js';
+import { viewAgenda, extendAgenda } from './views/agenda.js';
 
 import { viewShop, mmss } from './views/shop.js';
 
-import { viewConquistas, viewRegras, conqCatOf } from './views/extras.js';
+import { viewConquistas, viewRegras, conqCatOf, extendExtras } from './views/extras.js';
 
 
-import { sceneBanner, mountScenes, extend, viewArquivo3, chapterCard, isCollapsed, toggleCollapse } from './v3.js';
+import { sceneBanner, mountScenes } from './cenas.js';
+import { isCollapsed, toggleCollapse, enhance, extendRecolher } from './recolher.js';
+import { viewArquivo, extendArquivo } from './views/arquivo.js';
+import { applyTheme } from './tema.js';
+import { maybeBrief, extendAbertura } from './abertura.js';
+import { primoThink } from './claude.js';
+import { extendConforto, animateProgress, captureFocus, checkMilestones } from './conforto.js';
+import { gridOrder, extendPainel } from './painel.js';
+import { dropTaskSmart, extendArrastar } from './arrastar.js';
+import { extendFogueira } from './fogueira.js';
+import { extendEditores } from './editores.js';
 
-import { afterRender, extend35 } from './v35.js';
-
-import { extend4, afterRender4, captureFocus, checkMilestones, dropTaskSmart } from './v4.js';
-
-import { extendPrimo, openPrimoHub, primoFeedback, primoReact } from './primo.js';
+import { extendPrimo, openPrimoHub, primoFeedback, primoReact, primoAfterRender } from './primo.js';
 
 import { extendDrive, driveSoon, drivePill } from './drive.js';
 import { extendImgs, imgSection, fillImgs } from './imgs.js';
@@ -67,7 +73,7 @@ const ROUTES = [
   ['quests', 'MISSÕES', 'quests', viewQuests, 'q'], ['survival', 'SOBREVIVÊNCIA', 'survival', viewSurvival, 's'], ['agenda', 'AGENDA', 'agenda', viewAgenda, 'a'],
   ['shop', 'FEIRA', 'shop', viewShop, 'l'], ['domingo', 'REFLEXÃO', 'domingo', (u) => { setTimeout(() => { history.replaceState(null, '', '#survival'); document.getElementById('reflexao')?.scrollIntoView({ block: 'start' }); }, 80); return viewSurvival(u); }, 'b'], ['conquistas', 'CONQUISTAS', 'conquistas', viewConquistas, ''],
   ['filtro', 'FILTRO', 'filtro', (u) => { setTimeout(() => { history.replaceState(null, '', '#agenda'); document.getElementById('filtro-v')?.scrollIntoView({ block: 'start' }); }, 80); return viewAgenda(u); }, 'f'], ['rotina', 'ROTINA', 'rotina', (u) => { setTimeout(() => { history.replaceState(null, '', '#survival'); document.getElementById('v-rotina')?.scrollIntoView({ block: 'start' }); }, 80); return viewSurvival(u); }, 'r'],
-  ['arquivo', 'ARQUIVO', 'arquivo', viewArquivo3, ''], ['regras', 'PERKS AND RULES', 'regras', viewRegras, 'p'], // v10.2: a ordem segue o caminho do dia (pedido do dono): MISSÕES → SOBREVIVÊNCIA → AGENDA → FEIRA → CONQUISTAS → ARQUIVO → PERKS
+  ['arquivo', 'ARQUIVO', 'arquivo', viewArquivo, ''], ['regras', 'PERKS AND RULES', 'regras', viewRegras, 'p'], // v10.2: a ordem segue o caminho do dia (pedido do dono): MISSÕES → SOBREVIVÊNCIA → AGENDA → FEIRA → CONQUISTAS → ARQUIVO → PERKS
   // v8.5: a FILA DE PRAZOS sozinha numa tela (atalho do app instalado: segure o ícone no celular, ou clique com o direito na barra do PC)
   ['fila', 'FILA', 'agenda', () => `<div class="page-title"><div><h1><em>fila de prazos</em>.</h1></div></div>${filaCard(today())}`, ''],
   // v10 (pedido do dono: "um gadget mostrando meu dia"): página leve só com o MEU DIA de hoje (atalho no ícone do app: segure o ícone → Meu dia)
@@ -230,8 +236,8 @@ function render() {
   deaccent(document.body);
   try { comboPill(); } catch { /* */ } // v10.12: a chama do combo no canto
   try { porta(); } catch (err) { console.error(err); } // v10.9 UMA PORTA SÓ: no máximo 1 janela sozinha ao abrir; o resto na caixinha 📬
-  try { afterRender(cur); } catch (err) { console.error(err); }
-  try { afterRender4(cur); } catch (err) { console.error(err); }
+  try { afterDraw(cur); } catch (err) { console.error(err); }
+  try { animateProgress(); gridOrder(cur); } catch (err) { console.error(err); }
   try { afterRenderBujo(); } catch (err) { console.error(err); }
   try { selPaint(); } catch (err) { console.error(err); } // v10.7: as tarefas selecionadas continuam marcadas depois do redesenho
   try { renderPostit(); } catch (err) { console.error(err); }
@@ -1032,20 +1038,19 @@ const ACTIONS = {
   'backup-import': () => openModal(`<form data-form="import"><h2>importar backup</h2><p class="muted">Escolha o arquivo que o BAIXAR BACKUP gerou (gamify-backup-….json) ou cole o texto dele. Isso SUBSTITUI os dados atuais.</p><input class="inp" type="file" accept=".json,application/json" data-import-file aria-label="Arquivo de backup" style="margin-bottom:8px"><textarea class="inp" name="json" rows="8" required placeholder="…ou cole o texto aqui"></textarea><div class="actions"><button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">IMPORTAR</button></div></form>`),
   'new-game': () => { replaceAll(A.newGameDocs()); render(); },
 };
-extend(ACTIONS, () => render());
-extend35(ACTIONS, () => render());
-extend4(ACTIONS, () => render());
-extendPrimo(ACTIONS);
-extendDrive(ACTIONS, () => render());
-extendImgs();
-wirePassos(); // v10.14: o editor de passos igual em toda janela
-extendBackup(ACTIONS, () => render());
-extendTrip(ACTIONS);
-extendReview(ACTIONS);
 window.__ui = ui;
 window.__render = () => render();
 window.__editTask = (id) => editTask(id); // v10.7: a HORDA do MEU DIA abre a tarefa
 /** em qual janela do QUESTS um bloco aparece */
+function afterDraw(route) {
+  const main = document.getElementById('main');
+  if (main) { main.dataset.route = route; enhance(main, route); }
+  document.body.dataset.route = route;
+  const sp = document.getElementById('comp-speech');
+  primoAfterRender();
+  if (sp) primoThink(sp);
+  maybeBrief();
+}
 function tabOfBlock(b) { return !b ? 'listas' : b.group === 'bs' ? 'boss' : R.winOf(S, b) ? 'w:' + b.win : b.group; }
 function windowModal(id) {
   // v10.7 (pedido do dono): as de fábrica (GERAL, TRABALHO, CAPTAÇÕES, GESTÃO) também renomeiam e apagam; BOSSES não
@@ -1235,6 +1240,26 @@ FORMS['new-chapter'] = (f) => { const ch = S.core.chapter || {}; closeModal(); A
 FORMS['rot-ren'] = (f) => { closeModal(); A.renameRoutinePlan(+f.dataset.i, f.n.value); sfx('tab'); };
 FORMS['rot-add'] = (f) => { const r = A.addRoutinePlan(f.n.value, f.copy.checked ? +f.dataset.i : null); if (r?.error) { toast(esc(r.error), 'bad'); return; } closeModal(); ui.rplan = S.core.routine.plans.length - 1; sfx('tab'); render(); };
 FORMS['rot-hours'] = (f) => { const v = f.h.value; if (!v) return; A.setRoutineHours([...(S.core.routine?.hours || []), v]); ACTIONS['rot-hours'](); };
+// peças que eram do v3/v35/v4 (faxina técnica): cada uma no arquivo do seu assunto
+extendRecolher(ACTIONS, () => render());
+extendQuests(ACTIONS, FORMS, () => render());
+extendAgenda(ACTIONS);
+extendFogueira(ACTIONS);
+extendArquivo(ACTIONS, FORMS, () => render());
+extendPainel(ACTIONS, () => render());
+extendAbertura(ACTIONS);
+extendConforto(ACTIONS, () => render());
+extendEditores(ACTIONS);
+extendArrastar(() => render());
+extendExtras(ACTIONS, FORMS);
+applyTheme();
+extendPrimo(ACTIONS, FORMS);
+extendDrive(ACTIONS, () => render());
+extendImgs();
+wirePassos(); // v10.14: o editor de passos igual em toda janela
+extendBackup(ACTIONS, () => render());
+extendTrip(ACTIONS);
+extendReview(ACTIONS);
 extendBujo(ACTIONS, FORMS);
 extendSelecao(ACTIONS, FORMS);
 extendMapa(ACTIONS, FORMS);

@@ -12,7 +12,7 @@ import { sfx, voz } from './audio.js';
 import { quem, sorte, fig } from './elenco.js';
 import { confetti } from './fx.js';
 import { setDue } from './remarcar.js';
-import { markBtns } from './planos.js';
+import { markBtns } from './ui.js';
 
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } } };
 const clean = (t) => String(t?.text || '').replace(/\s*\(\d+\s*XP\)/i, '').replace(/^\s*(↳|>)\s*/, '');

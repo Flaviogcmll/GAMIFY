@@ -1,4 +1,7 @@
-import { prefs as aprefs } from '../audio.js';
+import { prefs as aprefs } from '../audio.js';import * as A from '../actions.js';
+import { toast } from '../ui.js';
+import { sfx } from '../audio.js';
+
 // TELAS DOMINGO (baú semanal), CONQUISTAS e REGRAS (capítulo, regras, ajustes, backup).
 import { S, status, backendKind } from '../store.js';
 
@@ -8,12 +11,11 @@ import { scratchCard } from '../mapa.js';
 import { sundayTarget } from '../actions.js';
 
 import { esc, today, fmtDM, fmtDMY, weekday, fmtN, DOW, weekStart, addDays, lightNow } from '../util.js';
-import { isCollapsed } from '../v3.js';
+import { isCollapsed } from '../recolher.js';
 import { vitrine, quem, sorte } from '../elenco.js';
 
-import { settingsV35 } from '../v35.js';
+import { settingsVisual, rulesEditor, shopEditor } from '../editores.js';
 
-import { rulesEditor, shopEditor } from '../v4.js';
 
 import { legendHtml } from './quests.js';
 import { backupPanel } from '../backup.js';
@@ -50,7 +52,7 @@ function pesoCard() {
   }
   const first = w[0]?.[1], cur = w[w.length - 1]?.[1], diff = first != null ? Math.round((cur - first) * 10) / 10 : null;
   return `<div class="card c12" data-gk="peso"><header><h2>⚖ Peso</h2><span class="meta">${cur != null ? `${String(cur).replace('.', ',')} kg${diff ? ` · ${diff > 0 ? '+' : ''}${String(diff).replace('.', ',')} desde o início` : ''}` : 'sem registros'}</span></header>
-    <form data-v4form="weight" class="row" autocomplete="off"><input class="inp" type="date" name="d" value="${td}" aria-label="Data" style="width:auto"><input class="inp grow" name="kg" inputmode="decimal" placeholder="peso em kg (ex.: 78,4)" aria-label="Peso em kg"><button class="btn pri">ANOTAR</button></form>
+    <form data-form="weight" class="row" autocomplete="off"><input class="inp" type="date" name="d" value="${td}" aria-label="Data" style="width:auto"><input class="inp grow" name="kg" inputmode="decimal" placeholder="peso em kg (ex.: 78,4)" aria-label="Peso em kg"><button class="btn pri">ANOTAR</button></form>
     ${chart}<div class="list" style="margin-top:8px;max-height:200px;overflow:auto">${[...w].reverse().slice(0, 15).map(([d, v]) => `<div class="li"><div class="lt">${String(v).replace('.', ',')} kg<small>${DOW[weekday(d)]} ${fmtDM(d)}</small></div><button class="btn sm ghost" data-act="weight-del" data-d="${d}" aria-label="Apagar">✕</button></div>`).join('') || '<div class="empty">Anote o primeiro peso acima.</div>'}</div></div>`;
 }
 // ───────────── REFLEXÃO (era DOMINGO) ─────────────
@@ -196,7 +198,7 @@ export function viewRegras() {
     ${capitulo('ciencia', '📚 CIÊNCIA', 'Como quebrar uma meta, Marco Aurélio e os estudos por trás de cada regra do jogo.', 'domingo', ['primo', 1, 'O PRIMO estudou tudo isso pra você'], cienciaHtml())}
     ${capitulo('corpo', '🧠 CORPO E CABEÇA', 'A neurociência que o app usa por você: relógio do corpo, foco, sono, avisos.', 'survival', ['eve-la', 2, 'EVE LÃ cuida do corpo e da cabeça'], `      ${neuroCard()}`)}
     ${capitulo('casa', '🎛 AJUSTES DA CASA', 'Jeitos salvos, nomes das janelas, sons, cursor, loja e castigo.', 'rotina', ['boi-nilton', 1, 'BOI NILTON ajusta a obra'], `      ${presetsCard()}
-      ${settingsV35()}
+      ${settingsVisual()}
       <div class="card c12" data-gk="nomes"><header><h2>✏ Nomes das listas e janelas</h2><span class="meta">só o texto muda; as regras continuam as mesmas</span></header>
         <div class="namegrid">${R.labelFields().map(([k, def]) => `<label><span class="px">${esc(def)}</span><input class="inp" data-change="label" data-k="${k}" value="${esc(S.core.labels?.[k] || '')}" placeholder="${esc(def)}" maxlength="24" aria-label="Nome para ${esc(def)}"></label>`).join('')}</div>
         <p class="meta" style="margin:8px 0 0">Deixe em branco pra voltar ao nome padrão. Para criar uma janela nova, use o ＋ na barra das janelas do QUESTS.</p></div>
@@ -271,3 +273,9 @@ function neuroCard() {
     </div></div>`;
 }
 
+
+/** v4 → faxina: o PESO da REFLEXÃO */
+export function extendExtras(ACTIONS, FORMS) {
+  ACTIONS['weight-del'] = (d) => A.deleteWeight(d.d);
+  FORMS.weight = (f) => { const r = A.saveWeight(f.d.value, f.kg.value); if (r?.error) toast(esc(r.error), 'bad'); else sfx('coin'); };
+}

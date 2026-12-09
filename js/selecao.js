@@ -2,7 +2,7 @@
 // Shift + clique no ☐ seleciona do último clicado até este (não conclui mais); Ctrl/⌘ + clique põe ou tira uma.
 // No celular: segure numa tarefa e passe o dedo por cima das outras.
 // Com tarefas selecionadas aparece a barra de baixo: ✓ CONCLUIR, 📦 MOVER PRA, ↳ VIRAR PASSO DE, ✨ VIRAR BLOCO, 📅 AMANHÃ.
-// E arrastar (⠿) uma das selecionadas leva TODAS juntas (v3.js). Cada ação é um ↩ só (A.batch).
+// E arrastar (⠿) uma das selecionadas leva TODAS juntas (arrastar.js). Cada ação é um ↩ só (A.batch).
 import { S } from './store.js';
 import * as R from './rules.js';
 import * as A from './actions.js';
@@ -135,7 +135,7 @@ export function extendSelecao(ACTIONS, FORMS) {
   });
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && SEL.size && !document.querySelector('.modal-bg')) selClear(); });
 }
-/** arrastar várias (v3.js): soltar num bloco / antes de uma tarefa */
+/** arrastar várias (arrastar.js): soltar num bloco / antes de uma tarefa */
 export function dropMany(ids, { block, before }) {
   if (!block) return false;
   A.batch('mover várias', () => { for (const id of ids) if (id !== before) A.dropTask(id, { block, before }); });

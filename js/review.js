@@ -11,7 +11,7 @@ import { esc, today, addDays, fmtDM } from './util.js';
 import { openModal, closeModal, modalOpen, toast } from './ui.js';
 import { sfx } from './audio.js';
 import { mountPortraits } from './primo.js';
-import { say } from './v35.js';
+import { say } from './voz.js';
 import { habList } from './planos.js';
 
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } } };

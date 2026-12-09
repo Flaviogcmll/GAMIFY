@@ -1,6 +1,8 @@
 // AGENDA — controle de prazos, linha do tempo de 6 semanas (◄ ► troca a semana), fila com filtro.
+import { openModal } from '../ui.js';
+
 import { S } from '../store.js';
-import { isCollapsed } from '../v3.js';
+import { isCollapsed } from '../recolher.js';
 import { miniMosca } from '../moscas.js';
 import { filtroBody } from './filtro.js';
 
@@ -70,3 +72,10 @@ function dayStrip() {
     }).join('')}</div></div>`;
 }
 
+
+/** a janela de um dia da faixa (o que vence, blocos e rituais) */
+export function extendAgenda(ACTIONS) {
+  Object.assign(ACTIONS, {
+    'ag-day': (d) => { const list = R.openTasks(S).filter((t) => t.due === d.d), pg = window.__pragaDays?.[d.d]; openModal(`<h2>${fmtDM(d.d)}</h2>${pg?.length && d.d >= today() && d.d <= addDays(today(), 3) ? `<p class="pg-coming" style="display:block;border-radius:8px;padding:6px 10px;margin:0 0 10px">🪰 O TREM chega aqui: se ninguém fizer até a véspera, neste dia vira TREM TRAPAIADO: ${esc(pg.slice(0, 6).join(' · '))}</p>` : ''}<div class="list">${((rits, blks) => `${blks.map((b) => `<div class="li" data-color="${b.color || ''}"><div class="lt" data-act="jump-block" data-id="${b.id}" style="cursor:var(--cur-hand,pointer)">◆ ${esc(R.blockName(b))}<small>prazo final do bloco</small></div></div>`).join('')}${rits.map((r) => `<div class="li rit"><div class="lt" data-act="jump-rit" data-id="${r.id}" style="cursor:var(--cur-hand,pointer)">🔁 ${esc(r.name)}<small>ritual</small></div></div>`).join('')}`)(R.ritualDates(S, d.d, 1)[d.d] || [], S.quests.blocks.filter((b) => b.st !== 'done' && b.due === d.d))}${list.map((t) => `<div class="li" data-list="${R.listOf(t)}"><div class="lt" data-act="jump" data-id="${t.id}" style="cursor:var(--cur-hand,pointer)">${esc(t.text)}<small>${esc(t.block ? R.blockName(R.findBlock(S, t.block)) : R.areaName(t.area))}</small></div><span class="chip xp">${R.taskXp(S, t).xp}</span></div>`).join('') || (R.ritualDates(S, d.d, 1)[d.d] || S.quests.blocks.some((b) => b.st !== 'done' && b.due === d.d) ? '' : '<div class="empty">nada vence nesse dia.</div>')}</div><div class="actions"><button class="btn" data-close>FECHAR</button></div>`); },
+  });
+}

@@ -8,7 +8,7 @@ import { reflexaoBanner } from './extras.js';
 import { vitrine } from '../elenco.js';
 import { moscasHtml } from '../moscas.js';
 import { rotinaBody } from './rotina.js';
-import { isCollapsed } from '../v3.js';
+import { isCollapsed } from '../recolher.js';
 const topoOf = (k) => `assets/topo/${k}-${lightNow() === 'noite' ? 'noite' : 'dia'}.webp`;
 
 

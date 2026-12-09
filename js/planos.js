@@ -5,7 +5,7 @@ import { S } from './store.js';
 import * as R from './rules.js';
 import * as A from './actions.js';
 import { esc, today, addDays, fmtDM, weekday, DOW, lightNow, diffDays, weekStart } from './util.js';
-import { openModal, closeModal, modalOpen, toast, ritMk, ritSteps, passosHtml } from './ui.js';
+import { openModal, closeModal, modalOpen, toast, ritMk, ritSteps, passosHtml, markBtns } from './ui.js';
 import { sfx } from './audio.js';
 import { vitrine, fig, NOMES, quem, sorte } from './elenco.js';
 import { askDestino } from './organiza.js';
@@ -397,7 +397,6 @@ function onUp(e) {
 
 // ───── 🌙 PLANEJAR AMANHÃ: o que vai pra amanhã, com horário, e o que sobrou de hoje ─────
 /** botõezinhos de marcador (🐸 SAPO, ⭐ CHATA…) que ligam/desligam na hora */
-export const markBtns = (t, ks = ['prio', 'star', 'quick', 'home', 'money']) => `<span class="mk-btns">${ks.map((k) => `<button type="button" class="mk ${A.hasMark(t, k) ? 'on' : ''}" data-act="mark" data-id="${t.id}" data-k="${k}" title="${esc(A.MARKS[k])}">${A.MARKS[k].split(' ')[0]}</button>`).join('')}</span>`;
 // v9.7/v9.9 REVISÃO DA NOITE SEM CULPA: os SAPOS (🐸 prioridade) de hoje que não saíram ganham "o que travou?" com 4 saídas. Quem se perdoa procrastina menos (Wohl 2010).
 const PERDAO = ['Acontece, sô. Amanhã começa pelo passo pequeno.', 'Não saiu hoje? A gente costura amanhã. Sem drama.', 'Travar é normal. O importante é saber onde travou.'];
 function travouHtml() {

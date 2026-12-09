@@ -14,24 +14,8 @@ import { esc, today, addDays } from './util.js';
 import { openModal, closeModal, toast, modalOpen } from './ui.js';
 import { sfx, playFile, pragaDrone, pragaWarp, uivo, zumbido, bagunca, salGrosso } from './audio.js';
 import { mountPortraits } from './primo.js';
+import { LINES, LINES_NOITE } from './falas.js';
 
-// v7.3: o PRIMO é destemido. Com a Praga ele fica PARANOICO (desconfiado, olhando de lado). Medo de verdade só na PRAGA.
-const LINES = [
-  'Hm. Tem um trem trapaiado rondando a casa. Eu tô de olho, sô.',
-  'Ouvi um uivo longe. Essa atrasada não me engana não.',
-  'Segue a mosca, primo. Onde tem mosca, tem coisa podre.',
-  'Não tô com medo não. Só tô olhando de lado. Bem de lado.',
-  'Esse trem tá soltando chorume… um banho de sal grosso resolve.',
-  'O vento tá esquisito. Resolve, remarca ou larga, mas não deixa ela aí.',
-  'Vi uma sombra de orelha pontuda no mato. O GUARANÁ tá emburrado. Hm.',
-  'Que trem é esse, sô? Bora resolver antes que apodreça.',
-];
-const LINES_NOITE = [
-  'Primo… a noite ficou vermelha. Agora eu tô com medo de verdade.',
-  'Três uivos nos morros. Segura a BRASINHA, que eu seguro a porta.',
-  'É a PRAGA! Banho de sal grosso, primo, AGORA!',
-  'Ninguém solta a mão de ninguém. Fica atrás de mim, pequena.',
-];
 const shown = new Map(); // id → quando apareceu pela última vez
 let lastPop = 0, lastRoute = '', fxPhase = 0;
 
@@ -94,12 +78,6 @@ export function pragaBanner() {
     <button class="btn sm pri" data-act="praga-pop" data-id="${w.id}">🧂 BANHO DE SAL GROSSO</button></div>`;
 }
 /** o que o PRIMO fala quando está infectado */
-export function pragaLine() {
-  const pg = R.praga(S);
-  if (pg.phase < 2) return null;
-  const L = pg.noite ? LINES_NOITE : LINES;
-  return `${L[Math.floor(Date.now() / 60e3) % L.length]} (${pg.worst.text.slice(0, 40)})`;
-}
 
 // ───── efeitos: bichos andando, títulos corrompidos, o nome da tarefa rastejando, sons de fundo ─────
 let layer = null, bugs = [], loop = 0, glitchT = 0, crawlT = 0, ambT = 0;

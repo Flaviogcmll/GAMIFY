@@ -1,6 +1,7 @@
 // COMPONENTES DE TELA: janela (modal), pergunta sim/não, avisos e pedaços de HTML reaproveitados.
 import { esc, fmtDM, diffDays, today, fmtN } from './util.js';
 import * as R from './rules.js';
+import * as A from './actions.js';
 import { S } from './store.js';
 import { moscasHtml, quedaHtml, moscaMortaHtml } from './moscas.js';
 
@@ -241,3 +242,6 @@ let hovT = 0;
 addEventListener('pointerover', (e) => { if (e.pointerType !== 'mouse') return; const el = e.target.closest?.('[data-full]'); clearTimeout(hovT); if (!el) { if (fullEl) hideFull(); return; } if (el !== fullEl) hovT = setTimeout(() => showFull(el), 350); });
 addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') { hideFull(); return; } const el = e.target.closest?.('[data-full]'); if (el) showFull(el, 2600); else hideFull(); }, true);
 addEventListener('scroll', () => { if (fullEl) hideFull(); }, { passive: true, capture: true });
+
+/** botões de marcador (🐸 ⭐ ⚡ 🛡 💰) que ligam e desligam na hora (anotar rápido, ORGANIZAR, PLANEJAR AMANHÃ) */
+export const markBtns = (t, ks = ['prio', 'star', 'quick', 'home', 'money']) => `<span class="mk-btns">${ks.map((k) => `<button type="button" class="mk ${A.hasMark(t, k) ? 'on' : ''}" data-act="mark" data-id="${t.id}" data-k="${k}" title="${esc(A.MARKS[k])}">${A.MARKS[k].split(' ')[0]}</button>`).join('')}</span>`;

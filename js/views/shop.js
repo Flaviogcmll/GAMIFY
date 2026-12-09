@@ -1,4 +1,4 @@
-import { isCollapsed } from '../v3.js';
+import { isCollapsed } from '../recolher.js';
 // SHOP — taverna (XP), mochila (comprou → usa com cronômetro), ferreiro (XP + gold), baú de ouro e registro.
 // Regra de ouro da loja: COMPRE ANTES DE FAZER. Fez sem comprar? Paga depois com multa (R.DEBT_MULT).
 import { S } from '../store.js';
