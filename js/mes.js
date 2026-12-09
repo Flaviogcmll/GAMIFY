@@ -19,7 +19,7 @@ const VIEW_KEY = 'gamify-ui:dia-sem';
 const DOW2 = ['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM'];
 /** em qual zoom a AGENDA está: '0' dia · '1' semana · 'mes' · 'ano' */
 export const viewOf = () => ls.get(VIEW_KEY) || '0';
-export const viewToggle = (cur) => `<span class="seg dia-seg" role="group" aria-label="Ver o dia, a semana, o mês ou o ano">${[['0', '🗓 DIA'], ['1', '📆 SEMANA'], ['mes', '🗓 MÊS'], ['ano', '🗺 ANO']].map(([v, n]) => `<button type="button" class="btn sm ${cur === v ? 'on' : 'ghost'}" data-act="dia-sem" data-v="${v}" aria-pressed="${cur === v}">${n}</button>`).join('')}</span>`;
+export const viewToggle = (cur) => `<span class="seg dia-seg" role="group" aria-label="Ver o dia, a semana, o mês ou o ano">${[['0', '☀ DIA'], ['1', '📆 SEMANA'], ['mes', '🗓 MÊS'], ['ano', '🗺 ANO']].map(([v, n]) => `<button type="button" class="btn sm ${cur === v ? 'on' : 'ghost'}" data-act="dia-sem" data-v="${v}" aria-pressed="${cur === v}">${n}</button>`).join('')}</span>`;
 
 // camadas (as mesmas do MEU DIA): janelas escondidas somem daqui também
 const camHidden = () => { try { return new Set(JSON.parse(ls.get('gamify-ui:dia-camadas') || '[]')); } catch { return new Set(); } };
