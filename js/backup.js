@@ -83,6 +83,10 @@ export function backupPanel() {
 
 export function extendBackup(ACTIONS, render) {
   Object.assign(ACTIONS, {
+    'backup-download': () => {
+      try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(exportAll())], { type: 'application/json' })); a.download = `gamify-backup-${new Date().toISOString().slice(0, 10)}.json`; document.body.appendChild(a); a.click(); a.remove(); markBackup(); render(); toast('⬇ Backup baixado', 'good'); }
+      catch { ACTIONS['backup-copy']?.(); } // navegador não deixou baixar: copia o backup como texto
+    },
     'backup-snooze': () => { ls.set(K_SNOOZE, addDays(today(), 1)); render(); },
     'backup-restore': async (d) => {
       let data = null;

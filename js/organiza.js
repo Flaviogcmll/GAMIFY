@@ -12,7 +12,7 @@ import { sfx, voz } from './audio.js';
 import { quem, sorte, fig } from './elenco.js';
 import { confetti } from './fx.js';
 import { setDue } from './remarcar.js';
-import { markBtns } from './planos.js';
+import { markBtns } from './ui.js';
 
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } } };
 const clean = (t) => String(t?.text || '').replace(/\s*\(\d+\s*XP\)/i, '').replace(/^\s*(↳|>)\s*/, '');
@@ -68,8 +68,6 @@ function urgHtml() {
     <div class="actions"><button type="button" class="btn" data-close>DEIXA ASSIM</button><button class="btn pri">→ SEMANA QUE VEM</button></div></form></div>`;
 }
 /** v10.9 UMA PORTA SÓ: as janelas de organizar não abrem mais sozinhas; moram na caixinha 📬 do topo (porta.js) */
-export const urgPending = () => { if (!R.neuroOn(S, 'organiza')) return 0; const n = urgentes().length; if (n <= URG_MAX) return 0; let w; try { w = JSON.parse(ls.get('gamify-ui:urglim') || 'null'); } catch { w = null; } return w && w.d === today() && w.n >= n ? 0 : n; };
-export function openUrg() { ls.set('gamify-ui:urglim', JSON.stringify({ d: today(), n: urgentes().length })); openModal(urgHtml(), { wide: true }); }
 export const rumoPending = () => (!R.neuroOn(S, 'organiza') || ls.get('gamify-ui:semrumo') === today() ? 0 : semRumo().length);
 export function openRumo() { ls.set('gamify-ui:semrumo', today()); openOrganizar(semRumo()); }
 export const revisaoPending = () => R.neuroOn(S, 'organiza') && weekday(today()) === 0 && ls.get('gamify-ui:revisao') !== today();
@@ -168,7 +166,6 @@ export function extendOrganiza(ACTIONS, FORMS) {
     'dc-due': async (d) => { closeModal(); await setDue(d.id, d.d); },
     'dc-wait': (d) => { closeModal(); A.setStatus(d.id, 'wait'); sfx('tab'); },
     'dc-drop': (d) => { closeModal(); A.setStatus(d.id, 'cancel'); sfx('tab'); toast('✕ Largou. Às vezes não fazer também é decidir. (↩ desfaz)'); },
-    'org-cor': (d) => { A.setCor(d.id, d.cor); sfx('tab'); redrawOrg(); },
     organizar: () => openOrganizar(loose().filter((t) => !t.due), '🗂 Dar prazo pro que está sem'),
     'org-plano': (d) => { A.setPlano('t', d.id, true); sfx('tab'); orgList = orgList.filter((x) => x !== d.id); redrawOrg(); },
     'org-due': async (d) => { await setDue(d.id, d.d, { reopen: () => openOrganizar(orgList.map((id) => S.quests.tasks.find((t) => t.id === id)).filter((t) => t && R.isOpen(t)), '🗂 Dar prazo pro que está sem') }); redrawOrg(); },

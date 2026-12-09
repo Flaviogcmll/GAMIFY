@@ -1,6 +1,8 @@
 // AGENDA — controle de prazos, linha do tempo de 6 semanas (◄ ► troca a semana), fila com filtro.
+import { openModal } from '../ui.js';
+
 import { S } from '../store.js';
-import { isCollapsed } from '../v3.js';
+import { isCollapsed } from '../recolher.js';
 import { miniMosca } from '../moscas.js';
 import { filtroBody } from './filtro.js';
 
@@ -46,18 +48,6 @@ function timelineCard(ui) {
 }
 
 export function viewAgenda(ui) {
-  const td = today();
-  const where = (t) => (t.block ? R.findBlock(S, t.block)?.title : R.areaName(t.area)) || '';
-  const q = (ui.agQ || '').toLowerCase();
-  const fb = ui.agB || '';
-  let queue = R.deadlineQueue(S, td);
-  if (q) queue = queue.filter((t) => (t.text + ' ' + where(t)).toLowerCase().includes(q));
-  if (fb === 'late') queue = queue.filter((t) => t.due && t.due < td);
-  if (fb === 'today') queue = queue.filter((t) => t.due === td);
-  if (fb === 'week') queue = queue.filter((t) => t.due && t.due >= td && t.due <= addDays(td, 7));
-  // v6: os rituais dos próximos 14 dias entram na fila, em azul (azul = ritual/destaque), na ordem da data
-  const rits = (S.core.rituals || []).map((r) => ({ r, s: R.ritualStatus(r, td) })).filter((x) => x.s.next && x.s.left <= 14 && (!q || x.r.name.toLowerCase().includes(q)) && (fb !== 'late' || x.s.left < 0) && (fb !== 'today' || x.s.left === 0) && (fb !== 'week' || x.s.left <= 7));
-  const rows = [...queue.slice(0, 80).map((t) => ({ t, k: t.due || '9999' })), ...rits.map((x) => ({ ...x, k: x.s.next }))].sort((a, b) => a.k.localeCompare(b.k));
   return `<div class="page-actions"><button class="btn pri" data-act="distribute">📅 DISTRIBUIR PRAZOS</button><button class="btn" data-act="plan-change">🔀 MUDANÇA DE PLANOS</button><button class="btn" data-act="plan-tomorrow">🌙 PLANEJAR AMANHÃ</button></div> <!-- v7.7: os botões vêm antes dos quadrinhos -->
     <section class="vitrine filtro-v ${isCollapsed('c:agenda:filtro') ? 'shut' : ''}" id="filtro-v" data-v="filtro"><header class="vit-h" data-act="collapse" data-k="c:agenda:filtro" title="Toque pra recolher ou abrir o FILTRO" style="--img:url('${new URL(`assets/topo/filtro-${lightNow() === 'noite' ? 'noite' : 'dia'}.webp`, document.baseURI).href}')"><div><h2><span class="chev">${isCollapsed('c:agenda:filtro') ? '▸' : '▾'}</span> 🔍 FILTRO</h2><p>Tudo em aberto, numa tabela. Toque num quadrinho pra filtrar, no cabeçalho pra ordenar, na linha pra abrir.</p></div></header>
       ${isCollapsed('c:agenda:filtro') ? '' : `<div class="vit-b">${filtroBody(ui)}</div>`}</section>
@@ -82,3 +72,10 @@ function dayStrip() {
     }).join('')}</div></div>`;
 }
 
+
+/** a janela de um dia da faixa (o que vence, blocos e rituais) */
+export function extendAgenda(ACTIONS) {
+  Object.assign(ACTIONS, {
+    'ag-day': (d) => { const list = R.openTasks(S).filter((t) => t.due === d.d), pg = window.__pragaDays?.[d.d]; openModal(`<h2>${fmtDM(d.d)}</h2>${pg?.length && d.d >= today() && d.d <= addDays(today(), 3) ? `<p class="pg-coming" style="display:block;border-radius:8px;padding:6px 10px;margin:0 0 10px">🪰 O TREM chega aqui: se ninguém fizer até a véspera, neste dia vira TREM TRAPAIADO: ${esc(pg.slice(0, 6).join(' · '))}</p>` : ''}<div class="list">${((rits, blks) => `${blks.map((b) => `<div class="li" data-color="${b.color || ''}"><div class="lt" data-act="jump-block" data-id="${b.id}" style="cursor:var(--cur-hand,pointer)">◆ ${esc(R.blockName(b))}<small>prazo final do bloco</small></div></div>`).join('')}${rits.map((r) => `<div class="li rit"><div class="lt" data-act="jump-rit" data-id="${r.id}" style="cursor:var(--cur-hand,pointer)">🔁 ${esc(r.name)}<small>ritual</small></div></div>`).join('')}`)(R.ritualDates(S, d.d, 1)[d.d] || [], S.quests.blocks.filter((b) => b.st !== 'done' && b.due === d.d))}${list.map((t) => `<div class="li" data-list="${R.listOf(t)}"><div class="lt" data-act="jump" data-id="${t.id}" style="cursor:var(--cur-hand,pointer)">${esc(t.text)}<small>${esc(t.block ? R.blockName(R.findBlock(S, t.block)) : R.areaName(t.area))}</small></div><span class="chip xp">${R.taskXp(S, t).xp}</span></div>`).join('') || (R.ritualDates(S, d.d, 1)[d.d] || S.quests.blocks.some((b) => b.st !== 'done' && b.due === d.d) ? '' : '<div class="empty">nada vence nesse dia.</div>')}</div><div class="actions"><button class="btn" data-close>FECHAR</button></div>`); },
+  });
+}

@@ -416,3 +416,29 @@ const mineiroize = (t) => t.replace(/\bprimo\b/g, 'sô').replace(/^Bom dia/, 'B�
   for (const [k, v] of Object.entries(CAIPIRA)) BANK[k] = (BANK[k] || []).concat(v);
   BANK.dia = BANK.dia.map((d) => d.map(([e, t]) => [e, mineiroize(t)]));
 })();
+
+// ───── as falas do PRIMO com a Praga (moravam no praga.js) ─────
+// v7.3: o PRIMO é destemido. Com a Praga ele fica PARANOICO (desconfiado, olhando de lado). Medo de verdade só na PRAGA.
+export const LINES = [
+  'Hm. Tem um trem trapaiado rondando a casa. Eu tô de olho, sô.',
+  'Ouvi um uivo longe. Essa atrasada não me engana não.',
+  'Segue a mosca, primo. Onde tem mosca, tem coisa podre.',
+  'Não tô com medo não. Só tô olhando de lado. Bem de lado.',
+  'Esse trem tá soltando chorume… um banho de sal grosso resolve.',
+  'O vento tá esquisito. Resolve, remarca ou larga, mas não deixa ela aí.',
+  'Vi uma sombra de orelha pontuda no mato. O GUARANÁ tá emburrado. Hm.',
+  'Que trem é esse, sô? Bora resolver antes que apodreça.',
+];
+export const LINES_NOITE = [
+  'Primo… a noite ficou vermelha. Agora eu tô com medo de verdade.',
+  'Três uivos nos morros. Segura a BRASINHA, que eu seguro a porta.',
+  'É a PRAGA! Banho de sal grosso, primo, AGORA!',
+  'Ninguém solta a mão de ninguém. Fica atrás de mim, pequena.',
+];
+/** a fala do PRIMO quando tem coisa na fase 2+ da Praga (ou nada) */
+export function pragaLine() {
+  const pg = R.praga(S);
+  if (pg.phase < 2) return null;
+  const L = pg.noite ? LINES_NOITE : LINES;
+  return `${L[Math.floor(Date.now() / 60e3) % L.length]} (${pg.worst.text.slice(0, 40)})`;
+}

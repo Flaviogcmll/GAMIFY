@@ -69,4 +69,3 @@ export function rotinaBody(ui) {
       <div class="card c6" data-gk="rot-ctrl"><header><h2 title="O que manter sob controle">Controle</h2></header>${chips(r.controle, 'controle')}</div></div>`;
 }
 
-export const viewRotina = rotinaBody;

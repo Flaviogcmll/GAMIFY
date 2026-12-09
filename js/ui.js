@@ -1,6 +1,7 @@
 // COMPONENTES DE TELA: janela (modal), pergunta sim/não, avisos e pedaços de HTML reaproveitados.
 import { esc, fmtDM, diffDays, today, fmtN } from './util.js';
 import * as R from './rules.js';
+import * as A from './actions.js';
 import { S } from './store.js';
 import { moscasHtml, quedaHtml, moscaMortaHtml } from './moscas.js';
 
@@ -165,10 +166,6 @@ function miniProg(t) {
   return ` <span class="mini-prog" title="passos deste mini-boss"><i style="width:${Math.round((done / kids.length) * 100)}%"></i><b>${done}/${kids.length}</b></span>`;
 }
 export const segBar = (pct, cls = '') => `<div class="seg-bar ${cls}"><i style="width:${Math.max(0, Math.min(100, pct * 100)).toFixed(1)}%"></i></div>`;
-export const pbar = (label, value, goal, extra = '') => {
-  const ok = value >= goal;
-  return `<div class="bar-row"><span>${label}</span><b class="num ${ok ? 'good' : ''}" style="font-size:8px">${ok ? '✓ ' : ''}${fmtN(Math.min(value, goal))}/${fmtN(goal)}${extra}</b>${segBar(value / goal, ok ? 'good sm' : 'sm')}</div>`;
-};
 
 export function statusChips(st, alerts = []) {
   const chips = [];
@@ -245,3 +242,6 @@ let hovT = 0;
 addEventListener('pointerover', (e) => { if (e.pointerType !== 'mouse') return; const el = e.target.closest?.('[data-full]'); clearTimeout(hovT); if (!el) { if (fullEl) hideFull(); return; } if (el !== fullEl) hovT = setTimeout(() => showFull(el), 350); });
 addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') { hideFull(); return; } const el = e.target.closest?.('[data-full]'); if (el) showFull(el, 2600); else hideFull(); }, true);
 addEventListener('scroll', () => { if (fullEl) hideFull(); }, { passive: true, capture: true });
+
+/** botões de marcador (🐸 ⭐ ⚡ 🛡 💰) que ligam e desligam na hora (anotar rápido, ORGANIZAR, PLANEJAR AMANHÃ) */
+export const markBtns = (t, ks = ['prio', 'star', 'quick', 'home', 'money']) => `<span class="mk-btns">${ks.map((k) => `<button type="button" class="mk ${A.hasMark(t, k) ? 'on' : ''}" data-act="mark" data-id="${t.id}" data-k="${k}" title="${esc(A.MARKS[k])}">${A.MARKS[k].split(' ')[0]}</button>`).join('')}</span>`;

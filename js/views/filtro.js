@@ -49,4 +49,3 @@ export function filtroBody(ui) {
         <td class="${r.left != null && r.left < 0 ? 'bad' : ''}">${r.left ?? ''}</td><td>${esc(r.bucket)}</td><td>${r.status === 'ABERTA' ? esc(r.status) : `<span class="chip ${r.status === '▶ FAZENDO' ? 'doing' : 'wait'}">${esc(r.status)}</span>`}</td><td>${esc(r.who || '')}</td><td>${esc(r.type)}</td><td>${SQ[r.color] || ''}</td><td>${r.marks}</td><td class="gold">${r.xp || ''}</td></tr>`).join('') || `<tr><td colspan="${COLS.length}" class="empty">nada com esse filtro.</td></tr>`}</tbody></table></div>`;
 }
 
-export const viewFiltro = (ui) => filtroBody(ui);

@@ -11,12 +11,11 @@ import { openModal, closeModal, toast, segBar } from './ui.js';
 import { sfx } from './audio.js';
 import { confetti } from './fx.js';
 import { drawPortrait, drawMascot, PW, PH } from './pdraw.js';
-import { pragaLine } from './praga.js';
 import { walkPos, artOn, drawPortraitNew, drawFace, drawMascotNew, sceneUrl } from './pnew.js';
-import { primoLine, lastExpr, bankSize } from './falas.js';
+import { primoLine, lastExpr, bankSize, pragaLine } from './falas.js';
 import { GROUPS, saberCount } from './saber.js';
 import * as PS from './pstate.js';
-import { say, bond } from './v35.js';
+import { say, bond } from './voz.js';
 import { openClaude, claudeCount } from './claude.js';
 
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } } };
@@ -341,7 +340,7 @@ export function primoHead() {
       <div class="meta pstat">${status}${st.left ? ` · <span data-countdown="${Date.now() + st.left}">${mmss(st.left)}</span>` : ''}</div></div></div>`;
 }
 export function primoCard() {
-  const c = R.companion(S), n = claudeCount();
+  const c = R.companion(S);
   return `<div class="card comp-card"><header><h2>${esc(c.name)}</h2><span class="row" style="gap:6px;flex-wrap:nowrap">${hearts()}<button class="icon-btn" data-act="comp-rename" title="Nome" aria-label="Renomear">✎</button></span></header>${body(false, true)}</div>`; // v8.5: a imagem e a fala moram no primoHead void n; // v6.3: o PRIMO voltou pro cantinho dele (pedido do dono)
 }
 export function openPrimoHub() {
@@ -370,12 +369,13 @@ function openDiary() {
     <div class="actions"><button class="btn pri" data-close>FECHAR</button></div>`, { wide: true });
 }
 
-export function extendPrimo(ACTIONS) {
+export function extendPrimo(ACTIONS, FORMS) {
+  FORMS['comp-rename'] = (f) => { A.renameCompanion(f.n.value); closeModal(); };
   Object.assign(ACTIONS, {
-    claude: () => openClaude(),
+    'comp-poke': () => { if (R.neuroOn(S, 'ciencia') && Math.random() < 0.3) import('./ciencia.js').then((m) => import('./vila.js').then((v) => v.bark('primo', 2, m.lembrete(), true))); else primoReact('carinho'); }, // v10.2: às vezes, tocar no PRIMO = ele relembra uma da CIÊNCIA
+    'comp-rename': () => openModal(`<form data-form="comp-rename"><h2>nome do companheiro</h2><input class="inp" name="n" value="${esc(R.companion(S).name)}" maxlength="12" autofocus aria-label="Nome"><div class="actions"><button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">SALVAR</button></div></form>`),
     'claude-ok': (d) => { const r = A.claudeApprove(d.id); if (r?.error) toast(esc(r.error), 'bad'); else sfx('upgrade'); closeModal(); setTimeout(openClaude, 60); },
     'claude-no': (d) => { A.claudeReject(d.id); closeModal(); setTimeout(openClaude, 60); },
-    'primo-prosa': () => { const r = Math.random(); primoReact(r < 0.6 ? 'piada' : r < 0.82 ? 'ditado' : 'causo'); sfx('tab'); },
     saber: (d) => { primoReact('saber', { group: d.g || 'all' }); if (!document.querySelector('.modal')) openSaber(d.g || 'all'); },
     'saber-go': (d) => { closeModal(); setTimeout(() => { openSaber(d.g); }, 30); },
     diary: () => openDiary(),

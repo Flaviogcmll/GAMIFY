@@ -1,4 +1,7 @@
 // v10.12 (pedido do dono: "tô enjoado do app, quero um hit de dopamina de novidades"):
+import { confetti } from './fx.js';
+import { fmtN, fmtDM } from './util.js';
+
 // 🎆 COMBO = concluir uma atrás da outra sobe o combo (x2, x3, x5…): número grande, tremidinha, fogos e som subindo.
 // 🃏 ÁLBUM DO ELENCO = às vezes concluir solta uma figurinha (cada pose de cada morador). As regras moram em rules.js
 // (R.comboNow, R.stickerRoll, R.album) e as mudanças em actions.js (comboStep, stickerDrop, dentro do toggleDone).
@@ -95,4 +98,14 @@ export function stickerZoom(id) {
     <h2>${esc(NOMES[nome] || nome)} <small class="meta">${pose}/${pg?.[1] || '?'}</small></h2>
     <p class="meta">${g.shiny ? '✨ BRILHANTE' : rare ? '💎 RARA' : 'COMUM'}${g.n > 1 ? ` · você tem ${g.n} (${g.n - 1} repetida${g.n > 2 ? 's' : ''})` : ''}${first?.d ? ` · primeira em ${first.d.slice(8, 10)}/${first.d.slice(5, 7)}` : ''}</p>
     <div class="actions" style="justify-content:center"><button class="btn pri" data-close>FECHAR</button></div></div>`);
+}
+
+/** carta do capítulo: a cerimônia de fim de temporada */
+export function chapterCard(ch) {
+  const st = ch.stats || {};
+  confetti(120); sfx('level');
+  openModal(`<div class="levelup"><div class="px muted" style="font-size:9px">FIM DO CAPÍTULO ${esc(ch.n)}</div><h2 style="margin:12px 0">📖 ${esc(ch.title)}</h2><p class="muted">${esc(ch.mission)}</p>
+    <div class="stats" style="margin-top:14px"><div class="stat"><small>XP</small><b class="acc">${fmtN(st.xp || 0)}</b></div><div class="stat"><small>Tarefas</small><b>${st.tasks || 0}</b><span>${st.onTime || 0} no prazo</span></div>
+    <div class="stat"><small>Hábitos</small><b>${st.habits || 0}</b></div><div class="stat"><small>Gold</small><b class="gold">${fmtN(st.gold || 0)}</b></div></div>
+    <p>${fmtDM(ch.start)} → ${fmtDM(ch.end)} · ${esc(R.companion(S).name)} chegou ao nível ${st.level}. Um novo capítulo começa agora.</p><div class="actions" style="justify-content:center"><button class="btn pri" data-close>VIRAR A PÁGINA</button></div></div>`);
 }

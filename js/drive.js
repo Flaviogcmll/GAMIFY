@@ -93,7 +93,6 @@ function pill(st, extra = '') {
 export async function driveSync({ interactive = true, render = () => {} } = {}) {
   if (busy || backendKind() !== 'local') return;
   busy = true;
-  if (interactive) warned = false;
   const quiet = interactive === 'gesture'; // v10: reconexão pelo 1º toque: sem avisos de "já está igual"
   pill('sync');
   let ok = false;
@@ -119,7 +118,7 @@ export async function driveSync({ interactive = true, render = () => {} } = {}) 
     if (interactive && !quiet) { sfx('error'); toast('☁ ' + esc(e.message || 'Não deu certo'), 'bad'); }
   } finally { busy = false; if (ok) { ls.set('gamify-ui:gsync-at', String(Date.now())); pill('ok'); } }
 }
-let warned = false, soonT = 0;
+let soonT = 0;
 /** v8.3: depois de cada mudança, manda pro Drive (20 s depois da última, pra juntar várias). Antes só mandava ao abrir e ao sair da aba,
  *  e no celular o "ao sair" quase nunca rodava (o navegador congela a aba): o que foi feito no celular não chegava no PC. */
 export function driveSoon(render) {
@@ -131,7 +130,7 @@ export function driveCard() {
   if (backendKind() !== 'local') return '';
   const id = clientId(), on = ls.get('gamify-ui:gdrive') === '1';
   return `<div class="card c12" data-gk="drive"><header><h2>☁ Google Drive · sincronizar celular e PC</h2><span class="meta">${on ? 'conectado' + (account() ? ' · ' + esc(account()) : '') : id ? 'pronto pra entrar' : 'falta o ID de acesso'}</span></header>
-    <form data-v4form="drive-id" class="row" autocomplete="off"><input class="inp grow" name="id" value="${esc(id)}" placeholder="ID de acesso do Google (termina com .apps.googleusercontent.com)" aria-label="ID de acesso do Google"><button class="btn sm">SALVAR ID</button></form>
+    <form data-drive="id" class="row" autocomplete="off"><input class="inp grow" name="id" value="${esc(id)}" placeholder="ID de acesso do Google (termina com .apps.googleusercontent.com)" aria-label="ID de acesso do Google"><button class="btn sm">SALVAR ID</button></form>
     <div class="row" style="margin-top:10px"><button class="btn sm pri" data-act="drive-sync" ${id ? '' : 'disabled'}>☁ ${on ? 'SINCRONIZAR AGORA' : 'ENTRAR E SINCRONIZAR'}</button>${account() ? '<button class="btn sm ghost" data-act="drive-account" title="Esquece a conta guardada: na próxima vez o Google pergunta qual usar">TROCAR DE CONTA</button>' : ''}</div>
     <p class="meta" style="margin:8px 0 0">O app só enxerga o próprio arquivo escondido no seu Drive. O ID de acesso é criado uma vez no Google Cloud. O app lembra a conta que você usou, pra não perguntar toda vez.</p></div>`;
 }
@@ -141,7 +140,7 @@ export function extendDrive(ACTIONS, render) {
     'drive-account': () => { ls.del('gamify-ui:gmail'); dropToken(); tc = null; toast('Conta esquecida. Na próxima sincronização o Google pergunta qual usar.'); render(); },
   });
   document.addEventListener('submit', (e) => {
-    const f = e.target.closest?.('form[data-v4form="drive-id"]');
+    const f = e.target.closest?.('form[data-drive="id"]');
     if (!f) return;
     e.preventDefault(); ls.set('gamify-ui:gclient', f.id.value.trim()); toast('ID salvo', 'good'); render();
   });

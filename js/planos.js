@@ -5,7 +5,7 @@ import { S } from './store.js';
 import * as R from './rules.js';
 import * as A from './actions.js';
 import { esc, today, addDays, fmtDM, weekday, DOW, lightNow, diffDays, weekStart } from './util.js';
-import { openModal, closeModal, modalOpen, toast, ritMk, ritSteps, passosHtml } from './ui.js';
+import { openModal, closeModal, modalOpen, toast, ritMk, ritSteps, passosHtml, markBtns } from './ui.js';
 import { sfx } from './audio.js';
 import { vitrine, fig, NOMES, quem, sorte } from './elenco.js';
 import { askDestino } from './organiza.js';
@@ -397,7 +397,6 @@ function onUp(e) {
 
 // ───── 🌙 PLANEJAR AMANHÃ: o que vai pra amanhã, com horário, e o que sobrou de hoje ─────
 /** botõezinhos de marcador (🐸 SAPO, ⭐ CHATA…) que ligam/desligam na hora */
-export const markBtns = (t, ks = ['prio', 'star', 'quick', 'home', 'money']) => `<span class="mk-btns">${ks.map((k) => `<button type="button" class="mk ${A.hasMark(t, k) ? 'on' : ''}" data-act="mark" data-id="${t.id}" data-k="${k}" title="${esc(A.MARKS[k])}">${A.MARKS[k].split(' ')[0]}</button>`).join('')}</span>`;
 // v9.7/v9.9 REVISÃO DA NOITE SEM CULPA: os SAPOS (🐸 prioridade) de hoje que não saíram ganham "o que travou?" com 4 saídas. Quem se perdoa procrastina menos (Wohl 2010).
 const PERDAO = ['Acontece, sô. Amanhã começa pelo passo pequeno.', 'Não saiu hoje? A gente costura amanhã. Sem drama.', 'Travar é normal. O importante é saber onde travou.'];
 function travouHtml() {
@@ -439,7 +438,6 @@ let pcTab = 'hoje';
 function changeHtml() {
   const td = today(), tm = addDays(td, 1);
   const list = R.openTasks(S).filter((t) => t.st !== 'wait' && t.due && (pcTab === 'hoje' ? t.due <= td : t.due === tm)).sort((a, b) => (a.due || '').localeCompare(b.due || '') || (hourOf(a) || '99').localeCompare(hourOf(b) || '99'));
-  const dot = (t, cor, c) => `<button class="pc-cor ${R.corOf(S, t) === cor ? 'on' : ''}" data-act="pc-cor" data-id="${t.id}" data-cor="${cor}" data-c="${c}" title="${R.COR_NAMES[cor]}"></button>`;
   return `<div class="planos">${quem('rosemia', 2, sorte(['Mudou o plano? Eu já tinha visto isso na bola de cristal.', 'O futuro mudou, menino. Arruma aqui que eu leio de novo.']))}<h2>🔀 mudança de planos</h2>
     <div class="seg" style="margin:6px 0 10px"><button class="${pcTab === 'hoje' ? 'on' : ''}" data-act="pc-tab" data-v="hoje">HOJE ${fmtDM(td)}</button><button class="${pcTab === 'amanha' ? 'on' : ''}" data-act="pc-tab" data-v="amanha">AMANHÃ ${fmtDM(tm)}</button></div>
     <div class="list">${list.map((t) => `<div class="li pc-row"><div class="lt">${esc(clean(t.text))}<small>${t.due < td ? '⏰ atrasada · ' : ''}${esc(R.COR_NAMES[R.corOf(S, t)] || '')}${hourOf(t) ? ' · ' + esc(hourOf(t)) : ''}</small></div>
@@ -489,14 +487,12 @@ export function extendPlanos(ACTIONS, FORMS) {
     // v10.10: ▸ N passos dentro do cartão da tarefa no MEU DIA
     'dia-kids': (d) => { const o = kidsOpen(); o.has(d.id) ? o.delete(d.id) : o.add(d.id); ls.set(KIDS_KEY, JSON.stringify([...o].slice(-60))); sfx('tab'); window.__render?.(); },
     // v10.10 (pedido do dono: "tarefas que levam mais de 1 hora"): ⧉ e depois tocar nas horas = a mesma tarefa aparece em cada uma
-    'dia-rep': (d) => { if (picked === 'rep:' + d.id) { picked = null; toast('✓ Pronto.'); } else { picked = 'rep:' + d.id; toast('⧉ Agora toque nas horas em que ela CONTINUA (toque no ⧉ de novo pra terminar).'); } sfx('tab'); window.__render?.(); },
     'dia-rep-del': (d) => { if (d.rit) { const r = (S.core.rituals || []).find((x) => x.id === d.rit); if (r) A.setRitualHoras(r.id, (r.horas || []).filter((h) => h !== d.h)); sfx('tab'); window.__render?.(); return; } const t = S.quests.tasks.find((x) => x.id === d.id); if (!t) return; A.updateTask(d.id, { horas: (t.horas || []).filter((h) => h !== d.h) }); sfx('tab'); window.__render?.(); },
     'dia-blk-pick': (d) => openBlkPick(d.d),
     'dia-blk-add': (d) => { const b = S.quests.blocks.find((x) => x.id === d.id); if (!b) return; const ds = [...new Set([...(b.dias || []), d.d])].sort(); A.updateBlock(d.id, { dias: ds }); closeModal(); sfx('drop'); toast(`◆ ${esc(R.blockName(b).slice(0, 40))} no dia ${fmtDM(d.d)}. Arraste pra uma hora, se quiser.`); window.__render?.(); },
     'dia-blk-del': (d) => { const b = S.quests.blocks.find((x) => x.id === d.id); if (!b) return; const ds = (b.dias || []).filter((x) => x !== d.d); A.updateBlock(d.id, { dias: ds.length ? ds : undefined, ...(ds.length ? {} : { at: undefined }) }); sfx('tab'); window.__render?.(); },
     'dia-zone': (d) => { if (picked) dropZone(picked, d.z); else toast('Arraste uma tarefa até aqui (no celular: toque na tarefa e depois aqui).'); },
     'hab-set': (d) => { A.setHabit(today(), d.h, d.v); sfx(d.v === 'x' ? 'habit' : 'tab'); const m = document.querySelector('.modal .hab-list'); if (m) { m.outerHTML = habList(); window.__deaccent?.(document.querySelector('.modal')); } },
-    'hab-ask': () => openHabitsAsk(),
     horda: () => openHorda(),
     'horda-do': (d) => hordaDo(d),
     // v10.15: DIA | SEMANA, camadas e abrir um dia da semana
@@ -593,4 +589,4 @@ export function habList() {
       <button class="btn sm ${v === 'x' ? 'good' : ''}" data-act="hab-set" data-h="${h.id}" data-v="x">✓ FIZ</button><button class="btn sm ${v === '-' ? 'pri' : 'ghost'}" data-act="hab-set" data-h="${h.id}" data-v="-">– FOLGA</button>${v ? `<button class="btn sm ghost" data-act="hab-set" data-h="${h.id}" data-v="" title="Desmarcar">↺</button>` : ''}</span></div>`; }).join('')}</div>
     <p class="meta" style="margin:8px 0 0">${falta ? `Faltam ${falta}. Dá pra marcar depois na SOBREVIVÊNCIA.` : '🌟 Todos marcados hoje.'}</p></div>`;
 }
-export function openHabitsAsk() { window.__review?.(); } // v9.9/v10 (pedido do dono): a MESMA janela do ☀ REVISAR do PRIMO, inteira (hábitos de ontem e de hoje, atrasadas…)
+ // v9.9/v10 (pedido do dono): a MESMA janela do ☀ REVISAR do PRIMO, inteira (hábitos de ontem e de hoje, atrasadas…)
