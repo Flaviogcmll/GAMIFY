@@ -1,0 +1,293 @@
+// AÇÕES — BLOCOS, BOSSES e JANELAS: criar, mover, juntar, quebrar a meta, pagamentos, janelas de fábrica.
+import { S } from '../store.js';
+import * as R from '../rules.js';
+import { uid, today, addDays, diffDays, weekStart, fmtDM, esc } from '../util.js';
+import { commit, unArrow, blockTo, fallbackDest, rehomeBlocks } from './nucleo.js';
+import { T, B, maxOrd, container, normalizeMoney, normalizeText, reopenBlock, updateTask, descendants } from './tarefas.js';
+
+// ───────────────────────── MISSÕES DO DIA ─────────────────────────
+
+// ───────────────────────── BLOCOS ─────────────────────────
+/** v9.5: o bloco 📥 AVULSAS de uma janela (onde caem as tarefas soltas). winKey = 'bd' | 'tr' | 'cap' | 'gs' | 'w:<id>'. Cria se não tiver. */
+export const AVULSAS = '📥 AVULSAS';
+export function avulsasBlock(winKey) {
+  const win = winKey.startsWith('w:') ? R.windows(S).find((w) => 'w:' + w.id === winKey) : null, group = win ? win.base : winKey;
+  const found = S.quests.blocks.find((b) => b.title === AVULSAS && b.st !== 'done' && (win ? b.win === win.id : !b.win && b.group === group));
+  if (found) return found.id;
+  return addBlock(group, AVULSAS, win ? { win: win.id } : {})?.block?.id || null;
+}
+/** v9.5: muda uma tarefa (com os passos) pra dentro de um bloco */
+export function moveToBlock(id, blockId) { const t = T(id); if (!t || !B(blockId)) return; const r = updateTask(id, { block: blockId }); delete t.cat; if (!r?.error) commit(['quests'], () => { for (const k of descendants(t)) k.block = blockId; }, { noUndo: true }); return r; } // v9.9: os passos ↳ vão junto (v10.11: os passos dos passos também)
+export function addBlock(group, title, extra = {}) {
+  title = normalizeMoney(String(title || '').trim());
+  if (!title) return null;
+  return commit(['quests'], () => {
+    const b = { id: uid('k'), group, title, color: extra.color || (group === 'tr' ? 'yellow' : 'green'), st: '', due: extra.due || null, created: today(), ord: maxOrd() + 1 };
+    if (extra.win) b.win = extra.win; // bloco criado dentro de uma janela sua
+    S.quests.blocks.push(b);
+    return { block: b };
+  });
+}
+/** v10.2 (pedido do dono): QUEBRAR A META COM O PRIMO. Num commit só (um ↩ desfaz tudo):
+ *  pronto = "pronto quando…" (fica no bloco) · marcos = [{ text, due, from? }] (⚔; `from` = subtarefa que já existia e vira marco)
+ *  passos = [{ text, due, at, from? }] do 1º marco (o 1º com dia e hora) · e um passo já feito ("meta quebrada": começar com um pedaço andado) */
+export function breakGoal(blockId, { pronto = '', why = '', marcos = [], passos = [] }) {
+  const b = B(blockId);
+  if (!b) return { error: 'Bloco não encontrado.' };
+  marcos = marcos.filter((m) => String(m.text || '').trim() || m.from);
+  if (!marcos.length) return { error: 'Escreva pelo menos um marco.' };
+  return commit(['quests'], () => {
+    const td = today();
+    if (b.st === 'done') reopenBlock(b);
+    if (pronto.trim()) b.pronto = pronto.trim().slice(0, 200);
+    if (why.trim()) b.why = why.trim().slice(0, 200); // v10.3: o motivo (o PRIMO lembra dele)
+    let ord = maxOrd() + 1;
+    const ids = marcos.map((m) => {
+      let t = m.from && T(m.from);
+      const txt = normalizeText(String(m.text || '').trim().replace(/^\s*(⚔|↳|>)\s*/, ''));
+      if (t) { t.text = '⚔ ' + (txt || t.text.replace(/^\s*(⚔|↳|>)\s*/, '')); delete t.parent; t.block = b.id; t.area = 'block'; }
+      else { t = { id: uid('t'), area: 'block', block: b.id, text: '⚔ ' + txt, st: '', created: td, ord: ord++ }; S.quests.tasks.push(t); }
+      if (m.due) { if (t.due !== m.due) t.dueSet = td; t.due = m.due; }
+      if (m.from) { t.ord = ord++; S.quests.tasks.filter((x) => x.parent === t.id).sort((a, z) => a.ord - z.ord).forEach((x) => { x.ord = ord++; }); } // os marcos ficam na ordem da janela (os passos dele vão junto)
+      return t.id;
+    });
+    const first = T(ids[0]);
+    // os passos ficam logo depois do 1º marco
+    const after = S.quests.tasks.filter((x) => x.parent === first.id).reduce((a, x) => Math.max(a, x.ord), first.ord);
+    const next = S.quests.tasks.filter((x) => x.block === b.id && x.ord > after && x.parent !== first.id).reduce((a, x) => Math.min(a, x.ord), after + 1);
+    const list = [{ text: 'quebrar a meta com o PRIMO', done: true }, ...passos.filter((p) => String(p.text || '').trim() || p.from)];
+    const step = (next - after) / (list.length + 1);
+    list.forEach((p, i) => {
+      let t = p.from && T(p.from);
+      const txt = normalizeText(String(p.text || '').trim().replace(/^\s*(⚔|↳|>)\s*/, ''));
+      if (!t) { t = { id: uid('t'), area: 'block', block: b.id, text: '', st: '', created: td }; S.quests.tasks.push(t); }
+      t.text = '↳ ' + (txt || t.text.replace(/^\s*(⚔|↳|>)\s*/, '')); t.parent = first.id; t.block = b.id; t.area = 'block'; t.ord = after + step * (i + 1);
+      if (p.done) { t.st = 'done'; t.doneAt = td; t.xp = 4; t.quebra = true; }
+      if (p.due) { if (t.due !== p.due) t.dueSet = td; t.due = p.due; }
+      if (p.at) t.at = p.at;
+    });
+    return { feedback: { quebrou: { block: b, marcos: ids.length } } };
+  });
+}
+export function deleteBlock(id) {
+  return commit(['quests'], () => {
+    S.quests.blocks = S.quests.blocks.filter((b) => b.id !== id);
+    S.quests.tasks = S.quests.tasks.filter((t) => t.block !== id);
+  });
+}
+/** v8.8 (pedido do dono): um bloco vira SUBTAREFA de outro bloco. O título vira uma tarefa lá dentro (mesmo prazo e cor),
+ *  e as tarefas dele viram passos ↳ dela (as feitas vão junto, pro histórico). A tarefa-mãe dele nas MISSÕES sai. */
+export function mergeBlockInto(srcId, dstId) {
+  const src = B(srcId), dst = B(dstId);
+  if (!src || !dst || src.id === dst.id || src.group === 'bs' || dst.st === 'done') return { error: 'Não dá pra juntar esses dois blocos.' };
+  return commit(['quests'], () => {
+    let ord = Math.max(0, ...S.quests.tasks.filter((t) => t.block === dst.id).map((t) => t.ord || 0)) + 1;
+    const head = { id: uid('t'), area: 'block', block: dst.id, text: normalizeText(src.title.replace(/\s*\(\d+\s*XP\)/i, '')), st: src.st === 'done' ? 'done' : '', due: src.due || null, created: src.created || today(), ord: ord++, ...(src.color && src.color !== dst.color ? { color: src.color } : {}) };
+    if (dst.due && head.due && head.due > dst.due) head.due = dst.due; // a subtarefa não passa do prazo do bloco
+    S.quests.tasks.push(head);
+    for (const t of S.quests.tasks.filter((x) => x.block === src.id).sort((a, b) => (a.ord || 0) - (b.ord || 0))) {
+      t.block = dst.id; t.parent = head.id; t.ord = ord++;
+      if (!/^\s*(↳|>)/.test(t.text)) t.text = '↳ ' + t.text;
+      if (dst.due && t.due && t.due > dst.due) t.due = dst.due;
+    }
+    S.quests.blocks = S.quests.blocks.filter((b) => b.id !== src.id);
+    return { msg: `↘ "${src.title}" virou subtarefa de "${dst.title}".` };
+  }, { label: 'juntar blocos' });
+}
+/** v10.11 (pedido do dono): o passo deixa de ser passo. Sobe um nível (vira passo da avó, se tiver) ou vira tarefa normal do bloco. Os passos DELE vão junto. */
+export function unnestTask(id) {
+  const t = T(id); if (!t?.parent) return { error: 'Ela já é uma tarefa normal.' };
+  return commit(['quests'], () => {
+    const gp = T(t.parent)?.parent;
+    if (gp && T(gp)) t.parent = gp; else { delete t.parent; unArrow(t); }
+  });
+}
+export function nestTask(id, parentId) {
+  const t = T(id), p = T(parentId);
+  if (!t || !p || t.id === p.id || !p.block) return { error: 'Não dá pra fazer isso aqui.' };
+  if (descendants(t).some((x) => x.id === p.id)) return { error: 'Uma tarefa não vira passo de um passo dela mesma.' };
+  const dad = p; // v10.2: passo pode ter passo (sem limite)
+  return commit(['quests'], () => {
+    const kids = descendants(t);
+    const fam = [dad, ...descendants(dad)].filter((x) => x.id !== t.id && !kids.includes(x));
+    const last = fam[fam.length - 1], next = container(last).sort((a, b) => a.ord - b.ord).find((x) => x.ord > last.ord && !kids.includes(x) && x.id !== t.id);
+    const step = ((next?.ord ?? last.ord + 1) - last.ord) / (kids.length + 2);
+    t.parent = dad.id;
+    [t, ...kids].forEach((x, i) => {
+      x.block = dad.block; x.area = 'block'; x.ord = last.ord + step * (i + 1);
+      if (!/^\s*(↳|>)/.test(x.text)) x.text = '↳ ' + x.text.replace(/^\s*⚔\s*/, '');
+    });
+    return { msg: `↳ "${t.text.replace(/^↳\s*/, '').slice(0, 40)}" virou passo de "${dad.text.replace(/^↳\s*/, '').slice(0, 40)}".` };
+  }, { label: 'virar passo' });
+}
+/** cria um bloco 🎯 com mini-bosses ⚔ e passos ↳ (usado pela IA e pelo modelo de meta) */
+export function addGoalBlock(title, minis) {
+  return commit(['quests'], () => {
+    let ord = maxOrd() + 1;
+    const b = { id: uid('k'), group: 'bd', title: '🎯 ' + title.replace(/^🎯\s*/, ''), color: 'green', st: '', due: null, created: today(), ord: ord++ };
+    S.quests.blocks.push(b);
+    for (const m of minis) {
+      const mt = { id: uid('t'), area: 'block', block: b.id, text: `⚔ ${m.text.replace(/^⚔\s*/, '')} (${m.xp || 30}XP)`, st: '', due: null, created: today(), ord: ord++ };
+      S.quests.tasks.push(mt);
+      for (const st of m.steps || []) S.quests.tasks.push({ id: uid('t'), area: 'block', block: b.id, parent: mt.id, text: '↳ ' + st.replace(/^↳\s*/, ''), st: '', due: null, created: today(), ord: ord++ });
+    }
+    return { block: b };
+  });
+}
+export function pushTask(it) {
+  const text = normalizeText(it.text);
+  if (!text) return null;
+  const t = { id: uid('t'), area: it.block ? 'block' : 'sem', ...(it.block ? { block: it.block } : {}), text, st: '', due: it.due || (it.block ? null : R.dueForList(R.AREA_FROM_OLD[it.area] || it.area || 'hoje', today())), created: today(), ord: maxOrd() + 1 };
+  S.quests.tasks.push(t);
+  return t;
+}
+export function pushBoss(text, xp) {
+  const blk = { id: uid('k'), group: 'bs', title: text.trim().replace(/:\s*[\d.]+\s*XP.*$/i, ''), color: 'red', st: '', due: null, created: today(), ord: maxOrd() + 1 };
+  S.quests.blocks.push(blk);
+  S.quests.bosses.push({ id: uid('b'), text: text.trim(), xp: +xp || R.C.XP_BOSS, st: '', ord: maxOrd() + 1, block: blk.id });
+}
+// ───────────────────────── BOSSES ─────────────────────────
+export function addBoss(text, xp) {
+  if (!text?.trim()) return;
+  return commit(['quests'], () => { pushBoss(text, xp); });
+}
+export function toggleBoss(id, at) {
+  const b = S.quests.bosses.find((x) => x.id === id);
+  if (!b) return;
+  return commit(['quests'], () => {
+    if (b.st === 'done') { b.st = ''; delete b.doneAt; return; }
+    b.st = 'done';
+    b.doneAt = today();
+    return { feedback: { boss: b } };
+  }, { at });
+}
+export function updateBoss(id, patch) {
+  const b = S.quests.bosses.find((x) => x.id === id);
+  if (b) commit(['quests'], () => Object.assign(b, patch));
+}
+export function deleteBoss(id) {
+  commit(['quests'], () => {
+    const boss = S.quests.bosses.find((x) => x.id === id), blk = boss?.block && B(boss.block);
+    if (blk?.group === 'bs') { S.quests.blocks = S.quests.blocks.filter((x) => x !== blk); S.quests.tasks = S.quests.tasks.filter((t) => t.block !== blk.id); }
+    S.quests.bosses = S.quests.bosses.filter((x) => x.id !== id);
+  });
+}
+/** 🔗 manda uma tarefa da lista pro BREAKDOWN: vira um bloco ligado; concluir o bloco conclui a tarefa (sem XP em dobro) */
+/** v5.16: `dest` = tipo-base (bd, tr, cap, gs) ou 'w:<id>' de uma janela do dono */
+/** v9.9 (pedido do dono): uma TAREFA vira um BLOCO novo em qualquer janela (ou um BOSS). Os passos ↳ dela viram as tarefas do bloco;
+ *  o prazo e o AGUARDANDO vão junto. dest = 'bd' | 'tr' | 'cap' | 'gs' | 'w:<id>' | 'boss' */
+export function taskToBlock(id, dest = 'bd') {
+  const t = T(id);
+  if (!t || !R.isOpen(t)) return { error: 'Só dá pra transformar tarefa em aberto.' };
+  const win = String(dest).startsWith('w:') ? R.windows(S).find((w) => 'w:' + w.id === dest) : null, group = dest === 'boss' ? 'bs' : win ? win.base : R.GROUPS[dest] ? dest : 'bd';
+  return commit(['quests'], () => {
+    const title = t.text.replace(/\s*\(\d+\s*XP\)/i, '').replace(/^\s*(↳|>|⚔)\s*/, '').trim();
+    const blk = { id: uid('k'), group, ...(win ? { win: win.id } : {}), title, color: 'green', st: t.st === 'wait' ? 'wait' : '', due: t.due || null, created: today(), ord: maxOrd() + 1 };
+    for (const k of ['star', 'home', 'money', 'goal']) if (t[k]) blk[k] = true; // v10.7: os marcadores vão junto
+    S.quests.blocks.push(blk);
+    for (const k of S.quests.tasks.filter((x) => x.parent === t.id)) { k.block = blk.id; delete k.parent; k.text = k.text.replace(/^\s*(↳|>)\s*/, ''); }
+    S.quests.tasks = S.quests.tasks.filter((x) => x !== t);
+    if (group === 'bs') S.quests.bosses.push({ id: uid('b'), text: title, xp: R.C.XP_BOSS, st: '', ord: maxOrd() + 1, block: blk.id });
+    return { block: blk, msg: `Virou ${group === 'bs' ? 'um BOSS' : 'bloco'} em ${win ? win.name : group === 'bs' ? 'BOSSES' : R.GROUPS[group].short}.` };
+  });
+}
+/** troca o nome de uma lista ou janela (vazio = volta ao padrão) */
+export function setLabel(key, value) {
+  return commit(['core'], () => {
+    S.core.labels ||= {};
+    const v = String(value || '').trim().toUpperCase().slice(0, 24);
+    if (v) S.core.labels[key] = v; else delete S.core.labels[key];
+    R.applyLabels(S);
+  }, { label: 'nome personalizado' });
+}
+/** cria ou edita uma janela sua (uma gaveta de blocos com um tipo-base) */
+export function saveWindow({ id, name, base }) {
+  name = String(name || '').trim().toUpperCase().slice(0, 18);
+  if (!name) return { error: 'Dê um nome pra janela.' };
+  return commit(['core', 'quests'], () => {
+    S.core.windows ||= [];
+    base = R.WINDOW_BASES.includes(base) ? base : 'bd';
+    let w = id && S.core.windows.find((x) => x.id === id);
+    if (w) { w.name = name; if (w.base !== base) { w.base = base; for (const b of S.quests.blocks) if (b.win === w.id) b.group = base; } }
+    else { w = { id: uid('w'), name, base }; S.core.windows.push(w); }
+    return { window: w };
+  }, { label: 'janela' });
+}
+/** apaga a janela: os blocos dela NÃO são apagados, vão pra `dest` (ou pra janela do tipo-base) */
+export function deleteWindow(id, dest) {
+  return commit(['core', 'quests'], () => {
+    S.core.windows = (S.core.windows || []).filter((w) => w.id !== id);
+    for (const b of S.quests.blocks) if (b.win === id) { delete b.win; if (dest !== 'g:' + b.group) blockTo(b, dest); }
+    rehomeBlocks();
+  }, { label: 'janela apagada' });
+}
+/** v10.7 (pedido do dono): apagar também GERAL, TRABALHO, CAPTAÇÕES e GESTÃO (BOSSES nunca). A janela some da barra;
+ * os blocos dela vão pra `dest`. O tipo-base continua existindo por dentro (as regras de XP dependem dele). */
+export function hideGroup(g, dest) {
+  if (!R.WINDOW_BASES.includes(g)) return;
+  if (R.liveGroups(S).length + R.windows(S).length <= 1) return { error: 'Precisa sobrar pelo menos uma janela além dos BOSSES.' };
+  return commit(['core', 'quests'], () => {
+    S.core.hiddenGroups = [...new Set([...(S.core.hiddenGroups || []), g])];
+    dest = dest && dest !== 'g:' + g ? dest : fallbackDest('g:' + g);
+    for (const b of S.quests.blocks) if (!b.win && b.group === g) blockTo(b, dest);
+  }, { label: 'janela apagada' });
+}
+/** traz de volta uma janela de fábrica apagada (vazia; os blocos que saíram ficam onde estão) */
+export function showGroup(g) {
+  return commit(['core'], () => { S.core.hiddenGroups = (S.core.hiddenGroups || []).filter((x) => x !== g); if (!S.core.hiddenGroups.length) delete S.core.hiddenGroups; }, { label: 'janela de volta' });
+}
+/** REVISADO de uma lista do QUESTS (selo de 2 dias) */
+/** REVISADO: você olhou o bloco e está tudo em ordem. Vale 2 dias (é só um selo: não dá XP). */
+export function reviewBlock(id) {
+  const b = B(id);
+  if (!b) return;
+  return commit(['quests'], () => { if (R.reviewed(b)) delete b.rev; else b.rev = Date.now(); });
+}
+/** retirada: você tirou dinheiro do que estava guardado. Fica no histórico com valor negativo e o boss do capítulo recupera essa vida. */
+/** apaga um lançamento do histórico (pra corrigir erro de digitação) */
+/** v10.14 BOSS DA SEMANA: escolhe (ou tira, com id vazio) o bloco da semana */
+export function setWeekBoss(id, ws = weekStart(today())) {
+  return commit(['core'], () => { S.core.wboss ||= {}; if (id) S.core.wboss[ws] = id; else delete S.core.wboss[ws]; for (const k of Object.keys(S.core.wboss)) if (k < addDays(today(), -60)) delete S.core.wboss[k];
+    const b = id && S.quests.blocks.find((x) => x.id === id); return { msg: b ? `👹 Boss da semana: <b>${esc(R.blockName(b))}</b>. As tarefas dele valem x1,5 até domingo.` : 'Boss da semana tirado.' }; });
+}
+/** arrastar bloco: reordena na coluna ou muda de coluna (BREAKDOWN / TRABALHO / CAPTAÇÕES) */
+export function dropBlock(id, { group, before, col, peers }) {
+  const b = B(id);
+  if (!b || !group) return;
+  return commit(['quests'], () => {
+    b.group = group;
+    // v7.0: colunas fixas guardadas no bloco (b.col = 0, 1 ou 2). Quem ainda não tinha, fica na coluna em que aparecia na tela.
+    (peers || []).forEach(([pid, c]) => { const x = B(pid); if (x && x !== b && !Number.isInteger(x.col)) x.col = c; });
+    if (Number.isInteger(col) && col >= 0 && col < 3) b.col = col;
+    const list = S.quests.blocks.filter((x) => x.group === group && x !== b).sort((x, y) => x.ord - y.ord);
+    const i = before ? list.findIndex((x) => x.id === before) : list.length;
+    list.splice(i < 0 ? list.length : i, 0, b);
+    const ords = list.map((x) => x.ord).sort((x, y) => x - y);
+    list.forEach((x, k) => { x.ord = ords[k] ?? (ords[ords.length - 1] || 0) + k + 1; });
+    if (new Set(list.map((x) => x.ord)).size !== list.length) list.forEach((x, k) => { x.ord = (list[0].ord || 0) + k * 0.01; });
+  });
+}
+/** H) pausa o boss até `until` (máx. 14 dias): os prazos das subtarefas andam junto, sem custo */
+export function pauseBoss(id, until) {
+  const b = S.quests.bosses.find((x) => x.id === id), td = today();
+  if (!b || !until || until <= td) return;
+  if (diffDays(td, until) > R.BOSS_PAUSE_MAX) until = addDays(td, R.BOSS_PAUSE_MAX);
+  const days = diffDays(b.pause && b.pause > td ? b.pause : td, until), blk = b.block && B(b.block);
+  return commit(['quests'], () => {
+    if (days > 0 && blk) {
+      for (const t of S.quests.tasks) if (t.block === blk.id && R.isOpen(t) && t.due) t.due = addDays(t.due, days);
+      if (blk.due) blk.due = addDays(blk.due, days);
+    }
+    b.pause = until; b.pausedTo = until;
+    return { feedback: { msg: `⏸ Boss pausado até ${fmtDM(until)}. Os prazos dele andaram ${days} dia(s). Ele volta sozinho.` } };
+  });
+}
+export function resumeBoss(id) {
+  const b = S.quests.bosses.find((x) => x.id === id);
+  if (!b?.pause) return;
+  commit(['quests'], () => { delete b.pause; b.pausedTo = today(); });
+}
+// v9.9 PAGAMENTOS NO BLOCO (pagamentos.js): b.pay = { total?, got: [{ id, d, v }] }
+export function payAdd(bid, v, d = today()) { const b = B(bid); if (!b || !(+v > 0)) return; return commit(['quests'], () => { (b.pay ||= { got: [] }).got ||= []; b.pay.got.push({ id: uid('pg'), d, v: +v }); }); }
+export function payDel(bid, id) { const b = B(bid); if (!b?.pay?.got) return; return commit(['quests'], () => { b.pay.got = b.pay.got.filter((x) => x.id !== id); }); }
+export function payTotal(bid, v) { const b = B(bid); if (!b) return; return commit(['quests'], () => { (b.pay ||= { got: [] }); if (+v > 0) b.pay.total = +v; else delete b.pay.total; }); }
