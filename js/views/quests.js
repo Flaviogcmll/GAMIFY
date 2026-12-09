@@ -240,7 +240,7 @@ export function viewQuests(ui) {
   const ckeys = tab === 'boss' ? S.quests.bosses.map((b) => 'b:' + (b.block || b.id))
     : R.tabBlocks(S, tab).filter(stalledOff(ui)).map((b) => 'b:' + b.id);
   // v6.4: também recolhe MISSÕES DA SEMANA e BOSS DO CAPÍTULO (cartões do topo)
-  ckeys.push(new Date().getDay() === 0 ? 'c:quests:missoes-da-proxima-semana' : 'c:quests:missoes-da-semana'); if (R.chapterBoss(S)) ckeys.push('c:quests:boss-do-capitulo');
+  ckeys.push(new Date().getDay() === 0 ? 'c:quests:missoes-da-proxima-semana' : 'c:quests:missoes-da-semana'); ckeys.push(new Date().getDay() === 0 ? 'c:quests:boss-da-proxima-semana' : 'c:quests:boss-da-semana'); // v10.14: o BOSS DO CAPÍTULO saiu (pedido do dono)
   const qs = qsortOf(ui, tab);
   const allCol = ckeys.length > 0 && ckeys.every(isCollapsed); // v6.1: o botão voltou (pedido do dono); tocar de novo na janela aberta continua sendo o memento mori
   const sem = soltas().length; // v9.5: tarefas sem casa (eram da TODAS): o app pergunta pra onde vão
@@ -280,12 +280,19 @@ function mementoCard(ui) {
       <p class="mm-k">${c.key === 'sono' ? 'Hora de dormir.' : `Já se foi ${Math.round(pct * 100)}% do seu dia acordado. Faltam <b>${h(Math.max(0, awake - gone))}</b> pra dormir.`}</p>
       <p class="mm-l">${MM_LINES[now.getDate() % MM_LINES.length]}</p><p class="meta">toque pra voltar</p></div></div></div>`;
 }
+/** v10.14 BOSS DA SEMANA (pedido do dono: "igual às missões da semana, marco só UM"): no lugar do BOSS DO CAPÍTULO */
+function wbCard(wb, sunday) {
+  const b = wb.b, nm = sunday ? 'próxima semana' : 'semana';
+  return `<div class="card boss-r wboss ${wb.won ? 'won' : ''}"><header><h2>👹 Boss da ${nm}</h2><span class="meta" title="as tarefas dele valem x${String(R.WBOSS_MULT).replace('.', ',')} · fechar o bloco até domingo = +${R.WBOSS_XP} XP e +1 🎟">${b ? `${wb.done}/${wb.items} ` : ''}<button class="btn sm" data-act="wboss-pick">${b ? 'TROCAR' : 'ESCOLHER'}</button></span></header>
+    ${b ? `<button type="button" class="wb-name" data-act="jump-block" data-id="${b.id}" title="Ir até o bloco">${wb.won ? '🏆 ' : '◆ '}${esc(R.blockName(b))}</button>${segBar(wb.won ? 0 : 1 - wb.pct, 'hp')}
+      <p class="meta" style="margin:6px 0 0">${wb.won ? `DERROTADO! +${R.WBOSS_XP} XP e +1 🎟` : `tarefas dele x${String(R.WBOSS_MULT).replace('.', ',')} · fechar o bloco até domingo = +${R.WBOSS_XP} XP e +1 🎟`}</p>`
+    : `<div class="empty">Escolha UM bloco pra derrotar nesta ${nm}. As tarefas dele valem mais.</div>`}</div>`;
+}
 function topStrip() {
-  const sunday = new Date().getDay() === 0, wm = R.weeklyMissions(S, sunday ? addDays(today(), 1) : today()), boss = R.chapterBoss(S);
+  const sunday = new Date().getDay() === 0, wm = R.weeklyMissions(S, sunday ? addDays(today(), 1) : today()), wb = R.weekBoss(S, sunday ? addDays(today(), 1) : today());
   return `<div class="topstrip">
     <div class="card"><header><h2>📌 Missões da ${sunday ? 'próxima semana' : 'semana'}</h2><span class="meta" title="cada uma vale x1,5 · as 3 feitas = +100 XP e +1 🎟">${wm.done}/3 <button class="btn sm" data-act="weekly-pick">ESCOLHER</button></span></header>
       ${wm.tasks.length ? `<ul class="tasks">${wm.tasks.map((t) => taskRow(t, { go: true, sub: t.block ? R.findBlock(S, t.block)?.title : R.areaName(t.area) })).join('')}</ul>` : '<div class="empty">Escolha as 3 pedras grandes da semana. O resto é backlog, sem culpa.</div>'}</div>
-    ${boss ? `<div class="card boss-r"><header><h2>👹 Boss do capítulo</h2><span class="meta">${esc(boss.label)} <span class="row" style="gap:4px;justify-content:flex-end;margin-top:4px"><button class="btn sm pri" data-act="save-money">💰 GUARDEI</button>${boss.got > 0 ? '<button class="btn sm" data-act="take-money" title="Tirei dinheiro do que estava guardado: o boss recupera vida">↩ RETIREI</button>' : ''}</span></span></header>
-      <div class="num" style="font-size:12px">R$ ${fmtN(boss.left)} <span class="meta">de vida</span></div>${segBar(boss.pct, 'hp')}<p class="meta" style="margin:6px 0 0">o que você guarda dá dano · R$ ${fmtN(boss.got)} guardados de R$ ${fmtN(boss.target)}${boss.out ? ` · <span class="bad">R$ ${fmtN(boss.out)} retirados</span>` : ''}${boss.moves.length ? ` · <a href="#" data-act="money-log">histórico (${boss.moves.length})</a>` : ''}</p></div>` : ''}
+    ${wbCard(wb, sunday)}
   </div>`;
 }

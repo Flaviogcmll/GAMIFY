@@ -17,9 +17,9 @@ import { S, status, init, onChange, replaceAll, exportAll } from './store.js';
 
 import * as A from './actions.js';
 import * as R from './rules.js';
-import { esc, today, addDays, weekday, fmtDM, fmtN, uid, DOW, diffDays, lightNow } from './util.js';
+import { esc, today, addDays, weekday, fmtDM, fmtN, uid, DOW, diffDays, lightNow, weekStart } from './util.js';
 
-import { openModal, closeModal, ask, toast, modalOpen, segBar, toggleRitSteps } from './ui.js';
+import { openModal, closeModal, ask, toast, modalOpen, segBar, toggleRitSteps, passosEd, wirePassos } from './ui.js';
 
 import { px } from './icons.js';
 
@@ -509,12 +509,14 @@ function editBlock(id) {
     <label class="lbl">Marcadores <span class="meta">· toque pra ligar</span></label><div class="mkrow">${mkb('prio', !!b.prio, '🐸', 'SAPO', 'O bloco que importa agora: o PRIMO cobra ele primeiro')}${mkb('star', p.star, '⭐', 'CHATO', 'O bloco que você vive adiando')}${mkb('home', p.home, '🛡', 'CASA', 'Casa e família')}${mkb('money', p.money || R.projectValue(b.title) > 0, '$', 'DINHEIRO', 'Mexe com dinheiro: ganha o 💰 PAGAMENTOS (quanto entrou e quanto falta)')}${mkb('goal', p.goal, '🎯', 'META', 'Uma meta grande (vale mais XP)')}</div><p class="meta valor-box" ${p.money || R.projectValue(b.title) > 0 ? '' : 'hidden'} style="margin:6px 0 0">💰 O valor do bloco, o que já entrou e o que falta ficam em <b>💰 PAGAMENTOS</b> (botão aqui embaixo${isMoney(b) ? '' : ', aparece depois de SALVAR'}). Valor de uma tarefa só: ligue o $ na janela dela.</p></div>
     ${b.st !== 'done' ? waitBox(b) : ''}
     ${b.st !== 'done' ? ateField(b, color, 'ele') : ''}
-    ${mais(`${[xpFix && `${xpFix} XP fixo`].filter(Boolean).join(' · ')}`, `
+    ${mais(`${[xpFix && `${xpFix} XP fixo`, b.imgs?.length && `🖼 ${b.imgs.length}`].filter(Boolean).join(' · ')}`, `
   <label class="lbl">XP <span class="meta">· quanto vale FECHAR o bloco (AUTO = pelo tipo da janela)</span></label><div class="pills xpset">${[['', 'AUTO'], [50, '50'], [100, '100'], [200, '200'], [300, '300'], [500, '500']].map(([v, n]) => `<button type="button" class="pill ${String(xpFix) === String(v) ? 'on' : ''}" data-act="xp-preset" data-v="${v}"><span>${n}</span></button>`).join('')}<input class="inp" type="number" min="1" name="xp" value="${xpFix}" placeholder="outro" aria-label="XP fixo" style="width:76px"></div>
     <label class="lbl" for="b-group">📦 Mudar de lugar <span class="meta">· a janela onde o bloco mora (BOSSES = vira boss)</span></label><select class="inp" id="b-group" name="group">${Object.entries(R.GROUPS).map(([g, i]) => `<option value="${g}" ${b.group === g && !R.winOf(S, b) ? 'selected' : ''}>${i.name}</option>`).join('')}${R.windows(S).map((w) => `<option value="win:${w.id}" ${b.win === w.id ? 'selected' : ''}>▣ ${esc(w.name)}</option>`).join('')}</select>
+    ${imgSection(b)}
     ${b.group !== 'bs' ? `<details class="merge-b"><summary class="meta">↘ virar subtarefa de outro bloco <span class="meta">(ou arraste o bloco pelo ⠿ pra dentro de outro bloco aberto)</span></summary><div class="row" style="margin-top:6px"><select class="inp grow" data-merge-into="${id}" aria-label="Bloco de destino"><option value="">— escolha o bloco —</option>${S.quests.blocks.filter((x) => x.id !== id && x.st !== 'done' && x.group !== 'bs').sort((a, z) => a.title.localeCompare(z.title)).map((x) => `<option value="${x.id}">${esc(x.title)}${R.winOf(S, x) ? ' · ' + esc(R.winOf(S, x).name) : ''}</option>`).join('')}</select></div><p class="meta" style="margin:4px 0 0">O título vira uma tarefa lá dentro e as tarefas daqui viram passos ↳ dela. Dá pra desfazer no ↩.</p></details>` : ''}`)}
     <div class="actions"><div class="left">${isMoney(b) ? `<button type="button" class="btn sm" data-act="pay-open" data-id="${id}" title="Quanto entrou e quanto falta">💰 PAGAMENTOS</button>` : ''}${b.st !== 'done' ? `<button type="button" class="btn sm" data-act="quebrar" data-id="${id}" title="O PRIMO te ajuda a quebrar em marcos ⚔ e no próximo passo">🧩 QUEBRAR</button>` : ''}${b.st !== 'done' ? `<button type="button" class="btn sm" data-act="review-block" data-id="${id}" title="Olhei e está tudo em ordem (2 dias)">👁 ${R.reviewed(b) ? 'REVISADO ✓' : 'REVISAR'}</button>` : ''}<button type="button" class="btn sm goto" data-act="jump-block" data-id="${id}" title="Fecha a janela, vai até ele nas MISSÕES e faz piscar">📍 IR ATÉ</button><button type="button" class="btn sm danger" data-act="del-block" data-id="${id}">APAGAR</button></div>
       <button type="button" class="btn" data-close>FECHAR</button><button class="btn pri">SALVAR</button></div></form>`, { wide: true });
+  fillImgs(); // v10.14 (pedido do dono): imagens também nos blocos
 }
 function distribute() {
   let scope = 'dated';
@@ -554,7 +556,7 @@ function editRitual(id) {
       <div class="rp-dom" style="width:120px"><label class="lbl" for="r-dom">Dias do mês</label><input class="inp" id="r-dom" name="dom" placeholder="5, 15" value="${esc((r.doms || (r.dom ? [r.dom] : [5])).join(', '))}"></div></div>
     <div class="row wd-pick" title="Escolha os dias (vale quando REPETE = DIAS DA SEMANA)">${['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'].map((n, i) => `<label class="btn sm ghost"><input type="checkbox" name="wd" value="${i}" ${r.wd?.includes(i) ? 'checked' : ''}> ${n}</label>`).join('')}</div>
     <label class="lbl" for="r-plan">📅 Vou fazer em <span class="meta">· opcional: o dia que você escolheu (aparece na AGENDA)</span></label><div class="row"><input class="inp" id="r-plan" name="plan" type="date" value="${(id && R.ritualPlan(r)) || ''}" style="width:auto">${[['HOJE', td], ['AMANHÃ', addDays(td, 1)], ['+7', addDays(td, 7)], ['SEM', '']].map(([n, d]) => `<button type="button" class="pill" data-act="set-field" data-name="plan" data-v="${d}"><span>${n}</span></button>`).join('')}</div>
-    <label class="lbl" for="r-steps">🪜 Passos <span class="meta">· opcional, um por linha · zeram toda vez que você faz o ritual</span></label><textarea class="inp" id="r-steps" name="steps" rows="${Math.min(6, Math.max(2, (r.steps?.length || 0) + 1))}" placeholder="ex.: banheiro&#10;cozinha&#10;quarto">${esc((r.steps || []).map((x) => x.text).join('\n'))}</textarea>
+    <label class="lbl">🪜 Passos <span class="meta">· opcional · ＋ PASSO ou Enter abre outro · voltam a ☐ toda vez que você faz o ritual</span></label>${passosEd('steps', (r.steps || []).map((x) => x.text), { max: 15, ph: 'mais um passo', first: 'ex.: banheiro' })}
     <label class="lbl">Marcadores <span class="meta">· toque pra ligar</span></label><div class="mkrow">${mkb('prio', r.prio, '🐸', 'SAPO', 'O ritual que importa: o PRIMO cobra ele primeiro')}${mkb('star', r.star, '⭐', 'CHATO', 'O ritual que você vive adiando')}${mkb('quick', r.quick, '⚡', '15 MIN', 'Rapidinho: menos de 15 minutos')}${mkb('home', r.home, '🛡', 'CASA', 'Casa e família')}${mkb('money', r.money, '$', 'DINHEIRO', 'Mexe com dinheiro')}${mkb('goal', r.goal, '🎯', 'META', 'Faz parte de uma meta grande')}</div></div>
     ${mais(r.notes ? '📝 tem nota' : '', `
     <label class="lbl" for="r-last">Última vez</label><input class="inp" id="r-last" name="last" type="date" value="${r.last || ''}" style="width:auto">
@@ -820,6 +822,17 @@ const ACTIONS = {
   'done-all': async (d) => { const b = S.quests.blocks.find((x) => x.id === d.id), n = S.quests.tasks.filter((t) => t.block === d.id && R.isOpen(t)).length;
     if (b && n && await ask('Concluir tudo?', `Marca as ${n} tarefa(s) abertas de "${b.title}" como feitas (dá pra desfazer com ↩).`, 'CONCLUIR TUDO')) A.doneAll(d.id); },
   'jump-block': (d) => jumpBlock(d.id),
+  'wboss-pick': () => { // v10.14 BOSS DA SEMANA: escolher UM bloco (qualquer janela, BOSSES inclusive)
+    const sunday = new Date().getDay() === 0, ws = weekStart(sunday ? addDays(today(), 1) : today()), cur = S.core.wboss?.[ws];
+    const blocks = S.quests.blocks.filter((b) => b.st !== 'done' && b.color !== 'black').sort((a, b) => (b.id === cur) - (a.id === cur) || (b.group === 'bs') - (a.group === 'bs') || (a.due || '9').localeCompare(b.due || '9'));
+    const win = (b) => R.winOf(S, b)?.name || R.GROUPS[b.group]?.name || '';
+    openModal(`${quem('primo', 2, 'Um só, primo. O que derrubar esse, a semana já valeu.')}<h2>👹 boss da ${sunday ? 'próxima semana' : 'semana'}</h2>
+      <p class="meta">As tarefas dele valem x${String(R.WBOSS_MULT).replace('.', ',')} até domingo. Fechar o bloco na semana = +${R.WBOSS_XP} XP e +1 🎟.</p>
+      <input class="inp" data-v4filter=".wb-list" placeholder="🔍 buscar bloco…" aria-label="Buscar bloco" style="margin-bottom:8px">
+      <div class="list wb-list" style="max-height:52vh;overflow:auto">${blocks.map((b) => { const n = S.quests.tasks.filter((t) => t.block === b.id && R.isOpen(t)).length; return `<button type="button" class="li ${b.id === cur ? 'on' : ''}" data-act="wboss-set" data-id="${b.id}" data-ws="${ws}"><div class="lt">${b.group === 'bs' ? '👹' : '◆'} ${esc(R.blockName(b))}<small>${esc(win(b))} · ${n} em aberto${b.due ? ` · prazo ${fmtDM(b.due)}` : ''}</small></div>${b.id === cur ? '<span class="chip ok">✓</span>' : ''}</button>`; }).join('') || '<div class="empty">nenhum bloco aberto</div>'}</div>
+      <div class="actions">${cur ? `<button type="button" class="btn" data-act="wboss-set" data-id="" data-ws="${ws}">TIRAR</button>` : ''}<button type="button" class="btn pri" data-close>FECHAR</button></div>`, { wide: true });
+  },
+  'wboss-set': (d) => { closeModal(); A.setWeekBoss(d.id, d.ws); sfx(d.id ? 'level' : 'tab'); },
   // v10.11 (pedido do dono): desfazer um passo
   unnest: (d) => { closeModal(); const r = A.unnestTask(d.id); if (r?.error) { toast(esc(r.error), 'bad'); sfx('error'); return; } sfx('drop'); toast('↰ Virou tarefa normal (↩ desfaz).'); },
   // v10.11 (pedido do dono): adiar SEM DATA num botão claro; passa pelo setDue (custo, mosca e 1º passo, igual a qualquer adiamento)
@@ -1039,6 +1052,7 @@ extend4(ACTIONS, () => render());
 extendPrimo(ACTIONS);
 extendDrive(ACTIONS, () => render());
 extendImgs();
+wirePassos(); // v10.14: o editor de passos igual em toda janela
 extendBackup(ACTIONS, () => render());
 extendTrip(ACTIONS);
 extendReview(ACTIONS);

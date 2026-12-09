@@ -118,10 +118,17 @@ export const ritMk = (r) => `${r.prio ? '<i class="tmk" title="SAPO: prioridade"
 const RS_KEY = 'gamify-ui:rit-steps';
 export const ritStepsOpen = () => { try { return new Set(JSON.parse(localStorage.getItem(RS_KEY) || '[]')); } catch { return new Set(); } };
 export function toggleRitSteps(id) { const o = ritStepsOpen(); o.has(id) ? o.delete(id) : o.add(id); try { localStorage.setItem(RS_KEY, JSON.stringify([...o].slice(-40))); } catch { /* */ } }
+/** v10.14 PASSOS IGUAIS EM TUDO: a MESMA lista recolhível de passos (▸ N passos · ☐ texto) na tarefa e no bloco do MEU DIA e no ritual.
+ *  tog = { act, id, what } (o botão de abrir/recolher) · items = [{ ok, check: 'data-…' (atributos do ☐), open: 'data-…' (atributos do nome), hour, text }] */
+export function passosHtml({ open, tog, items, count, cls = '' }) {
+  if (!items.length) return '';
+  return `<span class="dia-kids ${cls} ${open ? 'open' : ''}"><button type="button" class="dia-kt" data-act="${tog.act}" data-id="${tog.id}" title="${open ? 'Recolher' : 'Mostrar'} ${tog.what}">${open ? '▾' : '▸'} ${count || items.length}</button>${open ? items.map((x) => `<span class="dia-k ${x.ok ? 'ok' : ''}"><button type="button" class="dia-kc" ${x.check} aria-label="${x.ok ? 'Desmarcar' : 'Concluir'}" title="${x.ok ? 'Feito (toque pra desmarcar)' : 'Feito!'}">${x.ok ? '☑' : '☐'}</button>${x.open ? `<button type="button" class="dia-kn" ${x.open}>` : '<span class="dia-kn">'}${x.hour ? `<b>${esc(x.hour)}</b> ` : ''}${esc(x.text)}${x.open ? '</button>' : '</span>'}</span>`).join('') : ''}</span>`;
+}
 export function ritSteps(r) {
   if (!r.steps?.length) return '';
-  const sd = new Set(r.sd || []), n = r.steps.filter((x) => sd.has(x.id)).length, op = ritStepsOpen().has(r.id);
-  return `<span class="dia-kids rit-steps ${op ? 'open' : ''}"><button type="button" class="dia-kt" data-act="rit-steps" data-id="${r.id}" title="${op ? 'Recolher' : 'Mostrar'} os passos do ritual">${op ? '▾' : '▸'} ${n}/${r.steps.length} passo${r.steps.length > 1 ? 's' : ''}</button>${op ? r.steps.map((x) => `<span class="dia-k ${sd.has(x.id) ? 'ok' : ''}"><button type="button" class="dia-kc" data-act="rit-step" data-id="${r.id}" data-s="${x.id}" aria-label="${sd.has(x.id) ? 'Desmarcar' : 'Marcar'} passo" title="${sd.has(x.id) ? 'Feito (toque pra desmarcar)' : 'Feito!'}">${sd.has(x.id) ? '☑' : '☐'}</button><span class="dia-kn">${esc(x.text)}</span></span>`).join('') : ''}</span>`;
+  const sd = new Set(r.sd || []), n = r.steps.filter((x) => sd.has(x.id)).length, N = r.steps.length;
+  return passosHtml({ open: ritStepsOpen().has(r.id), cls: 'rit-steps', tog: { act: 'rit-steps', id: r.id, what: 'os passos do ritual' }, count: `${n}/${N} passo${N > 1 ? 's' : ''}`,
+    items: r.steps.map((x) => ({ ok: sd.has(x.id), check: `data-act="rit-step" data-id="${r.id}" data-s="${x.id}"`, text: x.text })) });
 }
 const MK_TIP = { mini: 'mini-boss: vale mais XP', star: 'chata: vale x2', home: 'casa e família', quick: 'menos de 15 min', goal: 'meta' };
 /** uma linha de tarefa: [check] texto [prazo] [xp] — arrastável no PC */
@@ -181,4 +188,38 @@ export function spark(values) {
     <line x1="0" x2="${w}" y1="${h - 6}" y2="${h - 6}" stroke="var(--line)" stroke-width="1"/>
     <polyline points="${line}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke" shape-rendering="crispEdges"/>
     <rect x="${last[0] - 3}" y="${last[1] - 3}" width="6" height="6" fill="var(--accent)"/></svg>`;
+}
+
+/** v10.14 PASSOS IGUAIS EM TUDO (pedido do dono: "passo se usa igual em tudo"): o MESMO editor de passos em toda janela
+ *  (ritual, adiar…): uma linha ↳ por passo, × tira, ＋ PASSO ou Enter abre o próximo. Os passos vão juntos, um por linha,
+ *  no campo escondido `name` (o formulário lê igual a antes). Quem precisa saber da mudança escuta 'change' nesse campo. */
+const passoRow = (v, ph, req) => `<div class="rs-step"><span>↳</span><input class="inp" data-passo maxlength="120" value="${esc(v)}" placeholder="${esc(ph)}"${req ? ' required' : ''} aria-label="Passo"><button type="button" class="rs-x" data-passo-x aria-label="Tirar este passo" title="Tirar este passo">×</button></div>`;
+export function passosEd(name, vals = [], { max = 15, ph = 'mais um passo', first = '', req = false } = {}) {
+  const rows = vals.length ? vals.map((v) => passoRow(v, ph, false)).join('') : passoRow('', first || ph, req);
+  return `<div class="passos-ed" data-max="${max}" data-ph="${esc(ph)}"><div class="rs-steps">${rows}</div><button type="button" class="btn sm ghost rs-add" data-passo-add>＋ PASSO</button><input type="hidden" name="${esc(name)}" value="${esc(vals.join('\n'))}"></div>`;
+}
+let passosOn = false;
+export function wirePassos() {
+  if (passosOn) return; passosOn = true;
+  const edOf = (el) => el.closest?.('.passos-ed');
+  const sync = (ed) => { const hid = ed.querySelector('input[type=hidden]'); hid.value = [...ed.querySelectorAll('[data-passo]')].map((i) => i.value.trim()).filter(Boolean).join('\n'); hid.dispatchEvent(new Event('change', { bubbles: true })); };
+  const add = (ed) => {
+    const box = ed.querySelector('.rs-steps');
+    if (box.children.length >= (+ed.dataset.max || 15)) { toast(`No máximo ${ed.dataset.max} passos.`); return; }
+    box.insertAdjacentHTML('beforeend', passoRow('', ed.dataset.ph || 'mais um passo', false));
+    box.lastElementChild.querySelector('input').focus();
+  };
+  document.addEventListener('input', (e) => { const ed = e.target.matches?.('[data-passo]') && edOf(e.target); if (ed) sync(ed); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || !e.target.matches?.('[data-passo]')) return;
+    e.preventDefault(); const ed = edOf(e.target); if (!e.target.value.trim()) return;
+    const ins = [...ed.querySelectorAll('[data-passo]')], next = ins[ins.indexOf(e.target) + 1];
+    if (next) next.focus(); else add(ed);
+    sync(ed);
+  });
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest?.('[data-passo-add]'), x = e.target.closest?.('[data-passo-x]');
+    if (a) { const ed = edOf(a); add(ed); sync(ed); }
+    if (x) { const ed = edOf(x), row = x.closest('.rs-step'); if (ed.querySelectorAll('.rs-step').length > 1) row.remove(); else row.querySelector('input').value = ''; sync(ed); }
+  });
 }

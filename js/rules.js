@@ -29,7 +29,7 @@ export const RULE_FIELDS = [
   ['Expedições · aceleração', [['X_TASK', 'minutos por tarefa concluída'], ['X_FOCUS', 'minutos por 25 min de foco']]],
   ['Prazos · consequências', [['LATE_DAY', 'XP perdido por dia de atraso (0–1)'], ['LATE_MIN', 'mínimo de XP ao concluir atrasada (0–1)'], ['RESCHED', 'XP da 1ª remarcação (dobra a cada nova)']]],
   ['Economia', [['PRICE_MULT', 'preços da feira (x)'], ['REPEAT_MULT', 'repetir o prêmio no dia (+ por vez)'], ['ACH_MULT', 'conquistas pagam (x)']]],
-  ['Loja', [['MYSTERY', 'baú misterioso'], ['FERREIRO_XP', 'ferreiro (XP por nível)'], ['OFFER', 'oferta do dia (desconto 0–1)'], ['MAX_PER_DAY', 'máx. prazos por dia útil']]],
+  ['Loja', [['MYSTERY', 'baú misterioso'], ['FERREIRO_XP', 'ferreiro (XP por nível)'], ['OFFER', 'oferta do dia (desconto 0–1)'], ['MAX_PER_DAY', 'teto do dia (coisas por dia)']]],
 ];
 const getPath = (o, k) => k.split('.').reduce((a, x) => a?.[x], o);
 function setPath(o, k, v) { const ks = k.split('.'), last = ks.pop(); const t = ks.reduce((a, x) => a[x], o); t[last] = v; }
@@ -540,6 +540,7 @@ export function taskXp(s, t, d = today()) {
   }
   if (p.mini && ev?.type === 'mini') { m *= 2; parts.push('⚔ x2'); }
   if ((s.core?.weekly?.[weekStart(d)] || []).includes(t.id)) { m *= 1.5; parts.push('📌 missão da semana x1,5'); }
+  if (t.block && s.core?.wboss?.[weekStart(d)] === t.block) { m *= WBOSS_MULT; parts.push('👹 boss da semana x1,5'); } // v10.14
   if (d === today()) { const pg = praga(s, d); if (pg.mult < 1 && !pg.list.some((x) => x.id === t.id)) { m *= pg.mult; parts.push(`🐛 TREM TRAPAIADO −${Math.round((1 - pg.mult) * 100)}%`); } }
   const tm = dayStatus(s, d).taskMult;
   if (tm !== 1) { m *= tm; parts.push(`${tm > 1 ? '✨' : '⚠'} status ${tm > 1 ? '+' : ''}${Math.round((tm - 1) * 100)}%`); }
@@ -1264,6 +1265,16 @@ export function weeklyMissions(s, d = today()) {
   const done = tasks.filter((t) => t.st === 'done' || (t.rounds || []).length).length;
   return { ws, ids, tasks, done, complete: tasks.length === 3 && done === 3 };
 }
+/** v10.14 BOSS DA SEMANA (pedido do dono, no lugar do BOSS DO CAPÍTULO): UM bloco (de qualquer janela, BOSSES inclusive) escolhido pra semana.
+ *  As tarefas dele valem x1,5 na semana; fechar o bloco dentro da semana = +WBOSS_XP XP e +1 🎟 (uma vez). core.wboss = { [segunda]: blockId } */
+export const WBOSS_XP = 150, WBOSS_MULT = 1.5;
+export function weekBoss(s, d = today()) {
+  const ws = weekStart(d), id = s.core?.wboss?.[ws], b = id ? (s.quests?.blocks || []).find((x) => x.id === id) : null;
+  if (!b) return { ws, b: null };
+  const items = (s.quests.tasks || []).filter((t) => t.block === b.id && t.st !== 'cancel'), done = items.filter((t) => t.st === 'done').length;
+  const won = b.st === 'done' && !b.canceled && (b.doneAt || '') >= ws;
+  return { ws, b, items: items.length, done, won, pct: items.length ? done / items.length : (won ? 1 : 0) };
+}
 /** o jogo pede descanso: 5 dias fortes seguidos (meta diária) e nenhum descanso nos últimos 5 dias */
 export function restSuggest(s, d = today()) {
   const g = dailyGoal(s, d);
@@ -1373,14 +1384,25 @@ export const RESCHED_LOCK = 3;
 export const reschedLocked = (s, t) => neuroOn(s, 'box') && (t?.rs || 0) >= RESCHED_LOCK;
 
 // F) ATENÇÃO RESIDUAL: HOJE com mais tarefas que o limite (AJUSTES → máx. prazos por dia)
-export function hojeOverflow(s, td = today()) {
-  const max = s.core?.settings?.maxPerDay || C.MAX_PER_DAY;
-  const hoje = openTasks(s).filter((t) => !t.block && t.st !== 'wait' && !t.who && !t.dep && t.due && t.due <= td);
-  if (!neuroOn(s, 'cheio') || hoje.length <= max) return null;
-  const score = (t) => (t.prio ? 400 : 0) + (parse(t).star ? 200 : 0) + (t.st === 'doing' ? 300 : 0) + taskXp(s, t).xp;
-  const movable = hoje.filter((t) => t.due === td && !t.prio && t.st !== 'doing' && !reschedLocked(s, t)).sort((a, b) => score(a) - score(b));
-  return { count: hoje.length, max, suggest: movable.slice(0, hoje.length - max) };
+/** v10.14 TETO DO DIA (pedido do dono: "o app me estressa, muita coisa pra hoje"): quantas coisas cabem num dia (AJUSTES → teto do dia).
+ *  Conta o que é do dia (vence hoje, atrasada ou "trabalhar nela também em" hoje); passo cuja mãe também é do dia não conta à parte.
+ *  Passou do teto: o que sobra pode ir pra AMANHÃ SEM CUSTO (sem mosca). Atrasada não sai de graça. */
+export const tetoOf = (s) => +s?.core?.settings?.maxPerDay || C.MAX_PER_DAY;
+export function hojeCarga(s, td = today()) {
+  const all = openTasks(s).filter((t) => !waiting(s, t) && ((t.due && t.due <= td) || (t.dias || []).includes(td)));
+  const ids = new Set(all.map((t) => t.id));
+  return all.filter((t) => !(t.parent && ids.has(t.parent)));
 }
+export function hojeOverflow(s, td = today()) {
+  const max = tetoOf(s), hoje = hojeCarga(s, td);
+  if (!neuroOn(s, 'cheio') || hoje.length <= max) return null;
+  const score = (t) => (t.prio ? 400 : 0) + (parse(t).star ? 200 : 0) + (t.st === 'doing' ? 300 : 0) + (t.at ? 100 : 0) + taskXp(s, t).xp;
+  const movable = hoje.filter((t) => !(t.due && t.due < td) && t.st !== 'doing').sort((a, b) => score(a) - score(b));
+  return { count: hoje.length, max, extra: hoje.length - max, movable, suggest: movable.filter((t) => !t.prio).slice(0, hoje.length - max) };
+}
+/** v10.14 DIA DE RESPIRO (pedido do dono): 1 vez por semana, tudo de hoje que não é 🐸 SAPO nem ⭐ CHATA vai pra amanhã sem custo */
+export const respiroOk = (s, td = today()) => !(s.core?.respiro || []).some((d) => weekStart(d) === weekStart(td));
+export const respiroList = (s, td = today()) => hojeCarga(s, td).filter((t) => !t.prio && !parse(t).star && t.st !== 'doing');
 
 // ───────────────────────── v5.16: RECOMPENSA (aulas 021, 068, 153) ─────────────────────────
 // Habituação: a mesma recompensa repetida perde o efeito. Item da TAVERNA comprado 4+ vezes em 7 dias ganha um aviso pra variar.
@@ -1421,7 +1443,7 @@ export const ALBUM_PAGES = [['primo', 4], ['brasinha', 5], ['cumpadi', 8], ['eve
 export const ALBUM_ALL = ALBUM_PAGES.flatMap(([n, k]) => Array.from({ length: k }, (_, i) => `${n}:${i + 1}`));
 /** raridade fixa de cada figurinha: a última pose de cada um é RARA; GUARANÁ e LAMBEHOMI são todas raras */
 export const stickerRare = (id) => { const [n, p] = id.split(':'); const k = ALBUM_PAGES.find((x) => x[0] === n)?.[1] || 1; return n === 'guarana' || n === 'lambehomi' || +p === k; };
-export const ALBUM_CHANCE = 0.3, ALBUM_COMBO_ADD = 0.05, ALBUM_DAY_MAX = 6, ALBUM_SHINY = 0.08, ALBUM_PAGE_XP = 30, ALBUM_FULL_XP = 200, ALBUM_SHINY_XP = 5, ALBUM_TRADE = 4;
+export const ALBUM_CHANCE = 0.1, ALBUM_COMBO_ADD = 0.03, ALBUM_DAY_MAX = 2, /* v10.14 ("tô ganhando fácil"): era 0.3/0.05/6 */ ALBUM_SHINY = 0.08, ALBUM_PAGE_XP = 30, ALBUM_FULL_XP = 200, ALBUM_SHINY_XP = 5, ALBUM_TRADE = 4;
 const hash01 = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 100000) / 100000; };
 /** sorteio da figurinha desta tarefa hoje: null = não caiu. combo aumenta a chance. */
 export function stickerRoll(taskId, d, combo = 0) {
@@ -1603,7 +1625,7 @@ export function tremOf(s, t, td = today()) {
   return { k: 'fei', name: 'TREM FEI', boss, moscas: 0, nivel: 1 };
 }
 /** v10.2: na 4ª remarcação a tarefa fica marcada pelo LAMBEHOMI: se ela atrasar, é PRAGA na hora (a BRASINHA corre risco) */
-export const LAMBE_RS = 4;
+export const LAMBE_RS = 5; // v10.14 (pedido do dono): era 4
 /** v9: as moscas de uma tarefa pra tela: n (0, 1, 2, 3 ou 'aur') e a legenda. Tarefa sem prazo, feita ou esperando alguém não tem mosca. */
 export function moscasOf(s, t, td = today()) {
   // v9.5 (pedido do dono): as moscas contam quantas vezes a tarefa foi REMARCADA (1, 2, 3+). A pressa agora é a COR (sai do prazo).
