@@ -235,7 +235,7 @@ let fullEl = null, fullT = 0;
 const cut = (el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 2 || (el.dataset.full || '').replace(/\s+/g, ' ').trim().length > el.textContent.replace(/\s+/g, ' ').trim().length + 1;
 function showFull(el, ms = 0) {
   const txt = el?.dataset?.full; if (!txt || !cut(el)) return;
-  let b = document.getElementById('fulltip'); if (!b) { b = document.createElement('div'); b.id = 'fulltip'; b.setAttribute('role', 'tooltip'); document.body.appendChild(b); }
+  let b = document.getElementById('fulltip'); if (!b) { b = document.createElement('div'); b.id = 'fulltip'; b.className = 'etq'; b.setAttribute('role', 'tooltip'); document.body.appendChild(b); }
   if (fullEl && fullEl !== el) hideFull();
   if (el.title) { el.dataset.ttl = el.title; el.removeAttribute('title'); } // sem o balão nativo por cima
   b.textContent = txt; b.classList.add('on'); fullEl = el;
