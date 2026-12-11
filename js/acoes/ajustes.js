@@ -64,6 +64,10 @@ export function setWeekly(ids, ws = weekStart(today())) {
 export function updateMilestones(list) {
   commit(['core'], () => { S.core.milestones = list.filter(Boolean); });
 }
+/** v10.18 (pedido do dono) ▶ ESTOU RESOLVENDO: a tela vermelha e os sons da Praga somem por R.PRAGA_CALMA_MIN minutos (on = false: volta já) */
+export function pragaResolvendo(on) {
+  return commit(['core'], () => { const pv = (S.core.praga ||= {}); if (on) pv.calma = { until: Date.now() + R.PRAGA_CALMA_MIN * 60e3, n: (pv.calma?.n || 0) + 1 }; else delete pv.calma; }, { noUndo: true });
+}
 export function setNeuro(k, v) {
   commit(['core'], () => { S.core.settings ||= {}; S.core.settings.neuro = { ...(S.core.settings.neuro || {}), [k]: v }; }, { noUndo: true });
 }

@@ -331,6 +331,9 @@ const APP_FEITOS = [
   // v10.14 (o PADRÃO EM TUDO tmxfcxycasfza fica aberto: nesta rodada foram só os passos)
   'tmxfcitci5kku', 'tmxfcx3wrtcoo', 'tmxfczllexycx', 'tmxfdl5ft51vn', 'tmxfdq03af3lo', 'tmxfdqlc6apq7', 'tmxfe4a9swals', 'tmxfe4sz477t4', 'tmxffvohl3nwd',
   'tmxffws6sicdw', 'tmxfhisq3g7uw',
+  // v10.18
+  'tmxhdbj8asrt9', 'tmxhdc3mt6tbu', 'tmxg1rqad81vl', 'tmxg9ozf3i0os', 'tmxgrhdlzwe8f', 'tmxg18nf17wjk', 'tmxhddjr9olao', 'tmxgrsiy3kezn', 'tmxi5a7x9p8uq',
+  'tmxgrfp28amnk', 'tmxi59sng040x', 'tmxfcxycasfza',
 ];
 // ───────────────────────── v4.3: a VILA saiu (o XP e o gold das obras voltam pro saldo) ─────────────────────────
 function dropVillage() {

@@ -1,4 +1,5 @@
 import { prefs as aprefs } from '../audio.js';import * as A from '../actions.js';
+import { modelosCard } from '../modelos.js';
 import { toast } from '../ui.js';
 import { sfx } from '../audio.js';
 
@@ -192,6 +193,7 @@ export function viewRegras() {
   return `<div class="page-title"><div><h1><em>perks and rules</em>.</h1></div></div>
     ${strip}${quem('megg', 1, sorte(MEGG_DICAS))}
     ${capitulo('engrenagem', '⚙ A ENGRENAGEM', 'Configura uma vez e o app fica lembrando por você: o que ele faz sozinho e quando.', 'rotina', ['boi-nilton', 2, 'BOI NILTON cuida das máquinas'], engrenagemCard())}
+    ${capitulo('modelos', '🧩 MODELOS DE PASSOS', 'Os passos que se repetem (viagem, obra, limpar a casa): crie aqui e a tarefa já nasce com eles.', 'rotina', ['boi-nilton', 3, 'BOI NILTON guarda os moldes da obra'], modelosCard())}
     ${capitulo('livro', '📖 O LIVRO DA MEGG', 'As regras do jogo do BARRANCO BAIXO: quanto vale cada coisa, os buffs, os castigos.', 'regras', ['megg', 1, 'MEGG DE FÁTIMA, dona das REGRAS'], `      <div class="card c12" data-gk="legenda"><header><h2>📖 Legenda · como marcar e quanto vale</h2></header>${legendHtml()}</div>
       <div class="card c12" data-gk="ref"><header><h2>📖 Referência · regras com os valores padrão</h2></header><div class="refgrid">${RULES.map(card).join('')}</div></div>
       ${rulesEditor()}`)}
@@ -247,6 +249,7 @@ function neuroCard() {
       <label>😴 durmo às <input class="inp" type="time" data-change="neuro" data-k="bed" value="${esc(n.bed)}" style="width:auto;display:inline-block"></label>
       <label>🍽 refeições <input class="inp" data-change="neuro" data-k="meals" value="${esc((n.meals || []).join(' '))}" placeholder="08:00 12:30 19:30" style="width:170px;display:inline-block"></label>
       <span class="meta">= ${String(c.sleepH).replace('.', ',')} h de sono${c.sleepH < 7 ? ' <b class="bad">(menos de 7 h)</b>' : ''}</span></div>
+    ${(() => { const w = R.hm(n.wake), b = R.hm(n.bed), f = (m) => `${String(Math.floor(((m + 1440) % 1440) / 60)).padStart(2, '0')}:${String((m + 1440) % 60).padStart(2, '0')}`; return `<p class="meta" style="margin:6px 0 0">Seu dia pelos seus horários: 🌅 DESPERTAR ${f(w)} · 🧠 PICO DE FOCO ${f(w + 60)} · 🍃 VALE ${f(w + 300)} · 💪 SEGUNDO PICO ${f(w + 480)} · 🌆 <b>DESACELERAR ${f(b - 180)}</b> · 🌙 TOQUE DE RECOLHER ${f(b - 60)} · 😴 DORMIR ${f(b)}. Mudou os horários acima? Tudo isso muda junto.</p>`; })()}
     <div class="neurogrid">
       ${ck('clock', '🕰 Relógio do corpo', 'No QUESTS, um cartão diz a fase do seu dia (despertar, pico de foco, vale da tarde, segundo pico, desacelerar) e o que fazer nela; no pico, sugere a tarefa mais pesada. Mostra a próxima refeição (comer sempre no mesmo horário acerta o relógio do corpo) e até quando vale o café.')}
       ${ck('curfew', '🌙 Sono inegociável', '1 hora antes de dormir, o QUESTS troca as listas pelo fechamento do dia: o que você fez, o que fica pra amanhã e os hábitos. Dá pra abrir as listas por 15 min se precisar.')}

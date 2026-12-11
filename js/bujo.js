@@ -3,6 +3,8 @@
 // F HOJE cheio demais (atenção residual) · G pato de borracha no SOS.
 // A migração do mês e o boss parado ficam na entrevista do dia (review.js); o time box na janela da tarefa (app.js).
 import { selAdd as selAddX, selPaint } from './selecao.js';
+import { modeloSelect } from './modelos.js';
+import { folgaBox } from './campos.js';
 import { destOptions, destBlock } from './organiza.js';
 import { quem, sorte } from './elenco.js';
 import { S } from './store.js';
@@ -22,9 +24,10 @@ export function quickAdd(text = '', where = '') {
   openModal(`<form data-form="quick" autocomplete="off">${quem('brasinha', Math.max(0, Math.min(4, S.core.brasinha?.stage ?? 0)) + 1, 'Piu! Escreve com a minha pena: nada fica sem casa.')}<h2>✎ anotar rápido <button type="button" class="btn sm ghost" data-act="listas" style="float:right" title="Várias coisas de uma vez, tipo lista de mercado">📝 LISTA RÁPIDA</button></h2>
     <input class="inp" name="text" placeholder="o que veio na cabeça?" aria-label="Tarefa" autofocus data-kbd maxlength="200" value="${esc(text)}">
     <label class="lbl">É</label><div class="row seg qtipo">${[['task', '✎ UMA TAREFA'], ['block', '📦 UM BLOCO NOVO']].map(([v, n], i) => `<label class="btn sm ghost"><input type="radio" name="tipo" value="${v}" ${i ? '' : 'checked'}> ${n}</label>`).join('')}</div>
-    <label class="lbl">Dia <span class="meta">· a cor vem do prazo: hoje ou atrasada PRA HOJE, até 7 dias ESSA SEMANA, depois MAIS PRA FRENTE</span></label><div class="row seg qwhen">${[[td, 'HOJE'], [addDays(td, 1), 'AMANHÃ'], ['outro', 'OUTRO'], ['', 'SEM PRAZO'], ['plano', '🌱 PLANO']].map(([d, n], i) => `<label class="btn sm ghost"><input type="radio" name="due" value="${d}" ${i ? '' : 'checked'}> ${n}</label>`).join('')}<input class="inp" type="date" name="dia" aria-label="Outro dia" style="width:auto"></div>
+    <label class="lbl">Dia <span class="meta">· a cor vem do prazo: hoje ou atrasada PRA HOJE, até 7 dias ESSA SEMANA, depois MAIS PRA FRENTE</span></label><div class="row seg qwhen">${[[td, 'HOJE'], [addDays(td, 1), 'AMANHÃ'], ['outro', 'OUTRO'], ['', 'SEM PRAZO'], ['plano', '🌱 PLANO']].map(([d, n], i) => `<label class="btn sm ghost"><input type="radio" name="due" value="${d}" ${i ? '' : 'checked'}> ${n}</label>`).join('')}<input class="inp" type="date" name="dia" aria-label="Outro dia" style="width:auto"></div>${folgaBox(td)}
     <label class="lbl">Onde mora</label><select class="inp" name="dest" aria-label="Janela e bloco">${destOptions(where || (() => { try { return localStorage.getItem('gamify-ui:qdest'); } catch { return null; } })() || 'new:bd')}</select>
     <label class="lbl">Marcadores <span class="meta">· o 🐸 SAPO é a que importa (o PRIMO cobra primeiro); ⭐ chata vale x2</span></label><div class="pills qmarks">${[['prio', '🐸 SAPO'], ['star', '⭐ CHATA'], ['quick', '⚡ -15 MIN'], ['home', '🛡 CASA'], ['money', '$ DINHEIRO']].map(([k, n]) => `<label class="pill"><input type="checkbox" name="mk-${k}"><span>${n}</span></label>`).join('')}</div>
+    <label class="lbl">🧩 Passos <span class="meta">· a tarefa (ou o bloco) já nasce com os passos de um modelo</span></label><div class="row" style="gap:6px">${modeloSelect() || '<span class="meta">nenhum modelo ainda.</span>'}<button type="button" class="btn sm ghost" data-act="modelos-open" title="Ver, criar e editar os modelos (PERKS → 🧩 MODELOS)">✎ MODELOS</button></div>
     <label class="row" style="gap:6px;margin-top:8px"><input type="checkbox" name="wait"> ⏳ aguardando alguém</label>
     <div class="actions"><button type="button" class="btn" data-close>FECHAR</button><button class="btn pri">ANOTAR</button></div></form>`);
 }
@@ -132,6 +135,7 @@ export function extendBujo(ACTIONS, FORMS) {
         const r = A.addBlock(w ? w.base : key, text, { win: w ? w.id : undefined, due });
         if (r?.block && f.wait.checked) A.updateBlock(r.block.id, { st: 'wait' });
         if (r?.block && plano) A.setPlano('b', r.block.id, true);
+        if (r?.block && f.modelo?.value) A.useModeloBlock(r.block.id, f.modelo.value); // v10.18: o bloco já nasce com as tarefas do modelo
         closeModal(); sfx('tab'); toast(`📦 Bloco novo: <b>${esc(text)}</b>${due ? ' · prazo ' + fmtDM(due) : ''}.`);
         return;
       }
@@ -139,6 +143,7 @@ export function extendBujo(ACTIONS, FORMS) {
       const block = destBlock(f.dest.value);
       const r = A.addTask({ text, block, due, area: 'block', marks });
       if (prio && r?.task) A.toggleMark(r.task.id, 'prio');
+      if (r?.task && f.modelo?.value) A.useModelo(r.task.id, f.modelo.value); // v10.18 (pedido do dono): a tarefa já nasce com os passos do modelo
       if (plano && r?.task) A.setPlano('t', r.task.id, true);
       if (f.wait.checked && r?.task) A.setStatus(r.task.id, 'wait');
       closeModal(); sfx('tab');

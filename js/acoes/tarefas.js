@@ -101,12 +101,15 @@ function checkBlock(id, d) {
   if (items.length && items.every((t) => t.st === 'done' || t.st === 'cancel') && items.some((t) => t.st === 'done')) {
     Object.assign(b, { st: 'done', doneAt: d, xp: R.blockXp(b) });
     S._closedBlock = b;
+    // v10.18 (pedido do dono: "LIMPAR CASA, YOGA… com DELIVERY no final, como recompensa"): 🎁 o prêmio do bloco vai pra SACOLA, de graça
+    if (b.premio && !S.loja.purchases.some((x) => x.premioOf === b.id && x.status === 'bag')) { S.loja.purchases.push({ id: uid('p'), date: d, item: '🎁 ' + b.premio, kind: 'premio', qty: 1, xp: 0, gold: 0, tickets: 0, status: 'bag', premioOf: b.id }); touch('loja'); }
     const boss = S.quests.bosses.find((x) => x.block === id && x.st !== 'done'); // v4: fechar o bloco do boss = boss resolvido
     if (boss) { Object.assign(boss, { st: 'done', doneAt: d, auto: true }); S._bossDown = boss; }
   }
 }
 export function reopenBlock(b) {
   b.st = '';
+  if (S.loja.purchases.some((x) => x.premioOf === b.id && x.status === 'bag')) { S.loja.purchases = S.loja.purchases.filter((x) => !(x.premioOf === b.id && x.status === 'bag')); touch('loja'); } // v10.18: reabriu = o 🎁 ainda não usado volta
   delete b.canceled;
   delete b.doneAt;
   delete b.xp;
@@ -619,6 +622,11 @@ export function useModelo(taskId, modeloId) {
   const t = S.quests.tasks.find((x) => x.id === taskId), m = (S.core.modelos || []).find((x) => x.id === modeloId);
   if (!t || !m) return { error: 'Modelo não encontrado.' };
   return batch('usar modelo', () => { for (const p of m.passos) addTask({ text: '↳ ' + p, block: t.block, parent: t.id }); return { n: m.passos.length }; }, `🧩 ${m.passos.length} passo${m.passos.length > 1 ? 's' : ''} do modelo "${esc(m.name)}".`);
+}
+/** v10.18: o mesmo, num BLOCO novo: cada passo do modelo vira uma tarefa do bloco */
+export function useModeloBlock(blockId, modeloId) {
+  const m = (S.core.modelos || []).find((x) => x.id === modeloId); if (!m || !B(blockId)) return { error: 'Modelo não encontrado.' };
+  return batch('usar modelo', () => { for (const p of m.passos) addTask({ text: p, block: blockId }); return { n: m.passos.length }; }, `🧩 ${m.passos.length} tarefa${m.passos.length > 1 ? 's' : ''} do modelo "${esc(m.name)}".`);
 }
 // ───── v10.16 📌 COMPROMISSO × 🌱 PLANO ─────
 /** liga/desliga o PLANO numa tarefa ('t') ou bloco ('b'). Plano não tem dia (só mês): o prazo sai. Quem chama cuida do custo

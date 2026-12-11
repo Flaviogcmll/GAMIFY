@@ -61,8 +61,19 @@ function pragaCalc(s, td) {
   list.sort((a, b) => b.phase - a.phase || b.days - a.days);
   const phase = list[0].phase;
   const n4 = list.filter((x) => x.phase >= 4).length;
-  return { list, phase, worst: list[0], mult: 1, n4, noite: n4 >= noiteN(s) || list.some((x) => x.marcada) }; // v7.3b: sem −10%/−20% de XP: o castigo é a BRASINHA perder fase (escolha do dono: castigos não somam). A loja ainda tranca no LAMBEHOMI.
+  return { list, phase, worst: list[0], mult: 1, n4, noite: n4 >= noiteN(s) || list.some((x) => x.marcada || (x.kind === 'task' && x.days >= PRAGA_DIAS)) }; // v10.18: 5 dias de atraso também chamam a PRAGA // v7.3b: sem −10%/−20% de XP: o castigo é a BRASINHA perder fase (escolha do dono: castigos não somam). A loja ainda tranca no LAMBEHOMI.
 }
+// v10.18 (pedido do dono): "remarco a 5ª vez OU atraso 5 dias, a PRAGA vem, o LAMBEHOMI tá CHEGANDO e o PRIMO tem 1 DIA pra resolver os BO
+// antes dele levar a BRASINHA". A BRASINHA só é roubada LOBO_PRAZO_MS depois que a PRAGA começou (core.brasinha.noiteAt; levou = já roubou).
+export const PRAGA_DIAS = 5, LOBO_PRAZO_MS = 24 * 3600e3;
+export function loboChega(s, now = Date.now()) {
+  const b = s.core?.brasinha;
+  if (!b?.noite || b.levou || !b.noiteAt || !praga(s).noite) return null;
+  const at = b.noiteAt + LOBO_PRAZO_MS; return { at, left: Math.max(0, at - now) };
+}
+// v10.18 (pedido do dono): ▶ ESTOU RESOLVENDO: a tela vermelha e os sons saem por PRAGA_CALMA_MIN minutos (a Praga fica sutil); depois ela volta perguntando
+export const PRAGA_CALMA_MIN = 60;
+export const pragaCalma = (s, now = Date.now()) => +(s.core?.praga?.calma?.until || 0) > now;
 export const pragaOf = (s, id) => praga(s).list.find((x) => x.id === id) || null;
 /** v6.7: em que dia uma tarefa com prazo `due` chega na fase `phase` da Praga se ninguém fizer nada (feriado, descanso e viagem não contam).
  *  v7.0: phase = 1 é o dia em que ela vira TREM TRAPAIADO ("estourou"); o padrão (4) é o LAMBEHOMI. */

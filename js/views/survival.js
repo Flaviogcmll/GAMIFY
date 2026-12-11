@@ -73,7 +73,35 @@ export function viewSurvival(ui) {
   return `<div class="page-actions"><button class="btn" data-act="rest-day">🏕 DESCANSO HOJE</button><button class="btn ${R.tripNow(S) ? 'pri' : ''}" data-act="trip" title="Viagem ou visitas: congela o jogo enquanto você está fora">✈ ${R.tripNow(S) ? 'VOLTEI' : 'VIAGEM'}</button><button class="btn" data-act="edit-habits">✎ HÁBITOS</button><button class="btn" data-act="revisao" title="Domingo, 10 minutos: arquivar, esvaziar a caixa de entrada, escolher as 3 missões e planejar a segunda">🧭 REVISÃO DA SEMANA</button></div> <!-- v7.7: os botões vêm antes dos quadrinhos -->
     <div class="status-solto" title="Toque num status pra ver o que é e como resolver">${statusChips(st, R.alerts(S, td)) || '<span class="meta">🎭 nenhum buff nem debuff hoje.</span>'}</div>
     ${grid(ui)}${ritualsMini(td)}${vitrine({ k: 'c:survival:rotina', v: 'rotina', title: '🕰 ROTINA', sub: 'A semana-tipo hora a hora, o que fazer agora e o que vem depois.', topo: topoOf('rotina'), host: ['tia-mia', 3, 'TIA MIA e a lida de todo dia'], shut: isCollapsed('c:survival:rotina'), body: rotinaBody(ui) })}
-    ${reflexaoBanner()}`;
+    ${ritmoBanner(td)}${reflexaoBanner()}`;
+}
+/** v10.18 MEU RITMO (pedido do dono): ritmo real, prazos cumpridos, picos (e o tombo do dia seguinte), dias da semana e as que mais voltam. */
+function ritmoBanner(td) {
+  const k = 'c:survival:ritmo', shut = isCollapsed(k);
+  const body = shut ? '' : (() => {
+    const m = R.meuRitmo(S, td), n1 = (x) => (x == null ? '–' : x >= 10 ? Math.round(x) : Math.round(x * 10) / 10);
+    const top = Math.max(1, ...m.serie.map(([, n]) => n));
+    const pico = new Set(m.picos.map(([d]) => d));
+    const bars = m.serie.map(([d, n]) => `<i class="${pico.has(d) ? 'pico' : ''}${weekday(d) === 1 ? ' seg' : ''}" style="--h:${Math.round((n / top) * 100)}%" title="${DOW[weekday(d)]} ${fmtDM(d)}: ${n} feita${n === 1 ? '' : 's'}${pico.has(d) ? ' · PICO' : ''}"></i>`).join('');
+    const pmax = Math.max(1, ...m.pace.map((x) => x || 0));
+    const sem = [1, 2, 3, 4, 5, 6, 0].map((w) => `<span class="rt-w" title="Média de ${DOW[w]} nas últimas 8 semanas"><b>${DOW[w]}</b><i style="--h:${Math.round(((m.pace[w] || 0) / pmax) * 100)}%"></i><small>${n1(m.pace[w])}</small></span>`).join('');
+    const tiles = [
+      ['⚡', n1(m.media14), 'por dia', 'Média de feitas por dia nas últimas 2 semanas'],
+      ['✓', m.pct == null ? '–' : m.pct + '%', 'prazos no dia', `${m.ok} no prazo e ${m.late} atrasadas (últimos ${m.dias} dias)`],
+      ['📈', m.picos.length, 'picos', `Dias com ${R.PICO_X}x o seu normal (ou mais) nos últimos ${m.dias} dias`],
+      ['🔁', m.remarcadas.length, 'voltando', 'Abertas que já foram remarcadas 2 vezes ou mais'],
+    ].map(([i, v, l, t]) => `<div class="rt-tile" title="${t}"><b>${i} ${v}</b><small>${l}</small></div>`).join('');
+    const picos = m.picos.length ? m.picos.map(([d, n], i) => `<li>${DOW[weekday(d)]} ${fmtDM(d)}: <b>${n}</b> feitas → dia seguinte <b>${m.quedas[i][1]}</b></li>`).join('') : '<li class="meta">nenhum pico nesse tempo: ritmo constante 👏</li>';
+    const rem = m.remarcadas.length ? m.remarcadas.map((t) => `<li><button class="rt-go" data-act="jump" data-id="${t.id}" data-full="${esc(t.text)}">${esc(t.text.replace(/^\s*(↳|>)\s*/, '').slice(0, 60))}</button> <small class="meta">${t.rs}x</small></li>`).join('') : '<li class="meta">nenhuma voltando 👏</li>';
+    return `<div class="rt-tiles">${tiles}</div>
+      ${m.freio ? `<p class="rt-freio">🛑 <b>FREIO hoje:</b> ontem foram ${m.freio.ontem} (seu normal é ${m.freio.media}). O teto do dia desceu de ${m.freio.base} pra ${m.freio.teto}.</p>` : ''}
+      <h3 class="rt-h">Últimos ${m.dias} dias <small class="meta">· barra dourada = pico</small></h3><div class="rt-bars">${bars}</div>
+      <h3 class="rt-h">Por dia da semana</h3><div class="rt-sem">${sem}</div>
+      <div class="rt-cols"><div><h3 class="rt-h">📈 Picos e o dia seguinte</h3><ul class="rt-l">${picos}</ul></div>
+      <div><h3 class="rt-h">🔁 As que mais voltam <small class="meta">· grandes demais? quebre em passos</small></h3><ul class="rt-l">${rem}</ul></div></div>
+      <p class="meta rt-dica">Constância ganha de pico: um dia de ${n1(m.media14)} todo dia rende mais que 40 num dia e 0 nos três seguintes. ${m.sem ? `${m.sem} das feitas nesse tempo não tinham prazo.` : ''}</p>`;
+  })();
+  return vitrine({ k, v: 'ritmo', title: '📊 MEU RITMO', sub: 'Quanto você rende de verdade, os picos e as tarefas que mais voltam.', topo: topoOf('filtro'), host: ['rosemia', 1, 'ROSEMIA: devagar e sempre'], shut, body });
 }
 
 /** v10.5 (pedido do dono): DESAFIOS DA SEMANA pequenos e discretos, em duas colunas (dentro da janela HÁBITOS) */

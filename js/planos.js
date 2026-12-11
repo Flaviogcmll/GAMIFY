@@ -12,7 +12,7 @@ import { askDestino } from './organiza.js';
 import { setDue } from './remarcar.js';
 import { tone } from './views/rotina.js';
 import { markIcons, shareDia } from './meudia.js';
-import { mesCard, anoCard, calDrop, viewToggle, extendMes } from './mes.js';
+import { mesCard, anoCard, calDrop, viewToggle, extendMes, planosOff } from './mes.js';
 /** v10: nome da tarefa sem os marcadores no começo, e os ícones deles (🐸 ⭐ 🛡 $) no FIM do nome (pedido do dono) */
 const nomeMk = (t) => { const mk = markIcons(t); return `${esc(clean(t.text).replace(/[⭐🛡💰]/g, '').replace(/\s+/g, ' ').trim())}${mk ? ` <i class="dia-mk">${mk}</i>` : ''}`; };
 
@@ -26,19 +26,19 @@ const dayName = (d) => (d === today() ? 'HOJE' : d === addDays(today(), 1) ? 'AM
 /** as tarefas abertas de um dia (com horário e sem), mais os rituais marcados pra ele */
 function dayItems(d, all = false) {
   const td = today(), hoje = d === td, hid = all ? new Set() : camHidden(); // v9.0: HOJE também traz o que está atrasado (é do dia: precisa de um horário)
-  const tasks = R.openTasks(S).filter((t) => ((t.due && (hoje ? t.due <= d : t.due === d)) || (t.dias || []).includes(d)) && !R.waiting(S, t) && !hid.has(camOf(t))); // v10.4: + os dias de trabalho (t.dias) · v10.15: camadas
+  const tasks = R.openTasks(S).filter((t) => ((t.due && (hoje ? t.due <= d : t.due === d)) || (t.dias || []).includes(d)) && !R.waiting(S, t) && !hid.has(camOf(t)) && !(!all && planosOff() && R.isPlano(S, t))); // v10.4: + os dias de trabalho (t.dias) · v10.15: camadas
   const rits = hid.has('rit') ? [] : (S.core.rituals || []).filter((r) => { const n = R.ritualStatus(r, td).next; return n && (hoje ? n <= d : n === d); });
   // v10.10 (pedido do dono): passo ↳ cuja tarefa-mãe também é do dia mora DENTRO do cartão dela ("▸ 2 passos"), não solto na grade
   const ids = new Set(tasks.map((t) => t.id)), kids = {};
   const topOf = (t) => { let y = t; for (let i = 0; i < 8 && y.parent && ids.has(y.parent); i++) y = tasks.find((x) => x.id === y.parent); return y; };
   const main = [];
-  for (const t of tasks) { const top = topOf(t); if (top === t) main.push(t); else (kids[top.id] ||= []).push(t); }
+  for (const t of tasks) { const top = topOf(t); if (top === t || hourOf(t)) main.push(t); else (kids[top.id] ||= []).push(t); } // v10.18 (pedido do dono): passo COM hora sai do cartão da mãe e vai pra hora dele (lá ganha a alça ⇣)
   // v10.14 (pedido do dono: "LIMPAR CASA INTEIRA não mostra os passos no MEU DIA"): os passos SEM prazo também moram no cartão da mãe
   // (antes só entravam os que tinham prazo no dia). Passo com prazo em outro dia fica de fora.
-  for (const t of main) for (const k of A.descendants(t)) if (R.isOpen(k) && !k.due && !(k.dias || []).length && !R.waiting(S, k) && !(kids[t.id] || []).includes(k)) (kids[t.id] ||= []).push(k);
+  for (const t of [...main]) for (const k of A.descendants(t)) if (R.isOpen(k) && !k.due && !(k.dias || []).length && !R.waiting(S, k) && !(kids[t.id] || []).includes(k) && !main.includes(k)) (hourOf(k) ? main : (kids[t.id] ||= [])).push(k);
   // v10.10 (pedido do dono: "o bloco CARRO não aparece no MEU DIA"): bloco com prazo no dia aparece como ◆ (tocar abre o bloco)
   // v10.13 (pedido do dono: "no MEU DIA só consigo pôr tarefas, quero pôr BLOCOS também"): + os blocos trazidos pro dia (b.dias), e com hora (b.at)
-  const blocks = (S.quests.blocks || []).filter((b) => b.st !== 'done' && b.st !== 'wait' && b.color !== 'black' && !hid.has(camOfB(b)) && ((b.due && (hoje ? b.due <= d : b.due === d)) || (b.dias || []).includes(d)));
+  const blocks = (S.quests.blocks || []).filter((b) => b.st !== 'done' && b.st !== 'wait' && b.color !== 'black' && !hid.has(camOfB(b)) && !(!all && planosOff() && R.isPlano(S, b)) && ((b.due && (hoje ? b.due <= d : b.due === d)) || (b.dias || []).includes(d)));
   // v10.14 BLOCO VIRA PASTA (pedido do dono: "bloco às 21h e um passo dele às 12h, como resolver?"): o bloco que está no dia mostra
   // "▸ N tarefas" dentro dele. As tarefas dele SEM hora moram dentro do bloco (saem da bagunça); as COM hora continuam na hora
   // delas (com "◆ BLOCO") e, dentro do bloco, aparecem com a hora. As sem prazo do bloco também aparecem dentro, pra ver o que falta.
@@ -46,6 +46,7 @@ function dayItems(d, all = false) {
   for (const b of blocks) {
     const own = S.quests.tasks.filter((t) => t.block === b.id && R.isOpen(t) && !R.waiting(S, t) && !(t.parent && S.quests.tasks.some((y) => y.id === t.parent && R.isOpen(y))));
     const list = own.filter((t) => ids.has(t.id) || (!t.due && !(t.dias || []).length));
+    for (const t of list) if (hourOf(t) && !ids.has(t.id) && !main.includes(t)) main.push(t); // v10.18: tarefa do bloco que ganhou hora aparece na hora também
     blkKids[b.id] = list.sort((x, y) => (hourOf(x) ? 0 : 1) - (hourOf(y) ? 0 : 1) || toMin(hourOf(x) || '0') - toMin(hourOf(y) || '0') || (x.ord || 0) - (y.ord || 0)).slice(0, 25);
   }
   const loose = main.filter((t) => !hourOf(t) && !(t.block && bIds.has(t.block))), tucked = main.filter((t) => !hourOf(t) && t.block && bIds.has(t.block));
@@ -140,17 +141,19 @@ export function diaCard(ui, shut = false) {
   const blkChip = (b, solto) => `<span class="dia-fam ${solto ? 'solto-f' : ''}"${solto ? ` style="--r:${(seed(b.id) % 7) - 3}deg"` : ''}><button type="button" class="dia-t dia-drag blk ${solto ? 'solto' : ''} ${picked === 'b:' + b.id ? 'picked' : ''}" data-act="dia-pick" data-blk="${b.id}" data-full="${esc(R.blockName(b))}" data-color="${b.color || ''}" title="Bloco ${esc(winName(b))} › ${esc(R.blockName(b))}${b.due ? ` · prazo ${fmtDM(b.due)}` : ''}: toque pra abrir · arraste pra uma hora, pra bagunça ou pra AMANHÃ">${b.at && !solto ? `<b>${esc(b.at)}</b> ` : ''}◆ ${esc(R.blockName(b).slice(0, 40))}${b.due && b.due < td ? ' <small class="dia-mae">atrasado</small>' : `<small class="dia-mae">${esc(winName(b))}</small>`}</button>${(b.dias || []).includes(d) && !(b.due && (d === td ? b.due <= d : b.due === d)) ? `<button type="button" class="dia-x" data-act="dia-blk-del" data-id="${b.id}" data-d="${d}" aria-label="Tirar do dia" title="Tirar este bloco deste dia">×</button>` : ''}${blkFolder(b)}</span>`;
   const blkFolder = (b) => { const ks = blkKids[b.id] || []; // v10.14 BLOCO VIRA PASTA: o mesmo "▸ N" dos passos
     return passosHtml({ open: kOpen.has(b.id), tog: { act: 'dia-kids', id: b.id, what: 'as tarefas deste bloco' }, count: `${ks.length} tarefa${ks.length > 1 ? 's' : ''}`,
-      items: ks.map((k) => ({ check: `data-act="toggle" data-id="${k.id}"`, open: `data-act="edit-task" data-id="${k.id}"`, hour: hourOf(k), text: clean(k.text).replace(/^\s*(↳|>)\s*/, '').slice(0, 50), full: clean(k.text).replace(/^\s*(↳|>)\s*/, '') })) }); };
+      items: ks.map((k) => ({ check: `data-act="toggle" data-id="${k.id}"`, open: `data-act="edit-task" data-id="${k.id}"`, pick: `data-act="dia-pick" data-id="${k.id}"`, hour: hourOf(k), text: clean(k.text).replace(/^\s*(↳|>)\s*/, '').slice(0, 50), full: clean(k.text).replace(/^\s*(↳|>)\s*/, '') })) }); };
   const kidsHtml = (t) => { const ks = kids[t.id]; if (!ks?.length) return ''; // v10.14: o mesmo desenho de passos do ritual e do bloco (passosHtml)
     return passosHtml({ open: kOpen.has(t.id), tog: { act: 'dia-kids', id: t.id, what: 'os passos desta tarefa' }, count: `${ks.length} passo${ks.length > 1 ? 's' : ''}`,
-      items: ks.map((k) => ({ check: `data-act="toggle" data-id="${k.id}"`, open: `data-act="edit-task" data-id="${k.id}"`, hour: hourOf(k), text: clean(k.text).replace(/^\s*(↳|>)\s*/, '').slice(0, 50), full: clean(k.text).replace(/^\s*(↳|>)\s*/, '') })) }); };
+      items: ks.map((k) => ({ check: `data-act="toggle" data-id="${k.id}"`, open: `data-act="edit-task" data-id="${k.id}"`, pick: `data-act="dia-pick" data-id="${k.id}"`, hour: hourOf(k), text: clean(k.text).replace(/^\s*(↳|>)\s*/, '').slice(0, 50), full: clean(k.text).replace(/^\s*(↳|>)\s*/, '') })) }); };
   const contChip = (c) => { const isR = !!c.rit, id = isR ? c.rit.id : c.t.id, main = isR ? c.rit.at : hourOf(c.t), run = runs.get(isR ? 'r:' + id : id) || [];
     return `<span class="dia-fam cont ${c.last ? 'end' : ''}"><button type="button" class="dia-t dia-cont ${isR ? 'rit' : ''}" data-full="${esc(isR ? c.rit.name : clean(c.t.text))}" ${isR ? `data-act="jump-rit" data-id="${id}"` : `data-act="edit-task" data-id="${id}"`} data-color="${isR ? '' : R.colorOfTask(S, c.t) || ''}" title="Continua (de ${esc(main)} até ${endOf(main, run)}). Pra mudar até quando vai, puxe a alça ⇣ da última hora">${isR ? '🔁 ' + esc(c.rit.name) : nomeMk(c.t)}${c.last ? ` <small>até ${endOf(main, run)}</small>` : ''}</button>${c.last ? `<button type="button" class="dia-grow" data-grow="${isR ? 'r:' + id : id}" data-grow-from="${esc(slotOf(main))}" aria-label="Puxar pra mudar até quando vai" title="Puxe pra baixo pra durar mais, pra cima pra durar menos">⇣</button>` : ''}</span>`; };
+  // v10.18 (pedido do dono: "horas picadas, um pouco cedo e um pouco de tarde"): ＋ e depois tocar em outras horas (no celular também; Alt + arrastar continua no PC)
+  const plusBtn = (k) => { const on = picked === (k.startsWith('r:') ? 'rrep:' + k.slice(2) : 'rep:' + k); return `<button type="button" class="dia-plus ${on ? 'on' : ''}" data-act="dia-plus" data-k="${esc(k)}" aria-label="${on ? 'Parar de pôr em outras horas' : 'Pôr em outra hora também'}" title="${on ? 'Pronto: toque pra parar' : 'Horas picadas: toque aqui e depois em outras horas (um pouco cedo, um pouco de tarde)'}">${on ? '✓' : '＋'}</button>`; };
   const runLbl = (k, main) => { const run = runs.get(k) || []; return run.length ? `${esc(main)}–${endOf(main, run)}` : esc(main); };
   const chip = (t) => (t.cont ? contChip(t) : t.blk ? blkChip(t.blk, false) : t.rit && t.rep ? `<span class="dia-fam"><button class="dia-t dia-drag rit rep" data-act="dia-pick" data-rit="${t.rit.id}" data-full="${esc(t.rit.name)}" data-rep="${esc(t.rep)}" title="Continua aqui (o mesmo ritual). Arraste pra outra hora; pra bagunça tira desta hora"><b>${esc(t.rep)}</b> ↻ 🔁 ${esc(t.rit.name)}</button><button type="button" class="dia-x" data-act="dia-rep-del" data-rit="${t.rit.id}" data-h="${esc(t.rep)}" aria-label="Tirar desta hora" title="Tirar desta hora">×</button></span>`
-    : t.rit ? `<span class="dia-fam"><button class="dia-t dia-drag rit ${picked === 'r:' + t.rit.id ? 'picked' : ''}" data-act="dia-pick" data-rit="${t.rit.id}" data-full="${esc(t.rit.name)}" title="Ritual: toque pra ir até ele · arraste pra outra hora ou de volta pra bagunça"><b>${runLbl('r:' + t.rit.id, t.rit.at)}</b> 🔁 ${esc(t.rit.name)}${ritMk(t.rit)}</button>${(runs.get('r:' + t.rit.id) || []).length ? '' : `<button type="button" class="dia-grow" data-grow="r:${t.rit.id}" aria-label="Puxar pra ocupar mais horas" title="Leva mais de 1 hora? Puxe pra baixo até a hora em que ele termina (pra cima volta a 1 hora). No PC: arrastar com Alt copia pra outra hora">⇣</button>`}${ritSteps(t.rit)}</span>`
+    : t.rit ? `<span class="dia-fam"><button class="dia-t dia-drag rit ${picked === 'r:' + t.rit.id ? 'picked' : ''}" data-act="dia-pick" data-rit="${t.rit.id}" data-full="${esc(t.rit.name)}" title="Ritual: toque pra ir até ele · arraste pra outra hora ou de volta pra bagunça"><b>${runLbl('r:' + t.rit.id, t.rit.at)}</b> 🔁 ${esc(t.rit.name)}${ritMk(t.rit)}</button>${(runs.get('r:' + t.rit.id) || []).length ? '' : `<button type="button" class="dia-grow" data-grow="r:${t.rit.id}" aria-label="Puxar pra ocupar mais horas" title="Leva mais de 1 hora? Puxe pra baixo até a hora em que ele termina (pra cima volta a 1 hora). No PC: arrastar com Alt copia pra outra hora">⇣</button>`}${plusBtn('r:' + t.rit.id)}${ritSteps(t.rit)}</span>`
     : t.rep ? `<span class="dia-fam"><button class="dia-t dia-drag rep" data-act="dia-pick" data-id="${t.t.id}" data-full="${esc(clean(t.t.text))}" data-rep="${esc(t.rep)}" data-color="${R.colorOfTask(S, t.t) || ''}" title="Continua aqui (mesma tarefa). Arraste pra outra hora; pra bagunça tira desta hora"><b>${esc(t.rep)}</b> ↻ ${nomeMk(t.t)}</button><button type="button" class="dia-x" data-act="dia-rep-del" data-id="${t.t.id}" data-h="${esc(t.rep)}" aria-label="Tirar desta hora" title="Tirar desta hora">×</button></span>`
-    : `<span class="dia-fam"><button class="dia-t dia-drag ${picked === t.id || picked === 'rep:' + t.id ? 'picked' : ''}" data-act="dia-pick" data-id="${t.id}" data-full="${esc(clean(t.text))}" data-color="${R.colorOfTask(S, t) || ''}"${podre(t, td)} title="Toque pra abrir · arraste pra outra hora, pra AMANHÃ, pra FEITA ou de volta pra bagunça${podreTip(t, td)}${origTip(t)}"><b>${runLbl(t.id, hourOf(t))}</b> ${nomeMk(t)}${mae(t)}</button>${(runs.get(t.id) || []).length ? '' : `<button type="button" class="dia-grow" data-grow="${t.id}" aria-label="Puxar pra ocupar mais horas" title="Leva mais de 1 hora? Puxe pra baixo até a hora em que ela termina (pra cima volta a 1 hora). No PC: arrastar com Alt copia pra outra hora; Ctrl+C e Ctrl+V com o mouse em cima também">⇣</button>`}${kidsHtml(t)}</span>`);
+    : `<span class="dia-fam"><button class="dia-t dia-drag ${picked === t.id || picked === 'rep:' + t.id ? 'picked' : ''}" data-act="dia-pick" data-id="${t.id}" data-full="${esc(clean(t.text))}" data-color="${R.colorOfTask(S, t) || ''}"${podre(t, td)} title="Toque pra abrir · arraste pra outra hora, pra AMANHÃ, pra FEITA ou de volta pra bagunça${podreTip(t, td)}${origTip(t)}"><b>${runLbl(t.id, hourOf(t))}</b> ${nomeMk(t)}${mae(t)}</button>${(runs.get(t.id) || []).length ? '' : `<button type="button" class="dia-grow" data-grow="${t.id}" aria-label="Puxar pra ocupar mais horas" title="Leva mais de 1 hora? Puxe pra baixo até a hora em que ela termina (pra cima volta a 1 hora). No PC: arrastar com Alt copia pra outra hora; Ctrl+C e Ctrl+V com o mouse em cima também">⇣</button>`}${plusBtn(t.id)}${kidsHtml(t)}</span>`);
   // v10.15 C) LINHA DO AGORA (ideia do Google Agenda): uma linha atravessando a hora atual, na altura dos minutos (anda sozinha, agoraTick)
   const agoraLine = () => { const i = hours.indexOf(cur), a0 = toMin(hhmm(cur)), a1 = i >= 0 && hours[i + 1] ? toMin(hhmm(hours[i + 1])) : a0 + 60; return `<i class="dia-agora" data-agora="${a0}|${a1}" style="--p:${Math.min(1, Math.max(0, (nowM - a0) / Math.max(1, a1 - a0))).toFixed(3)}" aria-hidden="true"><b>${toHM(nowM)}</b></i>`; };
   const rotOff = camHidden().has('rot'), rows = hours.map((h) => { const rot = rotOff ? '' : plan?.grid?.[`${wd}|${h}`] || '', items = bySlot[h] || [], past = d < td || (d === td && cur && toMin(h) < toMin(cur));
@@ -295,7 +298,7 @@ async function viaDias(id, d, nx) {
 function placeAt(id, h, rep = null) {
   const at = hhmm(h) || undefined;
   // v10.10: horas a mais (a tarefa CONTINUA ali). rep = a hora a mais que está sendo arrastada (ou 'novo', pelo ⧉)
-  if (id.startsWith('rep:') || rep) {
+  if (!id.startsWith('r:') && (id.startsWith('rep:') || rep)) { // v10.18: ritual não entra aqui (o Alt + arrastar de ritual caía aqui e não fazia nada)
     const tid = id.replace(/^rep:/, ''), t = S.quests.tasks.find((x) => x.id === tid); if (!t) return;
     let hs = (t.horas || []).filter((x) => x !== rep);
     if (at && at !== hourOf(t) && !hs.includes(at)) hs = [...hs, at].sort((a, b) => toMin(a) - toMin(b));
@@ -488,6 +491,7 @@ export function extendPlanos(ACTIONS, FORMS) {
     'dia-kids': (d) => { const o = kidsOpen(); o.has(d.id) ? o.delete(d.id) : o.add(d.id); ls.set(KIDS_KEY, JSON.stringify([...o].slice(-60))); sfx('tab'); window.__render?.(); },
     // v10.10 (pedido do dono: "tarefas que levam mais de 1 hora"): ⧉ e depois tocar nas horas = a mesma tarefa aparece em cada uma
     'dia-rep-del': (d) => { if (d.rit) { const r = (S.core.rituals || []).find((x) => x.id === d.rit); if (r) A.setRitualHoras(r.id, (r.horas || []).filter((h) => h !== d.h)); sfx('tab'); window.__render?.(); return; } const t = S.quests.tasks.find((x) => x.id === d.id); if (!t) return; A.updateTask(d.id, { horas: (t.horas || []).filter((h) => h !== d.h) }); sfx('tab'); window.__render?.(); },
+    'dia-plus': (d) => { const key = d.k.startsWith('r:') ? 'rrep:' + d.k.slice(2) : 'rep:' + d.k; if (picked === key) { picked = null; toast('✓ Pronto.'); } else { picked = key; toast('＋ Agora toque nas outras horas em que ela também acontece (cada toque = mais uma hora). Toque no ✓ pra parar.'); } sfx('tab'); window.__render?.(); },
     'dia-blk-pick': (d) => openBlkPick(d.d),
     'dia-blk-add': (d) => { const b = S.quests.blocks.find((x) => x.id === d.id); if (!b) return; const ds = [...new Set([...(b.dias || []), d.d])].sort(); A.updateBlock(d.id, { dias: ds }); closeModal(); sfx('drop'); toast(`◆ ${esc(R.blockName(b).slice(0, 40))} no dia ${fmtDM(d.d)}. Arraste pra uma hora, se quiser.`); window.__render?.(); },
     'dia-blk-del': (d) => { const b = S.quests.blocks.find((x) => x.id === d.id); if (!b) return; const ds = (b.dias || []).filter((x) => x !== d.d); A.updateBlock(d.id, { dias: ds.length ? ds : undefined, ...(ds.length ? {} : { at: undefined }) }); sfx('tab'); window.__render?.(); },
@@ -532,10 +536,11 @@ export function extendPlanos(ACTIONS, FORMS) {
   // celular: com uma tarefa escolhida na bagunça, tocar numa hora encaixa ela ali
   document.addEventListener('click', (e) => {
     if (!picked) return;
+    if (/^r?rep:/.test(picked)) { const row = e.target.closest?.('[data-dia-h]'); if (!row || e.target.closest('.dia-t, .dia-plus')) return; e.stopPropagation(); const k = picked; if (k.startsWith('rrep:')) placeAt('r:' + k.slice(5), row.dataset.diaH, 'novo'); else placeAt(k, row.dataset.diaH); picked = k; window.__render?.(); return; } // v10.18: horas picadas
     const cal = e.target.closest?.('[data-cal-drop]'); if (cal && !e.target.closest('.dia-drag')) { e.stopPropagation(); e.preventDefault(); const k = picked, fr = pickedFrom; picked = null; pickedFrom = null; calDrop(k, fr, { kind: cal.dataset.calDrop, d: cal.dataset.d, m: cal.dataset.m }); return; } // v10.16 MÊS/ANO
     const cell = e.target.closest?.('[data-sem-d]'); if (cell && !e.target.closest('.sem-t.dia-drag')) { e.stopPropagation(); e.preventDefault(); semDrop(picked, pickedFrom, cell.dataset.semD, cell.dataset.semH); return; }
     const row = e.target.closest?.('[data-dia-h]'); if (!row || e.target.closest('.dia-t')) return;
-    e.stopPropagation(); if (picked.startsWith('rep:')) { const k = picked; placeAt(k, row.dataset.diaH); picked = k; window.__render?.(); return; } placeAt(picked, row.dataset.diaH);
+    e.stopPropagation(); placeAt(picked, row.dataset.diaH);
   }, true);
   // horário digitado no PLANEJAR AMANHÃ e outro dia escolhido na MUDANÇA DE PLANOS
   document.addEventListener('change', (e) => {

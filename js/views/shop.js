@@ -55,7 +55,7 @@ function mochila() {
     const it = S.loja.taverna.find((x) => x.id === p.itemId) || { name: p.item, xp: p.xp };
     const m = R.itemMeta(it);
     const using = p.status === 'using';
-    return `<div class="item ${m.rarity.key}" ${using ? 'style="background:var(--accent-soft)"' : ''}><span class="rar">${p.kind === 'loot' ? 'LOOT' : p.kind === 'bau' ? 'BAÚ' : m.rarity.name}</span>
+    return `<div class="item ${m.rarity.key}" ${using ? 'style="background:var(--accent-soft)"' : ''}><span class="rar">${p.kind === 'loot' ? 'LOOT' : p.kind === 'bau' ? 'BAÚ' : p.kind === 'premio' ? '🎁 PRÊMIO' : m.rarity.name}</span>
       <div class="ic">${m.icon}</div><div class="in">${esc(p.item)}</div>
       ${using ? `<div class="ip" data-countdown="${p.endsAt}">${mmss(p.endsAt - now)}</div>${segBar((p.endsAt - now) / (p.endsAt - p.startedAt), 'sm')}` : `<small class="dim">${m.min ? `⏱ ${m.min} min` : 'sem tempo'} · desde ${fmtDM(p.date)}</small>`}
       <div class="ia">${using ? `<button class="btn sm" data-act="finish-item" data-id="${p.id}">ENCERRAR</button>` : `<button class="btn sm pri" data-act="use-item" data-id="${p.id}">USAR AGORA</button>`}</div></div>`;

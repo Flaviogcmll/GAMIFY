@@ -55,28 +55,35 @@ function setMoscas(root) {
 /** a cor da tela, a FAÍSCA, o PRIMO, os bichos e o som seguem a PIOR fase (chamado em todo render) */
 export function pragaPaint() {
   const pg = R.praga(S), root = document.documentElement, route = location.hash || '#quests';
-  if (pg.phase) root.dataset.praga = pg.phase; else delete root.dataset.praga;
-  if (pg.noite) root.dataset.noite = '1'; else delete root.dataset.noite; // v8: PRAGA
+  const calma = pg.phase > 0 && R.pragaCalma(S); // v10.18 ▶ ESTOU RESOLVENDO: sem tela vermelha, sem tremor e sem sons (as moscas e a faixa ficam, sutis)
+  if (pg.phase && !calma) root.dataset.praga = pg.phase; else delete root.dataset.praga;
+  if (pg.noite && !calma) root.dataset.noite = '1'; else delete root.dataset.noite; // v8: PRAGA
+  if (calma) root.dataset.pragaCalma = '1'; else delete root.dataset.pragaCalma;
   setMoscas(root);
   // LAMBEHOMI: a tela treme ao trocar de aba
-  if (pg.phase >= 4 && route !== lastRoute) { const m = document.getElementById('main'); m?.classList.remove('praga-shake'); void m?.offsetWidth; m?.classList.add('praga-shake'); playFile('praga-chiado', { vol: 0.35 }); }
+  if (pg.phase >= 4 && !calma && route !== lastRoute) { const m = document.getElementById('main'); m?.classList.remove('praga-shake'); void m?.offsetWidth; m?.classList.add('praga-shake'); playFile('praga-chiado', { vol: 0.35 }); }
   lastRoute = route;
-  if (pg.phase !== fxPhase) { if (pg.phase >= 4 && fxPhase < 4) setTimeout(() => uivo(), 1200); fxPhase = pg.phase; fx(pg); } // v7.7: o LAMBEHOMI chega uivando
+  const fxNow = calma ? 0 : pg.phase;
+  if (fxNow !== fxPhase) { if (fxNow >= 4 && fxPhase < 4) setTimeout(() => uivo(), 1200); fxPhase = fxNow; fx({ ...pg, phase: fxNow }); } // v7.7: o LAMBEHOMI chega uivando
   return pg;
 }
 /** faixa no topo de todas as abas a partir da fase 3 */
 export function pragaBanner() {
   const pg = R.praga(S);
   if (pg.phase < 3) return '';
-  const w = pg.worst, more = pg.list.length - 1;
+  const w = pg.worst, more = pg.list.length - 1, ch = R.loboChega(S), falta = ch ? hm(ch.left) : '';
+  if (R.pragaCalma(S)) { const u = new Date(+S.core.praga.calma.until); // v10.18: modo RESOLVENDO, sutil
+    return `<div class="banner praga-b calma"><span class="pb-tag">▶ RESOLVENDO</span><span class="pb-t"><b>${esc(w.text.slice(0, 60))}</b>${more > 0 ? ` e mais ${more}` : ''} · tela calma até ${String(u.getHours()).padStart(2, '0')}:${String(u.getMinutes()).padStart(2, '0')}, depois eu pergunto como tá.${ch ? ` 🐺 O LAMBEHOMI chega em <b>${falta}</b>.` : ''}</span><button class="btn sm" data-act="praga-calma" data-v="off" title="Volta o aviso normal agora">✕ PARAR</button><button class="btn sm pri" data-act="praga-pop" data-id="${w.id}">🧂 BANHO DE SAL GROSSO</button></div>`; }
   const lb = R.lobo(S), ovo = R.brasinha(S).egg;
-  const fim = pg.noite ? (lb.tregua ? ', o LAMBEHOMI levou a BRASINHA e se curou (o GUARANÁ tá de trégua até amanhã), a MEGG DE FÁTIMA tá chocando o ovo e a loja trancou'
+  const fim = pg.noite && ch ? `. <b>🐺 O LAMBEHOMI TÁ CHEGANDO: faltam ${falta} pra ele levar a BRASINHA.</b> Resolve os BO antes disso e ela fica` : pg.noite ? (lb.tregua ? ', o LAMBEHOMI levou a BRASINHA e se curou (o GUARANÁ tá de trégua até amanhã), a MEGG DE FÁTIMA tá chocando o ovo e a loja trancou'
       : ovo ? ', a BRASINHA é OVO (não tem o que roubar: ele continua LAMBEHOMI até o ANTÍDOTO) e a loja trancou' : ', o LAMBEHOMI vem roubar a BRASINHA e a loja trancou')
     : pg.phase >= 4 ? ', a BRASINHA perdeu força e a loja trancou' : `. Se ficar, ela apodrece: o ${lb.st === 'lambehomi' ? 'LAMBEHOMI' : 'GUARANÁ vira LAMBEHOMI e'} sopra a casa`;
   return `<div class="banner praga-b" data-praga="${pg.phase}" ${pg.noite ? 'data-noite="1"' : ''}><span class="pb-tag">${pg.noite ? '🌕 PRAGA' : pg.phase >= 4 ? '🐺 ERRO FATAL NA FITA' : '🪰 ERRO NA FITA'}</span>
     <span class="pb-t"><b>${pg.noite ? `${pg.n4} NO LAMBEHOMI: A NOITE FICOU VERMELHA` : pg.phase >= 4 ? 'O LAMBEHOMI TÁ SOPRANDO A CASA' : 'O TREM TRAPAIADO TÁ SOLTANDO CHORUME'}</b> · ${esc(w.text.slice(0, 60))} (atrasada há ${w.days} dia${w.days > 1 ? 's' : ''})${more > 0 ? ` e mais ${more}` : ''}. ${pg.noite ? 'O PRIMO está com medo de verdade' : 'O PRIMO tá paranoico'}${fim}.<i class="pb-cur">▮</i></span>
-    <button class="btn sm pri" data-act="praga-pop" data-id="${w.id}">🧂 BANHO DE SAL GROSSO</button></div>`;
+    <button class="btn sm" data-act="praga-calma" data-v="on" title="Tô resolvendo: a tela vermelha e os sons saem por ${R.PRAGA_CALMA_MIN} min (a Praga fica sutil) e depois eu pergunto como tá">▶ ESTOU RESOLVENDO</button><button class="btn sm pri" data-act="praga-pop" data-id="${w.id}">🧂 BANHO DE SAL GROSSO</button></div>`;
 }
+/** 5 h 20 min / 40 min */
+const hm = (ms) => { const m = Math.max(1, Math.round(ms / 60e3)), h = Math.floor(m / 60); return h ? `${h} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`; };
 /** o que o PRIMO fala quando está infectado */
 
 // ───── efeitos: bichos andando, títulos corrompidos, o nome da tarefa rastejando, sons de fundo ─────
@@ -169,7 +176,7 @@ function popHtml(x) {
       : `<form class="pp-resched" data-form="praga-ritual" data-id="${x.id}" autocomplete="off"><label class="lbl">📅 Marcar o dia do ritual</label>
       <div class="row pp-days">${days.map(([nm, d], k) => `<button type="button" class="pill ${k === 0 ? 'on' : ''}" data-act="set-field" data-name="plan" data-v="${d}"><span>${nm}</span></button>`).join('')}<input class="inp" type="date" name="plan" required min="${td}" value="${addDays(td, 1)}" style="width:auto"></div>
       <div class="actions"><button class="btn">📅 MARCAR O DIA</button><button type="button" class="btn pri" data-act="praga-rit-done" data-id="${x.id}">🧂 FIZ O RITUAL</button></div></form>`}
-    <p class="meta" style="text-align:right;margin:6px 0 0"><a href="#" data-close>agora não</a></p></div>`;
+    <p class="meta" style="text-align:right;margin:6px 0 0"><button type="button" class="btn sm" data-act="praga-calma" data-v="on" title="A tela vermelha e os sons saem por ${R.PRAGA_CALMA_MIN} min; depois eu pergunto">▶ ESTOU RESOLVENDO</button> <a href="#" data-close>agora não</a></p></div>`;
 }
 export function pragaPop(id) {
   const x = item(id) || R.praga(S).worst;
@@ -190,14 +197,27 @@ function popNext(afterId) {
 /** relógio das janelas: roda a cada 20 s */
 function tick() {
   const pg = R.praga(S);
-  if (pg.phase < 3 || document.hidden || modalOpen()) return;
+  if (R.loboChega(S)?.left === 0) { A.resync(); window.__render?.(); return; } // v10.18: passou o dia de prazo com o app aberto: o LAMBEHOMI chega agora
+  if (!pg.phase || document.hidden || modalOpen()) return;
   const a = document.activeElement;
   if (a && (a.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(a.tagName))) return;
+  if (R.pragaCalma(S)) return; // ▶ RESOLVENDO: nada pula
+  if (S.core.praga?.calma) { askCalma(pg); return; } // a hora de calma acabou: pergunta
+  if (pg.phase < 3) return;
   if (R.neuroOn(S, 'curfew') && ['recolher', 'sono'].includes(R.bodyClock(S).key)) return;
   const gap = Math.max(60e3, R.PRAGA_POP_MS / pg.list.length); // cada infectada aparece dentro de 7 min
   if (Date.now() - lastPop < gap) return;
   const next = [...pg.list].sort((x, y) => (shown.get(x.id) || 0) - (shown.get(y.id) || 0) || y.phase - x.phase)[0];
   pragaPop(next.id);
+}
+
+/** v10.18: a hora de ▶ RESOLVENDO acabou e ainda tem atrasada: pergunta (a tela volta ao normal por trás) */
+function askCalma(pg) {
+  A.pragaResolvendo(false); window.__render?.();
+  const w = pg.worst, ch = R.loboChega(S);
+  openModal(`<div class="praga-pop calma-ask"><h2>🪰 E aí, tá resolvendo?</h2><div class="pp-row">${fig('primo', 2, 'pav', 'PRIMO', true)}<div><p class="pp-t"><b>${esc(w.text)}</b>${pg.list.length > 1 ? ` e mais ${pg.list.length - 1}` : ''}</p>
+    <p class="speech">Passou ${R.PRAGA_CALMA_MIN} min. Ainda tá mexendo nisso, sô?${ch ? ` O LAMBEHOMI chega em ${hm(ch.left)}.` : ''}</p></div></div>
+    <div class="actions"><button type="button" class="btn" data-act="praga-pop" data-id="${w.id}">🧂 JÁ ACABEI / RESOLVER</button><button type="button" class="btn ghost" data-close>NÃO, PODE VOLTAR</button><button type="button" class="btn pri" data-act="praga-calma" data-v="on">▶ SIM, MAIS ${R.PRAGA_CALMA_MIN} MIN</button></div></div>`);
 }
 
 // ───── a cura: BANHO DE SAL GROSSO (a tela limpa de baixo pra cima, com sal grosso e arruda) ─────
@@ -225,6 +245,7 @@ export function extendPraga(ACTIONS, FORMS, jump) {
   setInterval(tick, 20e3);
   Object.assign(ACTIONS, {
     'praga-pop': (d) => pragaPop(d.id),
+    'praga-calma': (d) => { const on = d.v !== 'off'; A.pragaResolvendo(on); closeModal(); sfx('tab'); toast(on ? `▶ Bora! A tela vermelha e os sons saem por ${R.PRAGA_CALMA_MIN} min. Depois eu pergunto como tá.` : '🪰 Aviso da Praga de volta.'); window.__render?.(); },
     'praga-nav': (d) => { const l = R.praga(S).list, x = l[+d.i]; if (x) pragaPop(x.id); },
     'praga-go': (d) => { closeModal(); jump(d.id); },
     'praga-cancel': (d) => { A.setStatus(d.id, 'cancel'); popNext(d.id); },

@@ -44,6 +44,7 @@ import { autoSnapshot, backupBanner, extendBackup, markBackup, restoreDocs } fro
 import { tripBanner, tripCheck, extendTrip } from './trip.js';
 import { extendReview } from './review.js';
 import { extendPlanos, diaCard } from './planos.js';
+import { extendModelos } from './modelos.js';
 import { viewAgora } from './views/agora.js';
 import { extendBujo, afterRenderBujo } from './bujo.js';
 import { extendSelecao, selPaint, selRange, selToggle } from './selecao.js';
@@ -363,7 +364,7 @@ A.onFeedback((fb) => {
   if (fb.loot) setTimeout(() => { sfx('loot'); toast(`${px('chest', 16)} <b>LOOT!</b> ${esc(fb.loot.label)}${fb.loot.itemId ? ' (foi pra SACOLA)' : ''}`, 'gold'); }, 350);
   if (!fb.parada) maybeFazedor(fb); // v10.3: tarefa de estudo feita → "e o que você vai FAZER com isso?"
   if (fb.parada) setTimeout(() => showParada(fb.parada), fb.closedBlock || fb.boss ? 1400 : 600); // v10.2 BAÚ NA PARADA (marco ⚔ ou metade do bloco)
-  if (fb.closedBlock) { toast(`🏁 BLOCO FECHADO: <b>${esc(R.blockName(fb.closedBlock))}</b> · +${fb.closedBlock.xp} XP`, 'good'); confetti(60); }
+  if (fb.closedBlock) { toast(`🏁 BLOCO FECHADO: <b>${esc(R.blockName(fb.closedBlock))}</b> · +${fb.closedBlock.xp} XP`, 'good'); confetti(60); if (fb.closedBlock.premio) setTimeout(() => { toast(`🎁 RECOMPENSA LIBERADA: <b>${esc(fb.closedBlock.premio)}</b>! Tá na SACOLA (FEIRA). Aproveita, cê mereceu.`, 'gold'); sfx('level'); confetti(80); }, 1200); }
   if (fb.boss) { toast(`👹 BOSS RESOLVIDO: <b>${esc(fb.boss.text)}</b> · +${fmtN(fb.boss.xp)} XP · +1 🎟`, 'good'); confetti(); sfx('level'); }
   if (fb.sunday) { toast(`🎁 Baú aberto: <b>+${fb.sunday} XP</b>`, 'good'); sfx('chest'); }
   if (fb.built) sfx('ready');
@@ -445,7 +446,7 @@ const ACTIONS = {
 
   'edit-task': (d) => editTask(d.id),
   'set-status': (d) => { A.setStatus(d.id, d.st); closeModal(); },
-  'due-quick': (d, e, el) => { el.closest('form').due.value = d.d; },
+  'due-quick': (d, e, el) => { const f = el.closest('form'); f.due.value = d.d; f.due.dispatchEvent(new Event('change', { bubbles: true })); },
   'modelo-use': (d) => { const r = A.useModelo(d.id, d.m); if (r?.error) { toast(esc(r.error), 'bad'); return; } sfx('ready'); const t = S.quests.tasks.find((x) => x.id === d.id); closeModal(); if (t) stepPrompt(t); },
   'modelo-del': async (d) => { const m = (S.core.modelos || []).find((x) => x.id === d.m); if (!m || !(await ask('Apagar o modelo?', `"${esc(m.name)}" (${m.passos.length} passos). As tarefas que já usaram ele não mudam.`, 'APAGAR', true))) return; A.delModelo(d.m); const t = S.quests.tasks.find((x) => x.id === d.id); if (t) stepPrompt(t); },
   'modelo-save': (d) => {
@@ -775,6 +776,7 @@ const FORMS = {
     const mk = {}; for (const k of ['star', 'home', 'money', 'goal']) mk[k] = f[k]?.checked || sm.mk[k] || undefined;
     if (b.star && !mk.star) mk.starOff = true;
     const patch = { ...mk, title: title.trim(), due: f.due.value || null, group: gw ? gw.base : gv, win: gw ? gw.id : undefined, prio: f.prio?.checked || undefined };
+    if (f.premio) patch.premio = f.premio.value.trim().replace(/^🎁\s*/u, '') || undefined; // v10.18 🎁 recompensa do bloco
     if (b.st !== 'done') { waitPatch(b, f, col, patch); if (patch.st !== 'wait' && b.st !== 'wait') patch.st = b.st === 'doing' ? 'doing' : ''; } // v10.7: o mesmo AGUARDANDO da tarefa
     const natu = f.querySelector('[name=natu]:checked')?.value; // v10.16 🌱 PLANO
     if (natu === 'plano') { patch.due = null; patch.plano = true; patch.mes = f.mes?.value || undefined; patch.at = undefined; patch.dias = undefined; }
@@ -876,6 +878,7 @@ extendBujo(ACTIONS, FORMS);
 extendSelecao(ACTIONS, FORMS);
 extendMapa(ACTIONS, FORMS);
 extendPlanos(ACTIONS, FORMS);
+extendModelos(ACTIONS, FORMS, () => render());
 extendLobo(ACTIONS);
 extendPagamentos(ACTIONS); // v9.9 pagamentos no bloco
 extendQuebrar(ACTIONS, FORMS); // v10.2 QUEBRAR A META COM O PRIMO

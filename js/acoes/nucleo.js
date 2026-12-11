@@ -95,8 +95,11 @@ export function brasinhaTick() {
     const ids = now4.map((x) => x.id);
     if (ids.join() !== (b.hit || []).join()) { b.hit = ids; changed = true; } // saiu do LAMBEHOMI e voltou um dia = perde de novo
     let roubou = false;
-    if (pg.noite && !b.noite) { b.noite = td; changed = true; if (b.stage > 0) { b.stage = 0; b.calor = 0; b.reborn = true; roubou = true; } }
-    else if (!pg.noite && b.noite) { b.noite = null; changed = true; }
+    // v10.18 (pedido do dono): a PRAGA chegou = o LAMBEHOMI tá CHEGANDO; o roubo só vem R.LOBO_PRAZO_MS (1 dia) depois, se a PRAGA continuar
+    if (b.noite && b.noiteAt == null) { b.noiteAt = 0; b.levou = true; } // PRAGA de antes da v10.18: o roubo já aconteceu
+    if (pg.noite && !b.noite) { b.noite = td; b.noiteAt = Date.now(); b.levou = false; changed = true; ev.push({ k: 'chegando' }); }
+    else if (pg.noite && !b.levou && Date.now() - b.noiteAt >= R.LOBO_PRAZO_MS) { b.levou = true; changed = true; if (b.stage > 0) { b.stage = 0; b.calor = 0; b.reborn = true; roubou = true; } }
+    else if (!pg.noite && b.noite) { b.noite = null; delete b.noiteAt; delete b.levou; changed = true; }
     if (loboTick(pg, roubou, ev)) changed = true;
   }
   b.max = Math.max(b.max || 0, b.stage);
