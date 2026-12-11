@@ -46,6 +46,16 @@ function wantsStep(t, due, quick) {
   return R.neuroOn(S, 'passo');
 }
 
+/** v10.18 TAREFA GRANDE = QUEBRAR: cada passo ganha o 1º dia com folga a partir de amanhã (nunca depois do prazo novo da tarefa) */
+function spreadDays(n, due) {
+  const out = [], asg = {}; let d = addDays(today(), 1);
+  for (let i = 0; i < n; i++) {
+    for (let k = 0; k < 60 && (!due || d < due); k++, d = addDays(d, 1)) { const f = R.folga(S, d); if (f.n + (asg[d] || 0) < f.cap) break; }
+    if (due && d > due) d = due;
+    out.push(d || null); asg[d] = (asg[d] || 0) + 1; if (!due || d < due) d = addDays(d, 1);
+  }
+  return out;
+}
 /** v10.10: os campos de passo do ADIAR COM PASSO: ＋/Enter abre outro, o preço cai a cada passo escrito */
 function wireSteps(t, due) { // v10.14: o editor é o passosEd de ui.js (o mesmo do ritual); aqui só recalcula o preço
   const m = document.querySelector('.modal form.resched'); if (!m) return;
@@ -76,29 +86,34 @@ export async function setDue(id, due, { extra = {}, reopen, quick = false } = {}
     extra = { ...extra, box: { at: r.vals.at, min: +r.vals.min || 25 }, at: r.vals.at };
   }
   // v10.9 ANTI-ADIAR: uma janela só com o MENOR PASSO (e, se for o caso, o aviso do LAMBEHOMI e o preço juntos)
-  let steps = null, paid = false;
+  let steps = null, paid = false, spread = false;
   if (wantsStep(t, due, quick)) {
     asked = true;
     const n = (t.rs || 0) + 1, kids = openKids(t), cost0 = A.reschedCost(t, due), bal = R.totals(S).balance, lambe = n >= R.LAMBE_RS;
     const costMin = A.reschedCost(t, due, R.STEP_MIN); // com passos fica mais barato: só barra se nem o mais barato cabe
     if (costMin && bal < costMin) { sfx('error'); toast(`Faltam ${costMin - bal} XP pra adiar "${esc(clean(t))}" (custa ${cost0} XP). Que tal ▶ COMEÇAR 5 MIN?`, 'bad'); return back(false); }
-    const many = n >= 3;
-    const fala = many ? sorte(['Terceira vez, sô. Ela tá grande demais: quebra em pedacinho que cabe na mão.', 'Quem adia três vezes não tá com preguiça, tá com tarefa grande. Bora picar.'])
+    const many = n >= 2; // v10.18 (pedido do dono: tarefa que trava costuma ser grande e vaga): já na 2ª vez pede pra quebrar
+    const fol = due && R.neuroOn(S, 'folga') ? R.folga(S, due, t.id) : null, folOk = fol?.cheio && fol.livre && fol.livre !== due;
+    const fala = many ? sorte(['De novo, sô? Ela tá grande demais: quebra em pedacinho que cabe na mão.', 'Tarefa que volta é tarefa grande. Pica ela e dá um dia pra cada pedaço.', 'Quem adia três vezes não tá com preguiça, tá com tarefa grande. Bora picar.'])
       : sorte(['Adiar pode. Mas me fala o pedacinho mais bobo dela: 5 minutinho só.', 'Qual o primeiro passo, tão pequeno que dá até vergonha de adiar?', 'Tarefa grande assusta. Passo pequeno, não. Qual é o primeiro?']);
     // v10.10 (pedido do dono): um campo por passo, ＋ (ou Enter) abre o próximo, e cada passo deixa o adiar mais barato (−25%, até 25%)
-    const pr = choose(`${quem(many ? 'primo' : 'frog-lipe', 2, fala)}<h2>🪜 ${n}ª vez adiando</h2>
+    const pr = choose(`${quem(many ? 'primo' : 'frog-lipe', 2, fala)}<h2>${many ? '🧩 Grande demais?' : '🪜'} ${n}ª vez adiando</h2>
       <p class="muted">"<b>${esc(clean(t))}</b>" ${due ? `vai pra <b>${dayTxt(due)}</b>` : 'fica <b>sem data</b>'}. Antes, escreva o <b>menor passo</b> dela (dá pra fazer em 5 min). Cada passo vira um ↳ ${due ? 'com o prazo novo' : '(sem data, igual a ela)'}${cost0 ? ' e deixa o adiar mais barato' : ''}.</p>
       ${kids.length ? `<div class="rs-old"><small class="meta">Passos que ela já tem (${kids.length}) <span>· vão junto pro dia novo, sem pagar</span></small>${kids.slice(0, 12).map((k) => `<span class="rs-old-i" style="--dep:${Math.min(3, depth(k, t))}">↳ ${esc(clean(k))}${k.due ? ` <small class="meta">${dayTxt(k.due)}</small>` : ''}</span>`).join('')}${kids.length > 12 ? `<small class="meta">+${kids.length - 12}</small>` : ''}</div>` : ''}
       <label class="lbl">Passos <small class="meta">(Enter confirma e abre o próximo)</small></label>
       ${passosEd('passos', [], { max: 8, req: !kids.length, ph: 'mais um passo (opcional)', first: kids.length ? 'outro passo (opcional)' : 'ex.: abrir o arquivo e ler a 1ª página' })}
+      ${many && due ? `<label class="row rs-spread" style="gap:6px;margin-top:6px"><input type="checkbox" name="espalhar" checked> 📆 um passo por dia <small class="meta">(cada passo ganha o 1º dia com folga a partir de amanhã${due ? `, até ${dayTxt(due)}` : ''})</small></label>` : ''}
+      ${fol ? `<p class="meta rs-folga">📅 ${dayTxt(due)} já tem ${fol.n} de ${fol.cap} compromisso${fol.cap === 1 ? '' : 's'}${fol.cheio ? ' · <b>cheio</b>' : ' · tem folga ✓'}</p>` : ''}
       ${lambe ? '<p class="muted">🐺 É a ' + n + 'ª remarcação: ela fica marcada pelo <b>LAMBEHOMI</b>. Se passar do prazo de novo, vem a <b>PRAGA</b> na hora.</p>' : ''}
       ${cost0 ? `<p class="muted rs-cost">💸 Adiar custa <b data-rs-cost>${cost0} XP</b> <small class="meta">(sem passo: ${cost0} XP · saldo ${fmtN(bal)})</small></p>` : ''}
       <p class="meta">Ou nem adia: ▶ COMEÇAR 5 MIN agora (aguentou = +${R.COMECO_XP} XP).</p>`,
-      [['no', 'CANCELAR'], ['go', '▶ COMEÇAR 5 MIN'], ['push', `ADIAR COM O PASSO${cost0 ? ` · <span data-rs-cost>${cost0} XP</span>` : ''}`, 'pri']]);
+      [['no', 'CANCELAR'], ['go', '▶ COMEÇAR 5 MIN'], ...(folOk ? [['folga', `📅 → ${dayTxt(fol.livre)} (tem folga)`]] : []), ['push', `ADIAR COM O PASSO${cost0 ? ` · <span data-rs-cost>${cost0} XP</span>` : ''}`, 'pri']]);
     wireSteps(t, due);
     const r = await pr;
     if (!r) return back(false);
     if (r.k === 'go') { setTimeout(() => window.__comecar5?.(t.id), 80); return false; }
+    if (r.k === 'folga') due = fol.livre;
+    spread = many && !!due && !!r.vals.espalhar;
     steps = String(r.vals.passos || '').split('\n').map((x) => x.replace(/^\s*(↳|>|-|\*|\d+[.)])\s*/, '').trim()).filter(Boolean).slice(0, 8);
     extra = { ...extra, _mult: A.stepMult(steps.length) };
     paid = true;
@@ -122,10 +137,11 @@ export async function setDue(id, due, { extra = {}, reopen, quick = false } = {}
   }
   const follow = t.due && (!due || due > t.due) ? openKids(t).filter((k) => k.due && k.due <= t.due && (!due || k.due < due)).length : 0; // v10.13: passos que vão junto, de graça
   let res;
-  if (steps?.length) res = A.batch('adiar com passo', () => { const r0 = A.updateTask(id, { due, ...extra }); if (!r0?.error) for (const p of steps) A.addTask({ text: '↳ ' + p, block: t.block, parent: t.id, due }); return r0; });
+  const days = steps?.length ? (spread ? spreadDays(steps.length, due) : steps.map(() => due)) : [];
+  if (steps?.length) res = A.batch('adiar com passo', () => { const r0 = A.updateTask(id, { due, ...extra }); if (!r0?.error) steps.forEach((p, i) => A.addTask({ text: '↳ ' + p, block: t.block, parent: t.id, due: days[i] })); return r0; });
   else res = A.updateTask(id, { due, ...extra });
   if (res?.error) { sfx('error'); toast(esc(res.error), 'bad'); return back(false); }
   const paidCost = steps ? A.reschedCost(t, due, extra._mult ?? 1) : cost;
-  sfx('drop'); toast(`📅 ${esc(clean(t).slice(0, 40))} → <b>${dayTxt(due)}</b>${paidCost ? ` · −${paidCost} XP` : ''}${steps?.length ? ` · ${steps.length} passo${steps.length > 1 ? 's' : ''} ↳` : ''}${follow ? ` · ${follow} passo${follow > 1 ? 's foram' : ' foi'} junto` : ''}`);
+  sfx('drop'); toast(`📅 ${esc(clean(t).slice(0, 40))} → <b>${dayTxt(due)}</b>${paidCost ? ` · −${paidCost} XP` : ''}${steps?.length ? ` · ${steps.length} passo${steps.length > 1 ? 's' : ''} ↳${spread && steps.length > 1 ? ` (${[...new Set(days)].map(dayTxt).join(', ')})` : ''}` : ''}${follow ? ` · ${follow} passo${follow > 1 ? 's foram' : ' foi'} junto` : ''}`);
   return back(true);
 }

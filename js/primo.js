@@ -188,6 +188,7 @@ export function primoAfterRender() {
     if (e.k === 'up' || e.k === 'reborn') { toast(e.k === 'reborn' ? `🐣 Valeu a PENA! A MEGG DE FÁTIMA chocou e o ovo rachou: a BRASINHA renasceu! <b>${R.BRAS_NAMES[e.stage]}</b>, com um pouco de cinza na cabeça.` : `🐣 A BRASINHA cresceu: <b>${R.BRAS_NAMES[e.stage]}</b>! Bão demais da conta!`, 'gold'); sfx('level'); primoSay(e.k === 'reborn' ? 'Valeu a pena, sô. Cinza na cabeça e fogo no peito.' : 'Óia o tamanho dela! Tá ficando braba, uai.', 'orgulhoso'); }
     if (e.k === 'down') { toast(`🐺 O LAMBEHOMI chegou em <b>${esc(String(e.text).slice(0, 40))}</b>: a BRASINHA perdeu força (agora ${R.BRAS_NAMES[e.stage]}).`, 'bad'); sfx('error'); primoSay('Ele soprou forte. Fica atrás de mim, pequena.', 'suspeito'); }
     if (e.k === 'roubo' || e.k === 'egg') { toast('🌕 PRAGA: o LAMBEHOMI roubou a BRASINHA. A chama dela curou ele, que voltou a ser GUARANÁ (trégua até amanhã). Ela virou OVO e a MEGG DE FÁTIMA já tá chocando: com calor ela renasce.', 'bad'); primoSay('Ele levou a chama dela… e se curou. A MEGG tá chocando o ovo. A gente começa de novo, sô.', 'preocupado'); }
+    if (e.k === 'chegando') { toast(`🌕 PRAGA: o LAMBEHOMI tá CHEGANDO. O PRIMO tem 1 dia pra resolver os BO antes dele levar a BRASINHA. Resolve, remarca ou cancela as atrasadas (▶ ESTOU RESOLVENDO acalma a tela por ${R.PRAGA_CALMA_MIN} min).`, 'bad'); sfx('error'); primoSay('Ele tá vindo, sô. Temos 1 dia. Bora resolver esses BO.', 'preocupado'); }
     if (e.k === 'lobo-vira') { toast('🐺 Uma tarefa apodreceu (passou do limite de TREM TRAPAIADO): o GUARANÁ se isolou e virou LAMBEHOMI. Resolve TODAS as atrasadas que a CAJULINA e a EVE LÃ acham o antídoto.', 'bad'); sfx('error'); primoSay('Uai… o GUARANÁ sumiu no mato. Quem voltou foi o outro.', 'suspeito'); }
     if (e.k === 'antidoto') { antidotoScreen(); primoSay('Ufa! O GUARANÁ voltou. Trem bão, sô.', 'feliz'); } // v9.2: a TELA DO ANTÍDOTO (lobo.js)
   }
@@ -236,7 +237,15 @@ function sapoLine() {
   if (!s) return `<div class="psapo vazio" data-act="sapo-escolher" title="Marque uma tarefa como 🐸 SAPO (a que importa)">🐸 Sem SAPO hoje. Qual é a que importa? <u>marcar</u></div>`;
   return `<div class="psapo" data-act="edit-task" data-id="${s.id}" title="Seu SAPO: engole primeiro, o resto desce fácil">🐸 <b>SAPO:</b> ${esc(String(s.text).replace(/\s*\(\d+\s*XP\)/i, '').replace(/^\s*(↳|>)\s*/, '').slice(0, 60))}${s.due && s.due < td ? ' <small>atrasado</small>' : ''}<button type="button" class="sapo-go" data-act="comecar5" data-id="${s.id}" title="Só começar: 5 minutos">▶ 5 MIN</button></div>`;
 }
+/** v10.18 FREIO DEPOIS DO PICO: ontem rendeu muito acima do seu normal → hoje o teto do dia é menor e o PRIMO avisa */
+function freioLine() {
+  const f = R.freio(S); if (!f) return '';
+  return `<div class="ptip freio" data-phase="vale" title="Depois de um dia muito acima do normal costuma vir um tombo. Um dia mais leve hoje segura o ritmo (PERKS → ⚙ A ENGRENAGEM → FREIO DEPOIS DO PICO)."><b>🛑 FREIO</b> Ontem foi pico: ${f.ontem} feitas (seu normal é ${f.media}). Hoje o teto é ${f.teto}, vai com calma.<small>descansar hoje é o que deixa amanhã render</small></div>`;
+}
 function primoTip() {
+  return freioLine() + primoTip0();
+}
+function primoTip0() {
   if (!R.neuroOn(S, 'clock')) return sapoLine();
   const c = R.bodyClock(S);
   const h = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}` : `${m} min`);

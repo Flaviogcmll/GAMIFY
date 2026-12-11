@@ -2609,6 +2609,12 @@ form[data-form="ritual"]:has(#r-mode option[value="dom"]:checked) :is(.rp-every,
 /* v10.11: alça ⇣ (puxar pra ocupar mais horas), horas marcadas enquanto puxa e o fantasma de COPIAR (Alt) */
 .dia-grow { border: 1px dashed color-mix(in srgb, var(--ink) 30%, transparent); background: color-mix(in srgb, var(--panel) 80%, transparent); color: var(--muted); font-size: 12px; line-height: 1; padding: 3px 6px; border-radius: 6px; cursor: ns-resize; touch-action: none; opacity: .7; }
 .dia-fam:hover .dia-grow, .dia-grow:active { opacity: 1; color: var(--ink); }
+/* v10.18: ＋ horas picadas e 🕐 do passo (dá uma hora pro passo de dentro do cartão) */
+.dia-plus { border: 1px dashed color-mix(in srgb, var(--ink) 30%, transparent); background: color-mix(in srgb, var(--panel) 80%, transparent); color: var(--muted); font-size: 12px; line-height: 1; padding: 3px 6px; border-radius: 6px; cursor: var(--cur-hand, pointer); opacity: .7; }
+.dia-fam:hover .dia-plus, .dia-plus.on { opacity: 1; color: var(--ink); }
+.dia-plus.on { border-style: solid; border-color: var(--c-ok); background: color-mix(in srgb, var(--c-ok) 18%, var(--panel)); }
+.dia-kh { border: 0; background: none; padding: 1px 3px; font-size: 11px; cursor: grab; touch-action: none; opacity: .65; }
+.dia-kh:hover, .dia-kh.picked { opacity: 1; }
 .dia-h.grow-on { background: color-mix(in srgb, var(--c-acao) 16%, transparent); box-shadow: inset 3px 0 0 var(--c-acao); }
 .dia-ghost.copy::after { content: ' ＋ COPIAR'; font: 700 10px var(--f-mono); color: var(--c-acao); }
 .dia-t, .dia-grow { user-select: none; -webkit-user-select: none; }
@@ -2801,7 +2807,7 @@ body:has(.overlay) #vila-bark { display: none; } /* v10.13: o balão da vila nã
 .cal-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 10px; align-items: start; }
 .cal-m { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
 .cal-wd { text-align: center; font: 700 11px/1 var(--f-mono); color: var(--muted); padding: 4px 0; }
-.cal-d { min-height: 86px; padding: 3px; border-radius: 8px; background: var(--panel-2); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cal-d { min-height: 132px; padding: 3px; border-radius: 8px; background: var(--panel-2); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .cal-d.out { opacity: .45; }
 .cal-d.past:not(.hoje) { background: color-mix(in srgb, var(--panel-2) 60%, transparent); }
 .cal-d.hoje { box-shadow: 0 0 0 2px var(--c-acao) inset; }
@@ -2820,6 +2826,10 @@ body:has(.overlay) #vila-bark { display: none; } /* v10.13: o balão da vila nã
 .cal-more { border: 0; background: none; color: var(--muted); font: 700 11px/1.2 var(--f-mono); text-align: left; padding: 1px 4px; cursor: var(--cur-hand, pointer); }
 [data-cal-drop].over { box-shadow: 0 0 0 2px var(--c-acao) inset; }
 .cal-side { border: 1px dashed var(--c-ok); border-radius: var(--rad, 12px); padding: 8px; background: color-mix(in srgb, var(--c-ok) 6%, var(--panel)); display: flex; flex-direction: column; gap: 6px; position: sticky; top: calc(var(--stick, 0px) + 8px); }
+.cal-wrap.mes, .cal-wrap.ano.solo { grid-template-columns: 1fr; } /* v10.18: o mês na largura toda; os planos foram pra baixo */
+.cal-side.cal-below { position: static; }
+.cal-side.cal-below .cal-plist { flex-direction: row; flex-wrap: wrap; }
+.cal-side.cal-below .cal-plist .cal-p { max-width: 260px; }
 .cal-side header { display: flex; flex-direction: column; gap: 2px; }
 .cal-side header b { font-size: 12px; }
 .cal-plist { display: flex; flex-direction: column; gap: 4px; min-height: 40px; }
@@ -2834,7 +2844,7 @@ body:has(.overlay) #vila-bark { display: none; } /* v10.13: o balão da vila nã
 .ano-carga { font-size: 9px; letter-spacing: 1px; color: var(--c-quase); }
 .ano-l { display: flex; flex-direction: column; gap: 3px; }
 @media (max-width: 900px) { .cal-wrap { grid-template-columns: 1fr; } .cal-side { position: static; } .ano-g { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 600px) { .cal-d { min-height: 64px; padding: 2px; } .cal-p.short { font-size: 9.5px; padding: 2px 3px; } .cal-dn { font-size: 11px; } .cal-wd { font-size: 10px; } }
+@media (max-width: 600px) { .cal-d { min-height: 84px; padding: 2px; } .cal-p.short { font-size: 9px; line-height: 1.15; padding: 2px 3px; white-space: normal; overflow-wrap: anywhere; max-height: 3.5em; } /* v10.18: no celular o nome quebra linha (antes cortava em 4 letras) */ .cal-dn { font-size: 11px; } .cal-wd { font-size: 10px; } }
 /* v10.16 🗓 MIGRAÇÃO DO MÊS (bullet) */
 .mig-list { display: flex; flex-direction: column; gap: 6px; }
 .li.mig-row { grid-template-columns: 1fr; gap: 6px; }
@@ -2862,3 +2872,53 @@ img.ag-primo { width: 84px; height: auto; flex: none; }
 .ag-go .btn { text-decoration: none; }
 .ag-off { text-align: center; font-size: 11px; }
 @media (max-width: 600px) { img.ag-primo { width: 64px; } .ag-h { font-size: 17px; } .ag-t, .ag-pl { font-size: 14px; } }
+
+/* v10.18 ▶ ESTOU RESOLVENDO: a faixa da Praga fica sutil (sem vermelho), com canto reto e a pontinha de perigo (é perigo, só mais calmo) */
+.banner.praga-b.calma { background: color-mix(in srgb, var(--c-atencao) 10%, var(--panel)) !important; border: 1px dashed color-mix(in srgb, var(--c-atencao) 60%, transparent) !important; color: var(--ink) !important; animation: none; box-shadow: none; }
+.banner.praga-b.calma .pb-tag { background: var(--c-atencao); color: var(--panel); border-color: var(--c-atencao); animation: none; }
+.banner.praga-b.calma .btn.pri { background: var(--panel); border-color: var(--c-atencao); color: var(--ink); }
+.calma-ask .actions { flex-wrap: wrap; }
+
+/* v10.18 (pedido do dono: "as cores podem ser mais calmas, o vermelho, o verde e afins"): as mesmas famílias de cor com ~25% menos
+   saturação (o significado não muda: vermelho = PRA HOJE, amarelo = ESSA SEMANA, verde = MAIS PRA FRENTE…). */
+:root, :root[data-theme] { --c-urg: #ad594f; --c-quase: #c27b54; --c-atencao: #c19548; --c-ok: #629068; --c-calma: #4a6e8f; --c-espera: #8d7fae; --c-premio: #98713a; --cat-bs: var(--c-urg); }
+:root[data-mode="night"], :root[data-theme][data-mode="night"] { --c-urg: #d48478; --c-quase: #d8946a; --c-atencao: #dbc06e; --c-ok: #9cc294; --c-calma: #89b0c2; --c-espera: #bcaedc; --c-premio: #dbaf6d; }
+
+/* v10.18 🧩 MODELOS DE PASSOS no PERKS */
+.mod-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.mod-i { border: 1px solid var(--line); border-radius: var(--rad, 12px); padding: 8px; background: var(--panel); }
+.mod-i header { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.mod-i ol { margin: 6px 0 0; padding-left: 20px; font-size: 13px; }
+.chip.premio { background: color-mix(in srgb, var(--c-premio) 18%, var(--panel)); border-color: var(--c-premio); }
+
+/* v10.18 PRAZO COM FOLGA (janela da tarefa, anotar rápido, adiar) */
+.folga { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0 2px; font-size: 13px; }
+.folga:empty { display: none; }
+.folga-t.ok { color: var(--c-ok); }
+.folga-t.cheio { color: var(--c-quase); }
+.rs-folga { margin: 6px 0 0; }
+/* v10.18 FREIO DEPOIS DO PICO */
+.ptip.freio { border-left: 3px solid var(--c-calma); }
+/* v10.18 MEU RITMO (SOBREVIVÊNCIA) */
+.rt-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.rt-tile { background: var(--panel); border-radius: var(--rad); padding: 8px; text-align: center; box-shadow: var(--luz, none); }
+.rt-tile b { display: block; font-size: 18px; }
+.rt-tile small { color: var(--muted, var(--ink)); opacity: .8; }
+.rt-h { font-size: 14px; margin: 14px 0 6px; }
+.rt-bars { display: flex; align-items: flex-end; gap: 3px; height: 90px; padding: 4px; background: var(--panel); border-radius: var(--rad); }
+.rt-bars i { flex: 1; min-width: 3px; height: max(2px, var(--h)); background: var(--c-calma); border-radius: 3px 3px 0 0; opacity: .85; }
+.rt-bars i.pico { background: var(--c-premio); opacity: 1; }
+.rt-bars i.seg { box-shadow: -2px 0 0 0 color-mix(in srgb, var(--ink) 15%, transparent); }
+.rt-sem { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; align-items: end; }
+.rt-w { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; }
+.rt-w i { width: 70%; height: 50px; background: linear-gradient(to top, var(--c-calma) var(--h), transparent var(--h)); border-radius: 4px; }
+.rt-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.rt-l { margin: 0; padding-left: 18px; font-size: 13px; }
+.rt-l li { margin: 3px 0; }
+.rt-go { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; text-decoration: underline dotted; cursor: var(--cur-hand, pointer); }
+.rt-freio { background: color-mix(in srgb, var(--c-calma) 14%, transparent); padding: 6px 10px; border-radius: var(--rad); margin: 10px 0 0; }
+.rt-dica { margin-top: 12px; }
+@media (max-width: 700px) {
+  .rt-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rt-cols { grid-template-columns: 1fr; }
+}

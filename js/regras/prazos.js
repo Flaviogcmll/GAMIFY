@@ -153,11 +153,54 @@ export const reschedLocked = (s, t) => neuroOn(s, 'box') && (t?.rs || 0) >= RESC
 /** v10.14 TETO DO DIA (pedido do dono: "o app me estressa, muita coisa pra hoje"): quantas coisas cabem num dia (AJUSTES → teto do dia).
  *  Conta o que é do dia (vence hoje, atrasada ou "trabalhar nela também em" hoje); passo cuja mãe também é do dia não conta à parte.
  *  Passou do teto: o que sobra pode ir pra AMANHÃ SEM CUSTO (sem mosca). Atrasada não sai de graça. */
-export const tetoOf = (s) => +s?.core?.settings?.maxPerDay || C.MAX_PER_DAY;
-export function hojeCarga(s, td = today()) {
-  const all = openTasks(s).filter((t) => !waiting(s, t) && ((t.due && t.due <= td) || (t.dias || []).includes(td)));
+export const tetoBase = (s) => +s?.core?.settings?.maxPerDay || C.MAX_PER_DAY;
+/** v10.18 FREIO DEPOIS DO PICO (pedido do dono: depois de um dia de pico costuma vir um tombo).
+ *  Ontem rendeu PICO_X vezes o seu ritmo (e pelo menos PICO_MIN): hoje o teto desce pra FREIO_X dele e o PRIMO sugere ir com calma. */
+export const PICO_X = 1.6, PICO_MIN = 15, FREIO_X = 0.7;
+/** ritmo médio: feitas por dia nos últimos `dias` dias antes de `ate` (dias de viagem não contam). null = pouco histórico */
+export function ritmoMedio(s, ate = today(), dias = 14) {
+  const done = idx(s).doneByDay, start = s.core?.startDate || ate; let sum = 0, n = 0;
+  for (let i = 1; i <= dias; i++) { const d = addDays(ate, -i); if (d < start) break; if (tripDay(s, d)) continue; sum += done[d] || 0; n++; }
+  return n >= 5 ? sum / n : null;
+}
+export function freio(s, td = today()) {
+  if (!neuroOn(s, 'freio')) return null;
+  const ontem = addDays(td, -1), n = idx(s).doneByDay[ontem] || 0, media = ritmoMedio(s, ontem);
+  if (!media || n < PICO_MIN || n < media * PICO_X) return null;
+  const base = tetoBase(s);
+  return { ontem: n, media: Math.round(media), base, teto: Math.max(2, Math.round(base * FREIO_X)) };
+}
+export const tetoOf = (s, td = today()) => freio(s, td)?.teto || tetoBase(s);
+/** compromissos de um dia: vence nele (hoje: ou já venceu) ou "aparece no MEU DIA em" nele. Passo cuja mãe também é do dia não conta à parte. Plano 🌱 e AGUARDANDO não contam. */
+export function cargaDia(s, d, td = today(), except = null) {
+  const all = openTasks(s).filter((t) => t.id !== except && !waiting(s, t) && ((t.due && (d === td ? t.due <= td : t.due === d)) || (t.dias || []).includes(d)));
   const ids = new Set(all.map((t) => t.id));
   return all.filter((t) => !(t.parent && ids.has(t.parent)));
+}
+export const hojeCarga = (s, td = today()) => cargaDia(s, td, td);
+/** v10.18 PRAZO COM FOLGA: quantos compromissos o dia já tem, quantos cabem (seu ritmo naquele dia da semana, até o teto) e o 1º dia com folga a partir dele. */
+export function folga(s, d, except = null, td = today()) {
+  if (!d) return null;
+  const pace = weekdayPace(s, td), base = tetoBase(s);
+  const cap = (x) => (x === td ? Math.min(tetoOf(s, td), dayCapacity(s, x, pace, base) || 0) : dayCapacity(s, x, pace, base));
+  const n = (x) => cargaDia(s, x, td, except).length;
+  const nd = n(d), cd = cap(d);
+  let livre = null, x = d < td ? td : d;
+  for (let i = 0; i < 90; i++, x = addDays(x, 1)) if (n(x) < cap(x)) { livre = x; break; }
+  return { n: nd, cap: cd, cheio: nd >= cd, livre };
+}
+/** v10.18 painel MEU RITMO (SOBREVIVÊNCIA): ritmo, prazos cumpridos, picos e as que mais foram remarcadas. */
+export function meuRitmo(s, td = today(), dias = 28) {
+  const I = idx(s), out = [];
+  let ok = 0, late = 0, sem = 0;
+  for (let i = 1; i <= dias; i++) { const d = addDays(td, -i); out.push([d, I.doneByDay[d] || 0]); ok += I.onTimeByDay[d] || 0; late += I.lateByDay[d] || 0; }
+  for (const t of allTasks(s)) if (t.st === 'done' && t.doneAt && !t.due && t.doneAt >= addDays(td, -dias) && t.doneAt < td) sem++;
+  const media = ritmoMedio(s, td, dias), media14 = ritmoMedio(s, td, 14);
+  const picos = out.filter(([, n]) => media && n >= Math.max(PICO_MIN, media * PICO_X)).sort((a, b) => b[1] - a[1]).slice(0, 4);
+  const quedas = picos.map(([d]) => [d, I.doneByDay[addDays(d, 1)] || 0]);
+  const pace = weekdayPace(s, td);
+  const remarcadas = openTasks(s).filter((t) => (t.rs || 0) >= 2).sort((a, b) => (b.rs || 0) - (a.rs || 0)).slice(0, 6);
+  return { dias, media, media14, ok, late, pct: ok + late ? Math.round((ok / (ok + late)) * 100) : null, sem, picos, quedas, pace, remarcadas, serie: out.reverse(), freio: freio(s, td) };
 }
 export function hojeOverflow(s, td = today()) {
   const max = tetoOf(s), hoje = hojeCarga(s, td);

@@ -325,7 +325,10 @@ export function bodyClock(s, now = new Date()) {
   const since = (t - wake + 1440) % 1440, awake = (bed - wake + 1440) % 1440 || 960, toBed = awake - since;
   const key = since >= awake ? 'sono' : toBed <= 60 ? 'recolher' : toBed <= 180 ? 'desacelerar' : since < 60 ? 'despertar' : since < 300 ? 'foco' : since < 480 ? 'vale' : 'pico2';
   const meal = (n.meals || []).map(hm).map((m) => ({ at: m, in: (m - t + 1440) % 1440 })).filter((m) => m.in <= 180).sort((a, b) => a.in - b.in)[0];
-  return { key, ...PHASES[key], toBed: key === 'sono' ? 0 : toBed, bed: n.bed, wake: n.wake, sleepH: Math.round(((wake - bed + 1440) % 1440) / 6) / 10,
+  // v10.18 (pedido do dono, horários 22h/6h): cada fase diz as horas DELA, calculadas pelos horários do dono (PERKS → 🧠)
+  const W = { despertar: [wake, wake + 60], foco: [wake + 60, wake + 300], vale: [wake + 300, wake + 480], pico2: [wake + 480, bed - 180], desacelerar: [bed - 180, bed - 60], recolher: [bed - 60, bed], sono: [bed, wake] }[key];
+  const when = `${hhmm(W[0])} às ${hhmm(W[1])}`;
+  return { key, ...PHASES[key], when, tip: `${PHASES[key].tip} (Pros seus horários: das ${when}.)`, toBed: key === 'sono' ? 0 : toBed, bed: n.bed, wake: n.wake, sleepH: Math.round(((wake - bed + 1440) % 1440) / 6) / 10,
     meal: meal ? { at: hhmm(meal.at), in: meal.in } : null, coffeeUntil: hhmm(Math.min(wake + 8 * 60, 15 * 60)), trainUntil: hhmm(bed - 4 * 60) };
 }
 // ───────────────────────── v5.16: BULLET JOURNAL (Ryder Carroll) ─────────────────────────
