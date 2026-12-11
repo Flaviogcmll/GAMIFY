@@ -3049,3 +3049,13 @@ img.ag-primo { width: 84px; height: auto; flex: none; }
 .gx-leg .gx-c { margin: 0 2px 0 6px; }
 .gx-meses { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .gx-meses .gx-d { aspect-ratio: auto; min-height: 38px; text-transform: uppercase; }
+/* v10.21 RELÓGIO: o campo de hora no mesmo papel (24 h; as horas de sono apagadinhas) */
+.gx-h-hora { justify-content: flex-start; gap: 10px; }
+.gx-h-hora b { font-size: 14px; }
+.gx-dica { font: 500 11px/1.3 var(--f-mono); color: var(--muted); }
+.gx-horas, .gx-mins { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; }
+.gx-mins { padding-top: 6px; border-top: 1.5px dashed color-mix(in srgb, var(--ink) 18%, transparent); }
+.gx-horas .gx-d, .gx-mins .gx-d { aspect-ratio: auto; min-height: 32px; font-size: 12px; }
+.gx-hh.sono { color: var(--muted); background: color-mix(in srgb, var(--c-calma) 9%, transparent); }
+.gx-hh.sono.on { color: var(--panel); background: var(--accent); }
+.gx-btn.gx-hora .gx-i { font-size: 13px; }

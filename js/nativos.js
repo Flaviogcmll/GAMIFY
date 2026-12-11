@@ -95,13 +95,14 @@ addEventListener('click', (e) => { if (press?.shown && Date.now() - press.shown 
 addEventListener('contextmenu', (e) => { if (press && tipTarget(e.target)) e.preventDefault(); }, true);
 
 /* ───────────── 2 e 3. LISTA E CALENDÁRIO ───────────── */
-const NAT = 'select:not([multiple]):not([size]), input[type="date"], input[type="month"]';
+const NAT = 'select:not([multiple]):not([size]), input[type="date"], input[type="month"], input[type="time"]';
 const isSel = (n) => n.tagName === 'SELECT';
 const MES3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
 function label(nat) {
   if (isSel(nat)) { const o = nat.options[nat.selectedIndex]; return o ? o.textContent.trim() : '—'; }
   const v = nat.value;
+  if (nat.type === 'time') return v ? v.slice(0, 5) : (nat.getAttribute('placeholder') || 'sem hora');
   if (nat.type === 'month') return v ? `${MES3[+v.slice(5) - 1]} ${v.slice(0, 4)}` : (nat.getAttribute('placeholder') || 'algum dia');
   if (!v) return nat.getAttribute('placeholder') || 'sem data';
   const td = today(), dd = parseDS(v);
@@ -121,12 +122,12 @@ function enhance(nat) {
   if (nat.__gx || nat.closest('.gx-pop')) return;
   const b = document.createElement('button');
   b.type = 'button';
-  b.className = [...new Set(['inp', 'gx-btn', 'gx-' + (isSel(nat) ? 'sel' : nat.type === 'month' ? 'mes' : 'dia'), ...nat.classList])].join(' ');
-  b.innerHTML = `<span class="gx-v"></span><i class="gx-i" aria-hidden="true">${isSel(nat) ? '▾' : '📅'}</i>`;
+  b.className = [...new Set(['inp', 'gx-btn', 'gx-' + (isSel(nat) ? 'sel' : nat.type === 'month' ? 'mes' : nat.type === 'time' ? 'hora' : 'dia'), ...nat.classList])].join(' ');
+  b.innerHTML = `<span class="gx-v"></span><i class="gx-i" aria-hidden="true">${isSel(nat) ? '▾' : nat.type === 'time' ? '🕐' : '📅'}</i>`;
   const lab = nat.getAttribute('aria-label') || (nat.id && document.querySelector(`label[for="${CSS.escape(nat.id)}"]`)?.textContent.trim()) || '';
   b.setAttribute('aria-haspopup', isSel(nat) ? 'listbox' : 'dialog');
   if (lab) b.setAttribute('aria-label', lab);
-  const al = nat.getAttribute('aria-label'), oque = isSel(nat) ? 'escolher' : nat.type === 'month' ? 'escolher o mês' : 'escolher o dia';
+  const al = nat.getAttribute('aria-label'), oque = isSel(nat) ? 'escolher' : nat.type === 'time' ? 'escolher a hora' : nat.type === 'month' ? 'escolher o mês' : 'escolher o dia';
   b.dataset.tip = nat.getAttribute('title') || nat.dataset.tip || (al ? `${al}: ${oque}` : oque[0].toUpperCase() + oque.slice(1)); // o texto do <label> é comprido demais pra legenda
   b.__nat = nat; nat.__gx = b;
   nat.classList.add('gx-nat'); nat.tabIndex = -1; nat.setAttribute('aria-hidden', 'true');
@@ -203,7 +204,7 @@ function openFor(btn) {
   document.body.appendChild(el);
   pop = { el, btn, nat };
   btn.classList.add('aberto'); btn.setAttribute('aria-expanded', 'true');
-  if (isSel(nat)) lista(el, nat); else if (nat.type === 'month') meses(el, nat, +(nat.value || today()).slice(0, 4)); else cal(el, nat, (nat.value || nat.min && nat.min > today() && nat.min || today()).slice(0, 7));
+  if (isSel(nat)) lista(el, nat); else if (nat.type === 'time') relogio(el, nat); else if (nat.type === 'month') meses(el, nat, +(nat.value || today()).slice(0, 4)); else cal(el, nat, (nat.value || nat.min && nat.min > today() && nat.min || today()).slice(0, 7));
   place(el, btn);
 }
 
@@ -270,6 +271,32 @@ function cal(el, nat, ym) {
   };
   setTimeout(() => el.querySelector('.gx-d.on, .gx-d.hoje, .gx-d:not(:disabled)')?.focus({ preventScroll: true }), 0);
 }
+/* v10.21 RELÓGIO (campo de hora): as 24 horas numa grade (as do sono, entre a hora de dormir e a de acordar, ficam
+   apagadinhas) + os minutos. Tocar na hora guarda a hora e fica aberto; tocar no minuto fecha. Sempre 24 h ("14:30"). */
+const toMin = (v) => { const m = /^(\d{1,2}):(\d{2})/.exec(v || ''); return m ? +m[1] * 60 + +m[2] : null; };
+function relogio(el, nat, hSel) {
+  const cur = toMin(nat.value), step = Math.max(60, +nat.step || 300) / 60; // step em segundos (1800 = de 30 em 30)
+  const passo = step >= 60 ? 60 : step >= 30 ? 30 : step >= 15 ? 15 : 5;
+  const h0 = hSel ?? (cur != null ? Math.floor(cur / 60) : null), m0 = cur != null ? cur % 60 : null;
+  const n = S.core?.settings?.neuro || {}, acorda = toMin(n.wake || '07:00'), dorme = toMin(n.bed || '23:00');
+  const sono = (h) => { const a = h * 60; return dorme > acorda ? (a >= dorme || a + 59 < acorda) : (a >= dorme && a + 59 < acorda); };
+  const okT = (v) => (!nat.min || v >= nat.min) && (!nat.max || v <= nat.max);
+  const agora = new Date(), hh = agora.getHours();
+  const horas = Array.from({ length: 24 }, (_, i) => (i + 5) % 24); // começa às 05h: o dia do dono, a madrugada no fim
+  const mins = []; for (let m = 0; m < 60; m += passo) mins.push(m);
+  const v = (h, m) => `${pad(h)}:${pad(m)}`;
+  el.dataset.min = 272;
+  el.innerHTML = `<header class="gx-h gx-h-hora"><b>${h0 != null ? v(h0, m0 != null && hSel == null ? m0 : 0) : '--:--'}</b><span class="gx-dica">${h0 == null ? 'toque na hora' : 'agora o minuto'}</span></header>
+    <div class="gx-horas">${horas.map((h) => `<button type="button" class="gx-d gx-hh${h === h0 ? ' on' : ''}${h === hh ? ' hoje' : ''}${sono(h) ? ' sono' : ''}" data-h="${h}"${okT(v(h, 59)) || okT(v(h, 0)) ? '' : ' disabled'}${sono(h) ? ' data-tip="Hora de dormir"' : ''}>${pad(h)}</button>`).join('')}</div>
+    ${passo < 60 ? `<div class="gx-mins">${mins.map((m) => `<button type="button" class="gx-d gx-mm${h0 != null && m === m0 && hSel == null ? ' on' : ''}" data-m="${m}"${h0 == null || !okT(v(h0, m)) ? ' disabled' : ''}>:${pad(m)}</button>`).join('')}</div>` : ''}
+    <div class="gx-atalhos">${[['AGORA', v(hh, Math.ceil(agora.getMinutes() / passo) * passo % 60)]].map(([t, x]) => `<button type="button" class="gx-a" data-v="${x}"${okT(x) ? '' : ' disabled'}>${t}</button>`).join('')}${nat.required ? '' : '<button type="button" class="gx-a gx-limpa" data-v="">SEM HORA</button>'}</div>`;
+  el.onclick = (e) => {
+    const bh = e.target.closest('.gx-hh'); if (bh && !bh.disabled) { const h = +bh.dataset.h; if (passo >= 60) pick(nat, v(h, 0)); else { relogio(el, nat, h); el.querySelector('.gx-mm:not(:disabled)')?.focus({ preventScroll: true }); } return; }
+    const bm = e.target.closest('.gx-mm'); if (bm && !bm.disabled) { pick(nat, v(h0, +bm.dataset.m)); return; }
+    const b = e.target.closest('[data-v]'); if (b && !b.disabled) pick(nat, b.dataset.v);
+  };
+  if (hSel == null) setTimeout(() => el.querySelector('.gx-hh.on, .gx-hh.hoje')?.focus({ preventScroll: true }), 0);
+}
 function meses(el, nat, y) {
   const cur = today().slice(0, 7);
   const okM = (v) => (!nat.min || v >= nat.min.slice(0, 7)) && (!nat.max || v <= nat.max.slice(0, 7));
@@ -296,10 +323,10 @@ document.addEventListener('keydown', (e) => {
   if (!pop) return;
   if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closePop(); return; } // fecha só a lista, não a janela
   if (e.key === 'Tab') { closePop(false); return; }
-  const list = [...pop.el.querySelectorAll(pop.el.classList.contains('gx-lista') ? '.gx-o:not([hidden]):not(:disabled)' : '.gx-grade .gx-d:not(:disabled), .gx-meses .gx-d:not(:disabled)')];
+  const list = [...pop.el.querySelectorAll(pop.el.classList.contains('gx-lista') ? '.gx-o:not([hidden]):not(:disabled)' : '.gx-grade .gx-d:not(:disabled), .gx-meses .gx-d:not(:disabled), .gx-horas .gx-d:not(:disabled), .gx-mins .gx-d:not(:disabled)')];
   if (!list.length) return;
   const i = list.indexOf(document.activeElement);
-  const cal7 = pop.el.classList.contains('gx-cal') && pop.el.querySelector('.gx-grade') ? 7 : pop.el.querySelector('.gx-meses') ? 3 : 1;
+  const cal7 = pop.el.querySelector('.gx-grade') ? 7 : pop.el.querySelector('.gx-horas') ? 6 : pop.el.querySelector('.gx-meses') ? 3 : 1;
   const mv = { ArrowDown: cal7, ArrowUp: -cal7, ArrowRight: cal7 > 1 ? 1 : 0, ArrowLeft: cal7 > 1 ? -1 : 0 }[e.key];
   if (mv) { e.preventDefault(); list[Math.max(0, Math.min(list.length - 1, (i < 0 ? 0 : i + mv)))]?.focus(); return; }
   if (e.key === 'Enter' && e.target.classList?.contains('gx-q')) { e.preventDefault(); list[0]?.click(); }
