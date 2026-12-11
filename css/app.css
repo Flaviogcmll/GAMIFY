@@ -3104,20 +3104,49 @@ img.ag-primo { width: 84px; height: auto; flex: none; }
 
 /* RABISCOS DE CANETA: títulos sublinhados à mão, números circulados e setinhas desenhadas */
 :root {
-  --rabisco: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 10' preserveAspectRatio='none'%3E%3Cpath d='M2 6.5c18-2.6 34-3.4 52-2.1 16 1.1 27 3 46 2.4 21-.7 33-4.3 56-4 15 .2 27 1.4 42 2.8' fill='none' stroke='%23a8742a' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
+  --tinta: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 12' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%2377423c' stroke-linecap='round'%3E%3Cpath d='M5 4.2L210 3.7' stroke-width='1.7' opacity='.8' stroke-dasharray='70 3 46 5 60 2 200'/%3E%3Cpath d='M3 5.6L228 5.1' stroke-width='2' opacity='.95' stroke-dasharray='120 2 64 3 200'/%3E%3Cpath d='M4 7L233 6.6' stroke-width='2' opacity='.9' stroke-dasharray='38 4 96 2 52 3 200'/%3E%3Cpath d='M7 8.4L220 8.2' stroke-width='1.6' opacity='.75' stroke-dasharray='90 6 30 3 70 4 200'/%3E%3Cpath d='M212 4.6L238 4' stroke-width='.8' opacity='.55'/%3E%3Cpath d='M222 8L239 9' stroke-width='.7' opacity='.5'/%3E%3C/g%3E%3Ccircle cx='236' cy='10.6' r='1.1' fill='%2377423c' opacity='.8'/%3E%3C/svg%3E");
+  --faisca: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 12' preserveAspectRatio='none'%3E%3Cg fill='%23ea9145'%3E%3Crect x='74' y='3' width='2' height='2'/%3E%3Crect x='124' y='6' width='1.6' height='1.6'/%3E%3Crect x='186' y='2.4' width='2' height='2'/%3E%3Crect x='42' y='6.4' width='1.6' height='1.6'/%3E%3C/g%3E%3Cg fill='%23f8bc56'%3E%3Crect x='96' y='1' width='1.6' height='1.6'/%3E%3Crect x='160' y='4.6' width='1.8' height='1.8'/%3E%3Crect x='214' y='1.6' width='1.4' height='1.4'/%3E%3Crect x='20' y='2.6' width='1.4' height='1.4'/%3E%3C/g%3E%3Cg fill='%23d76443'%3E%3Crect x='140' y='8.4' width='1.4' height='1.4'/%3E%3Crect x='60' y='9' width='1.2' height='1.2'/%3E%3C/g%3E%3C/svg%3E");
   --circulo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 60' preserveAspectRatio='none'%3E%3Cpath d='M62 6C38 2 9 10 5 29c-4 18 22 27 48 26 27-1 44-11 42-27C93 12 72 4 46 6' fill='none' stroke='%23a8742a' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
   --seta: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 18'%3E%3Cpath d='M2 3c2 7 8 11 22 10M19 8.5l6 4.5-6.5 3.5' fill='none' stroke='%23a8742a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 :root[data-mode="night"] {
-  --rabisco: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 10' preserveAspectRatio='none'%3E%3Cpath d='M2 6.5c18-2.6 34-3.4 52-2.1 16 1.1 27 3 46 2.4 21-.7 33-4.3 56-4 15 .2 27 1.4 42 2.8' fill='none' stroke='%23eeb35a' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
+  --tinta: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 12' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%23c9a088' stroke-linecap='round'%3E%3Cpath d='M5 4.2L210 3.7' stroke-width='1.7' opacity='.8' stroke-dasharray='70 3 46 5 60 2 200'/%3E%3Cpath d='M3 5.6L228 5.1' stroke-width='2' opacity='.95' stroke-dasharray='120 2 64 3 200'/%3E%3Cpath d='M4 7L233 6.6' stroke-width='2' opacity='.9' stroke-dasharray='38 4 96 2 52 3 200'/%3E%3Cpath d='M7 8.4L220 8.2' stroke-width='1.6' opacity='.75' stroke-dasharray='90 6 30 3 70 4 200'/%3E%3Cpath d='M212 4.6L238 4' stroke-width='.8' opacity='.55'/%3E%3Cpath d='M222 8L239 9' stroke-width='.7' opacity='.5'/%3E%3C/g%3E%3Ccircle cx='236' cy='10.6' r='1.1' fill='%23c9a088' opacity='.8'/%3E%3C/svg%3E");
   --circulo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 60' preserveAspectRatio='none'%3E%3Cpath d='M62 6C38 2 9 10 5 29c-4 18 22 27 48 26 27-1 44-11 42-27C93 12 72 4 46 6' fill='none' stroke='%23eeb35a' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
   --seta: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 18'%3E%3Cpath d='M2 3c2 7 8 11 22 10M19 8.5l6 4.5-6.5 3.5' fill='none' stroke='%23eeb35a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 /* títulos dos cartões e dos banners: sublinhado à mão (no lugar do marca-texto) */
-#main .card > header h2 { background: var(--rabisco) 0 100% / min(100%, 260px) 7px no-repeat; padding-bottom: 7px; }
-.vit-h h2 { background: var(--rabisco) 0 100% / min(100%, 300px) 7px no-repeat; padding-bottom: 7px; }
+/* v10.23 PINCELADA DE TINTA (pedido do dono: "caderno de pintor do PRIMO, mágico com a pena da BRASINHA"): traço reto de tinta sépia com falhas de pincel seco; ao passar a pena (mouse/dedo) acendem faíscas de brasa nas falhas */
+#main .card > header h2, .vit-h h2 { --tw: min(100%, 260px); background: var(--tinta) 0 100% / var(--tw) 9px no-repeat; padding-bottom: 9px; }
+.vit-h h2 { --tw: min(100%, 300px); }
+#main .card > header:hover h2, .vit-h:hover h2 { background: var(--faisca) 0 100% / var(--tw) 9px no-repeat, var(--tinta) 0 100% / var(--tw) 9px no-repeat; animation: faisca-sobe 1.1s ease-out both; }
+@keyframes faisca-sobe { 0% { background-position: 0 100%, 0 100%; } 100% { background-position: 0 calc(100% - 7px), 0 100%; } }
+@media (prefers-reduced-motion: reduce) { #main .card > header:hover h2, .vit-h:hover h2 { animation: none; } }
 /* números importantes circulados: a NOTA DA SEMANA e os quadrinhos de resumo */
 .vitrine .nt-big > b, .tiles:not(.feira-tiles) .stat b { background: var(--circulo) center / 100% 100% no-repeat; padding: 4px 12px; margin: -2px auto; width: fit-content; }
 .vitrine .nt-big > b { padding: 10px 22px; }
 /* setinha desenhada antes dos avisos de "vazio" */
 .empty::before { content: ''; display: inline-block; width: 26px; height: 16px; margin-right: 6px; vertical-align: -3px; background: var(--seta) center / contain no-repeat; }
+
+/* ───── v10.23: a AGENDA (SEMANA · MÊS · ANO) com o manuseio do MEU DIA ───── */
+/* faixa presa no topo: DIA · SEMANA · MÊS · ANO e ◄ ► */
+.ag-fixo { position: sticky; top: var(--stick, 0px); z-index: 25; margin: 0 0 10px; padding: 6px 10px; border: 1.5px solid var(--edge); border-radius: 10px;
+  background: repeating-linear-gradient(to bottom, transparent 0 21px, color-mix(in srgb, var(--c-calma) 12%, transparent) 21px 22px), var(--panel); box-shadow: 0 6px 0 var(--bg), 2px 3px 0 var(--shadow); }
+.ag-fixo .dia-nav { margin: 0; }
+@media (max-width: 700px) { .ag-fixo { padding: 5px 6px; border-radius: 8px; } .ag-fixo .dia-nav { gap: 4px; margin: 0; } .ag-fixo .dia-nav .grow { display: none; } .ag-fixo .dia-seg .btn, .ag-fixo .dia-nav > .btn:not([data-act="ag-dia"]) { padding: 4px 5px; font-size: 10px; } }
+/* menuzinho do TREM (tocar numa tarefa da SEMANA/MÊS/ANO) */
+.ag-menu.etq { position: fixed; z-index: 9000; display: flex; flex-direction: column; gap: 6px; padding: 12px 12px 12px; max-width: none; white-space: normal; opacity: 1; pointer-events: auto; transform: rotate(-.4deg); animation: sheet-in .14s ease-out; }
+.ag-menu.etq::after { display: none; }
+.ag-menu .ag-m-t { display: block; width: auto; max-width: 100%; font: 700 13px/1.3 var(--f-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: none; }
+.ag-menu .ag-m-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ag-menu .ag-m-dia { display: inline-flex; }
+.ag-menu small.meta { margin-top: 2px; }
+@keyframes sheet-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+/* zonas presas embaixo enquanto arrasta (ou com um TREM escolhido no celular) */
+.ag-zonas { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 8500; display: flex; gap: 8px; padding: 8px; border: 2px solid var(--edge); border-radius: 14px; background: color-mix(in srgb, var(--panel) 94%, transparent); box-shadow: 3px 4px 0 var(--shadow); max-width: calc(100vw - 16px); }
+.ag-z { padding: 10px 12px; border: 2px dashed var(--edge); border-radius: 10px; font: 700 12px/1 var(--f-mono); white-space: nowrap; cursor: var(--cur-hand, pointer); transition: transform .12s, background .12s; }
+.ag-z[data-ag-zone="feita"] { border-color: var(--c-ok); }
+.ag-z[data-ag-zone="amanha"] { border-color: var(--c-quase); }
+.ag-z[data-ag-zone="sem"] { border-color: var(--c-neutro); }
+.ag-z[data-ag-zone="cancel"] { border-color: var(--c-urg); }
+.ag-z.over { transform: scale(1.08); background: color-mix(in srgb, var(--c-acao) 18%, var(--panel)); border-style: solid; }
+@media (max-width: 700px) { .ag-zonas { bottom: 72px; gap: 4px; padding: 5px; } .ag-z { padding: 9px 7px; font-size: 10.5px; } }

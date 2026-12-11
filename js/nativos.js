@@ -248,7 +248,7 @@ function carga(d, td) {
 const okDia = (nat, d) => (!nat.min || d >= nat.min) && (!nat.max || d <= nat.max);
 function cal(el, nat, ym) {
   const td = today(), [y, m] = ym.split('-').map(Number);
-  const first = `${ym}-01`, start = addDays(first, -((weekday(first) + 6) % 7)); // a semana começa na segunda
+  const first = `${ym}-01`, start = addDays(first, -weekday(first)); // v10.23: a semana começa no domingo (pedido do dono)
   const prevM = toDS(new Date(y, m - 2, 1)).slice(0, 7), nextM = toDS(new Date(y, m, 1)).slice(0, 7);
   const atalhos = [['HOJE', td], ['AMANHÃ', addDays(td, 1)], ['+7', addDays(td, 7)]];
   let cells = '';
@@ -262,7 +262,7 @@ function cal(el, nat, ym) {
   el.dataset.min = 268;
   el.innerHTML = `<header class="gx-h"><button type="button" class="gx-nav" data-m="${prevM}" aria-label="Mês anterior">◄</button><b>${plain(R.MESES_LONGO[m - 1])} ${y}</b><button type="button" class="gx-nav" data-m="${nextM}" aria-label="Próximo mês">►</button></header>
     <div class="gx-atalhos">${atalhos.map(([t, d]) => `<button type="button" class="gx-a${d === nat.value ? ' on' : ''}" data-v="${d}"${okDia(nat, d) ? '' : ' disabled'}>${t}</button>`).join('')}${nat.required ? '' : '<button type="button" class="gx-a gx-limpa" data-v="">SEM DATA</button>'}</div>
-    <div class="gx-sem">${['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map((x) => `<span>${x}</span>`).join('')}</div>
+    <div class="gx-sem">${['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((x) => `<span>${x}</span>`).join('')}</div>
     <div class="gx-grade">${cells}</div>
     <p class="gx-leg"><i class="gx-c" data-tone="ok"></i> tranquilo <i class="gx-c" data-tone="atencao"></i> enchendo <i class="gx-c" data-tone="urg"></i> cheio</p>`;
   el.onclick = (e) => {

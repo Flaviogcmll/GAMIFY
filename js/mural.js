@@ -4,6 +4,7 @@
 // O 1º arrasto "congela" o desenho em colunas que já estava na tela (ninguém pula de lugar) e daí em diante vale o mural.
 import * as A from './actions.js';
 import { sfx } from './audio.js';
+import { arrastoOn, arrastoOff } from './util.js';
 
 const GAP = 16;
 export const muralPc = () => matchMedia('(min-width: 900px) and (pointer: fine)').matches;
@@ -61,7 +62,7 @@ document.addEventListener('pointermove', (e) => {
   if (!mv.on) {
     if (Math.hypot(e.clientX - mv.x0, e.clientY - mv.y0) < 5) return;
     if (!mv.m.classList.contains('mural')) congela(mv.m);
-    mv.on = true; mv.l0 = mv.it.offsetLeft; mv.t0 = mv.it.offsetTop;
+    mv.on = true; arrastoOn(); mv.l0 = mv.it.offsetLeft; mv.t0 = mv.it.offsetTop;
     const top = Math.max(0, ...[...mv.m.querySelectorAll(':scope > .mitem')].map((x) => +x.style.zIndex || 1));
     mv.it.style.zIndex = top + 1; mv.it.classList.add('pi-solto'); sfx('pick');
   }
@@ -71,14 +72,19 @@ document.addEventListener('pointermove', (e) => {
   altura(mv.m);
   if (e.clientY < 70) scrollBy(0, -12); else if (e.clientY > innerHeight - 70) scrollBy(0, 12);
 }, true);
-document.addEventListener('pointerup', () => {
+function soltaMural() {
   if (!mv) return;
   const d = mv; mv = null;
   if (!d.on) return;
+  arrastoOff();
   d.it.classList.remove('pi-solto');
+  if (!d.it.isConnected || !d.m.isConnected) { window.__render?.(); return; } // a tela mudou no meio: não grava posição de bloco que saiu da tela
   const W = d.m.clientWidth, its = [...d.m.querySelectorAll(':scope > .mitem[data-bid]')];
   // as camadas ficam 1, 2, 3… na ordem de agora (o que foi mexido por último no topo)
   const ord = [...its].sort((a, b) => (+a.style.zIndex || 1) - (+b.style.zIndex || 1));
   A.setBlockPos(its.map((it) => ({ id: it.dataset.bid, x: it.offsetLeft / W, y: it.offsetTop, z: ord.indexOf(it) + 1 })));
   sfx('drop');
-}, true);
+}
+document.addEventListener('pointerup', soltaMural, true);
+document.addEventListener('pointercancel', soltaMural, true); // v10.23: o navegador cancelou o toque (ou a janela perdeu o foco): solta onde está
+addEventListener('blur', soltaMural);
