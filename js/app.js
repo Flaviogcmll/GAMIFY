@@ -178,6 +178,7 @@ function recolherView(c) {
 }
 function render() {
   if (!status.loaded) return;
+  if (window.__arrastando && Date.now() - window.__arrastando < 60000) { window.__renderDepois = true; return; } // v10.23 (bug do dono: "o bloco congelou na tela"): redesenhar no meio do arrasto deixava o bloco segurado solto e parado; espera soltar
   let cur = route();
   if (status.empty) { $main.innerHTML = welcome(); return; }
   if (!S.core || !S.quests || !S.marks || !S.loja) { $main.innerHTML = '<div class="empty px" style="padding:60px;text-align:center">carregando…</div>'; return; }

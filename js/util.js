@@ -23,6 +23,11 @@ export const diffDays = (a, b) => Math.round((parseDS(b) - parseDS(a)) / 864e5);
 export const weekday = (ds) => parseDS(ds).getDay();
 /** segunda-feira da semana de ds */
 export const weekStart = (ds) => addDays(ds, -((weekday(ds) + 6) % 7));
+/** v10.23 (bug do bloco congelado): enquanto arrasta, o render() espera; ao soltar, redesenha o que ficou pendente */
+export const arrastoOn = () => { window.__arrastando = Date.now(); };
+export const arrastoOff = () => { window.__arrastando = false; if (window.__renderDepois) { window.__renderDepois = false; setTimeout(() => window.__render?.(), 0); } };
+/** v10.23 (pedido do dono): os CALENDÁRIOS da tela começam no DOMINGO. As semanas do JOGO (desafios, hábitos, liga, boss da semana) continuam na segunda (`weekStart`). */
+export const calStart = (ds) => addDays(ds, -weekday(ds));
 export const range = (from, n) => Array.from({ length: n }, (_, i) => addDays(from, i));
 
 export const DOW = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];

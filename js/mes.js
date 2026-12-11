@@ -7,7 +7,7 @@
 import { S } from './store.js';
 import * as R from './rules.js';
 import * as A from './actions.js';
-import { esc, today, addDays, fmtDM, weekday, weekStart, diffDays, lightNow } from './util.js';
+import { esc, today, addDays, fmtDM, weekday, calStart, diffDays, lightNow } from './util.js';
 import { toast, openModal, closeModal } from './ui.js';
 import { sfx } from './audio.js';
 import { vitrine, quem } from './elenco.js';
@@ -16,7 +16,7 @@ import { setDue } from './remarcar.js';
 const clean = (t) => String(t || '').replace(/\s*\(\d+\s*XP\)/i, '').replace(/^\s*(↳|>)+\s*/, '').replace(/[⭐🛡💰]/g, '').replace(/\s+/g, ' ').trim();
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } } };
 const VIEW_KEY = 'gamify-ui:dia-sem';
-const DOW2 = ['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM'];
+const DOW2 = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB']; // v10.23: domingo primeiro
 /** em qual zoom a AGENDA está: '0' dia · '1' semana · 'mes' · 'ano' */
 export const viewToggle = (cur) => `<span class="seg dia-seg" role="group" aria-label="Ver o dia, a semana, o mês ou o ano">${[['0', '☀ DIA'], ['1', '📆 SEMANA'], ['mes', '🗓 MÊS'], ['ano', '🗺 ANO']].map(([v, n]) => `<button type="button" class="btn sm ${cur === v ? 'on' : 'ghost'}" data-act="dia-sem" data-v="${v}" aria-pressed="${cur === v}">${n}</button>`).join('')}</span>${planosBtn()}`;
 // v10.18 (pedido do dono: "botão de esconder o que é plano, pra ver só os compromissos"): vale no DIA, SEMANA, MÊS e ANO
@@ -55,8 +55,8 @@ const navBtns = (unit, label) => `<button class="btn sm" data-act="cal-nav" data
 
 // ───── 🗓 MÊS ─────
 export function mesCard(ui, shut, picked) {
-  const td = today(), m = ancora(ui).slice(0, 7), first = m + '-01', last = R.diaNoMes('2000-01-31', m), start = weekStart(first), { blocks, tasks } = itens();
-  const days = []; for (let d = start; d <= last || weekday(d) !== 1; d = addDays(d, 1)) days.push(d);
+  const td = today(), m = ancora(ui).slice(0, 7), first = m + '-01', last = R.diaNoMes('2000-01-31', m), start = calStart(first), { blocks, tasks } = itens();
+  const days = []; for (let d = start; d <= last || weekday(d) !== 0; d = addDays(d, 1)) days.push(d);
   const byDay = {};
   for (const b of blocks) if (!b.plano && b.due && b.due >= start && b.due <= days[days.length - 1]) (byDay[b.due] ||= []).push(['b', b]);
   for (const t of tasks) if (!isPl(t) && t.due && t.due >= start && t.due <= days[days.length - 1]) (byDay[t.due] ||= []).push(['t', t]);
@@ -69,7 +69,7 @@ export function mesCard(ui, shut, picked) {
   }).join('');
   const planos = [...blocks.filter((b) => b.plano && b.mes === m).map((b) => ['b', b]), ...tasks.filter((t) => isPl(t) && R.planoMes(S, t) === m && t.plano).map((t) => ['t', t])];
   const pend = R.migraBujo(S, td);
-  const nav = `<div class="row dia-nav">${navBtns('mes', R.mesNome(m, true))}${m !== td.slice(0, 7) ? '<button class="btn sm ghost" data-act="ag-dia" data-dir="0">HOJE</button>' : ''}<span class="grow"></span>${viewToggle('mes')}</div>`;
+  const nav = `<!--agnav--><div class="row dia-nav">${navBtns('mes', R.mesNome(m, true))}${m !== td.slice(0, 7) ? '<button class="btn sm ghost" data-act="ag-dia" data-dir="0">HOJE</button>' : ''}<span class="grow"></span>${viewToggle('mes')}</div><!--/agnav-->`;
   const tip = `<p class="meta sem-tip">${picked ? '<b>Agora toque num dia (ou em 🌱 PLANOS DO MÊS).</b>' : 'Arraste (no celular: toque e depois toque no destino). 🌱 Plano muda de mês ou ganha dia de graça; 📌 compromisso empurrado cobra como adiar. Toque no número pra abrir o dia.'}</p>`;
   // v10.18 (pedido do dono): os planos do mês saíram da direita (apertavam o calendário) e foram pra uma faixa EMBAIXO
   const side = planosOff() ? (pend.n && m === td.slice(0, 7) ? `<div class="row" style="margin-top:8px"><button type="button" class="btn sm" data-act="migra-open">🗓 MIGRAÇÃO DO MÊS (${pend.n})</button></div>` : '') : `<aside class="cal-side cal-below" data-cal-drop="plano" data-m="${m}"><header><b>🌱 PLANOS DE ${esc(R.mesNome(m, true))}</b><small class="meta">sem dia, sem cobrança. Arraste pra um dia quando virar compromisso.</small></header>
@@ -95,7 +95,7 @@ export function anoCard(ui, shut, picked) {
         ${!bl.length && !pt.length && !tc.length ? '<small class="meta">livre</small>' : ''}</div></section>`;
   }).join('');
   const algum = [...blocks.filter((b) => b.plano && !b.mes).map((b) => ['b', b]), ...tasks.filter((t) => t.plano && !t.mes).map((t) => ['t', t])];
-  const nav = `<div class="row dia-nav">${navBtns('ano', y)}${y !== td.slice(0, 4) ? '<button class="btn sm ghost" data-act="ag-dia" data-dir="0">HOJE</button>' : ''}<span class="grow"></span>${viewToggle('ano')}</div>`;
+  const nav = `<!--agnav--><div class="row dia-nav">${navBtns('ano', y)}${y !== td.slice(0, 4) ? '<button class="btn sm ghost" data-act="ag-dia" data-dir="0">HOJE</button>' : ''}<span class="grow"></span>${viewToggle('ano')}</div><!--/agnav-->`;
   const tip = `<p class="meta sem-tip">${picked ? '<b>Agora toque num mês (ou em 🌱 ALGUM DIA).</b>' : 'Arraste um bloco ou plano pra outro mês (◄ ► troca o ano). 🌱 Plano muda de graça; 📌 compromisso vai pro mesmo dia do outro mês (empurrar tarefa cobra como adiar). Toque no nome do mês pra abrir ele.'}</p>`;
   const side = planosOff() ? '' : `<aside class="cal-side ano-algum" data-cal-drop="algum"><header><b>🌱 ALGUM DIA</b><small class="meta">planos sem mês. Arraste pra um mês quando der vontade.</small></header>
     <div class="cal-plist">${algum.map(([k, x]) => pill(x, k, 'algum', picked)).join('') || '<p class="meta">Vazio. Marque algo como 🌱 PLANO (na janela da tarefa ou do bloco) e ele aparece aqui.</p>'}</div></aside>`;

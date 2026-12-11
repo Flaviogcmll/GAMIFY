@@ -7,7 +7,7 @@ import * as A from './actions.js';
 import * as R from './rules.js';
 import { toast, ask } from './ui.js';
 import { quem } from './elenco.js';
-import { esc, today, fmtN } from './util.js';
+import { esc, today, fmtN, arrastoOn, arrastoOff } from './util.js';
 import { setDue } from './remarcar.js';
 
 const ls = {
@@ -54,6 +54,7 @@ document.addEventListener('pointerdown', (e) => {
   const h = e.target.closest('[data-handle]');
   if (!h || (h.dataset.handle !== 'task' && h.dataset.handle !== 'block')) return;
   e.preventDefault();
+  if (drag) limpaArrasto(); // sobrou um arrasto de antes (o soltar se perdeu): começa limpo
   const src = h.dataset.handle === 'task' ? h.closest('li.task') : h.closest('article.block') || h.closest('.mitem')?.querySelector(':scope > article.block'); // v10.22: a FITA mora fora do bloco
   if (!src) return;
   drag = { kind: h.dataset.handle, id: h.dataset.id, src, x0: e.clientX, y0: e.clientY, on: false };
@@ -63,7 +64,7 @@ document.addEventListener('pointermove', (e) => {
   if (!drag) return;
   if (!drag.on) {
     if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) return;
-    drag.on = true;
+    drag.on = true; arrastoOn();
     sfx('pick');
     drag.ghost = drag.src.cloneNode(true); drag.ghost.className += ' drag-ghost'; drag.ghost.style.width = drag.src.offsetWidth + 'px';
     // v10.7 (pedido do dono): arrastar uma das SELECIONADAS leva todas: o fantasma vira uma pilha com o número
@@ -83,10 +84,21 @@ document.addEventListener('pointermove', (e) => {
   if (t) { if (t.after) t.after.classList.add('drop-after'); else (t.nest || t.merge || t.li || t.mc || t.zone).classList.add(t.nest || t.merge ? 'drop-nest' : t.li ? 'drop-before' : 'drop-zone'); }
   if (e.clientY < 70) scrollBy(0, -12); else if (e.clientY > innerHeight - 70) scrollBy(0, 12);
 });
+/** v10.23 (bug do dono: "bugou na tela um bloco que eu ia arrastar, congelou ele ali"): cancelado pelo navegador = limpa tudo sem soltar em lugar nenhum */
+function limpaArrasto() {
+  if (!drag) return;
+  const d = drag; drag = null; if (d.on) arrastoOff();
+  d.ghost?.remove(); d.src?.classList.remove('dragging');
+  document.querySelectorAll('.drag-ghost').forEach((g) => g.remove());
+  document.querySelectorAll('li.task.gather, .dragging').forEach((x) => x.classList.remove('dragging', 'gather'));
+  document.querySelectorAll('.drop-before,.drop-zone,.drop-nest,.drop-after').forEach((x) => x.classList.remove('drop-before', 'drop-zone', 'drop-nest', 'drop-after'));
+}
+document.addEventListener('pointercancel', limpaArrasto);
+addEventListener('blur', limpaArrasto);
 document.addEventListener('pointerup', () => {
   if (!drag) return;
-  const d = drag; drag = null;
-  d.ghost?.remove(); d.src?.classList.remove('dragging');
+  const d = drag; drag = null; if (d.on) arrastoOff();
+  d.ghost?.remove(); d.src?.classList.remove('dragging'); document.querySelectorAll('.drag-ghost').forEach((g) => g.remove());
   document.querySelectorAll('li.task.gather').forEach((li) => li.classList.remove('dragging', 'gather'));
   document.querySelectorAll('.drop-before,.drop-zone,.drop-nest,.drop-after').forEach((x) => x.classList.remove('drop-before', 'drop-zone', 'drop-nest', 'drop-after'));
   if (!d.on || !d.target) return;
