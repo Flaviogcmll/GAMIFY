@@ -54,7 +54,7 @@ document.addEventListener('pointerdown', (e) => {
   const h = e.target.closest('[data-handle]');
   if (!h || (h.dataset.handle !== 'task' && h.dataset.handle !== 'block')) return;
   e.preventDefault();
-  const src = h.closest(h.dataset.handle === 'task' ? 'li.task' : 'article.block');
+  const src = h.dataset.handle === 'task' ? h.closest('li.task') : h.closest('article.block') || h.closest('.mitem')?.querySelector(':scope > article.block'); // v10.22: a FITA mora fora do bloco
   if (!src) return;
   drag = { kind: h.dataset.handle, id: h.dataset.id, src, x0: e.clientX, y0: e.clientY, on: false };
   h.setPointerCapture?.(e.pointerId);
