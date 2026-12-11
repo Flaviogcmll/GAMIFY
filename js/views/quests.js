@@ -54,16 +54,18 @@ function sortBlocks(list, mode, td = today()) {
 // v9.2 (resposta do dono, 11): 3 colunas sempre; os blocos ficaram maiores na VERTICAL (linhas mais altas e letra um pouco maior, no CSS)
 const NCOL = () => 2; // v10 (pedido do dono): 2 colunas, 3 ficava apertado pra ler
 const colOf = (b, i, n = NCOL()) => (Number.isInteger(b?.col) && b.col >= 0 ? b.col % n : i % n);
+/** v10.22 (pedido do dono): o post-it se arrasta pela FITA ADESIVA de cima (no lugar do ⠿) */
+const fita = (b) => (b ? `<span class="fita" data-handle="block" data-id="${b.id}" title="Segure a fita e arraste o post-it" aria-label="Arrastar o bloco"></span>` : '');
 const cols3 = (items, blocks = []) => {
   const n = NCOL(), cs = Array.from({ length: n }, () => []);
-  items.forEach((h, i) => cs[colOf(blocks[i], i, n)].push(`<div class="mitem" style="order:${i}">${h}</div>`));
+  items.forEach((h, i) => cs[colOf(blocks[i], i, n)].push(`<div class="mitem" style="order:${i}">${fita(blocks[i])}${h}</div>`));
   return cs.map((c, k) => `<div class="mcol" data-col="${k}">${c.join('')}</div>`).join('');
 };
 /** v10.19 MURAL (pedido do dono): no PC, se algum bloco desta janela já tem lugar (b.pos), os post-its ficam soltos (mural.js posiciona);
  *  senão, as colunas de sempre (o 1º arrasto do ⠿ congela as colunas e vira mural). Ordenado (≡) sempre usa colunas. */
 function board(htmls, blocks, key, qs) {
   if (!(muralPc() && !qs && blocks.some((b) => b?.pos))) return `<div class="mcols" data-mural-key="${key}">${cols3(htmls, qs ? [] : blocks)}</div>`;
-  return `<div class="mural" data-mural-key="${key}">${htmls.map((h, i) => { const b = blocks[i], p = b?.pos; return `<div class="mitem mcol" ${b ? `data-bid="${b.id}"` : ''} ${p ? `data-x="${p.x}" data-y="${p.y}"` : ''} style="z-index:${b?.z || 1}">${h}</div>`; }).join('')}</div>`;
+  return `<div class="mural" data-mural-key="${key}">${htmls.map((h, i) => { const b = blocks[i], p = b?.pos; return `<div class="mitem mcol" ${b ? `data-bid="${b.id}"` : ''} ${p ? `data-x="${p.x}" data-y="${p.y}"` : ''} style="z-index:${b?.z || 1}">${fita(b)}${h}</div>`; }).join('')}</div>`;
 }
 /** ▦ ARRUMAR: aparece no PC quando os post-its estão soltos; volta tudo pras colunas */
 const muralArrumar = (blocks) => (muralPc() && blocks.some((b) => b?.pos) ? `<button class="btn sm" data-act="mural-arrumar" data-ids="${blocks.filter((b) => b?.pos).map((b) => b.id).join(',')}" title="Os post-its soltos voltam pras colunas (dá pra desfazer no ↩)">▦ ARRUMAR</button>` : '');

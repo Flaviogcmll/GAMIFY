@@ -2960,11 +2960,8 @@ img.ag-primo { width: 84px; height: auto; flex: none; }
 .group .mitem > article.block { background: linear-gradient(172deg, color-mix(in srgb, var(--bc, var(--c-atencao)) 10%, var(--panel)), color-mix(in srgb, var(--bc, var(--c-atencao)) 17%, var(--panel))); border-radius: 4px 4px 18px 4px; border-color: color-mix(in srgb, var(--bc, var(--edge)) 45%, var(--edge)); transition: rotate .2s, box-shadow .2s; }
 .group .mitem > article.block::after { content: ''; position: absolute; right: 0; bottom: 0; width: 18px; height: 18px; background: linear-gradient(315deg, var(--bg) 50%, color-mix(in srgb, var(--bc, var(--c-atencao)) 30%, var(--panel)) 50%); border-top-left-radius: 4px; pointer-events: none; }
 .group .mitem > article.block { position: relative; }
-.group .mitem::before { content: ''; position: absolute; top: -8px; left: 50%; z-index: 2; width: 62px; height: 16px; translate: -50% 0; rotate: -2deg; background: color-mix(in srgb, #fffaf1 58%, transparent); box-shadow: 0 1px 2px rgba(46, 36, 48, .16); pointer-events: none; }
 .group .mitem:nth-child(3n+1) > article.block { rotate: -.5deg; } .group .mitem:nth-child(3n+2) > article.block { rotate: .4deg; }
-.group .mitem:nth-child(3n+2)::before { rotate: 3deg; left: 40%; }
 .group .mitem > article.block:hover, .group .mitem > article.block:focus-within { rotate: 0deg; }
-:root[data-mode="night"] .group .mitem::before { background: color-mix(in srgb, #fffaf1 22%, transparent); }
 /* caderno: o fundo do app vira folha pautada, os cartões ganham um pedaço de fita e os títulos um risco de marca-texto */
 #main { position: relative; }
 #main::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background-image: repeating-linear-gradient(to bottom, transparent 0 31px, color-mix(in srgb, var(--c-calma) 13%, transparent) 31px 32px); }
@@ -3059,3 +3056,68 @@ img.ag-primo { width: 84px; height: auto; flex: none; }
 .gx-hh.sono { color: var(--muted); background: color-mix(in srgb, var(--c-calma) 9%, transparent); }
 .gx-hh.sono.on { color: var(--panel); background: var(--accent); }
 .gx-btn.gx-hora .gx-i { font-size: 13px; }
+/* ───── v10.22 MAIS CARA DE CADERNO (pedido do dono): FITA que arrasta, ABAS = DIVISÓRIAS, JANELAS = FOLHA ARRANCADA, RABISCOS DE CANETA ───── */
+/* a FITA ADESIVA do post-it é a alça de arrastar (o ⠿ some onde tem fita) */
+.group .mitem { position: relative; }
+.mitem > .fita { position: absolute; top: -9px; left: 50%; z-index: 3; width: 66px; height: 18px; translate: -50% 0; rotate: -2deg; background: color-mix(in srgb, #fffaf1 60%, transparent); box-shadow: 0 1px 2px rgba(46, 36, 48, .18); cursor: var(--cur-grab, grab); touch-action: none; transition: rotate .15s, background .15s, scale .15s; }
+.mitem > .fita::before, .mitem > .fita::after { content: ''; position: absolute; top: 0; bottom: 0; width: 4px; background: inherit; mask: linear-gradient(transparent 0 2px, #1f1712 2px 4px, transparent 4px 6px, #1f1712 6px 9px, transparent 9px 11px, #1f1712 11px 14px, transparent 14px 16px, #1f1712 16px); }
+.mitem > .fita::before { left: -3px; } .mitem > .fita::after { right: -3px; }
+.mitem:nth-child(3n+2) > .fita { rotate: 3deg; left: 40%; } .mitem:nth-child(3n) > .fita { rotate: -4deg; left: 58%; }
+.mitem > .fita:hover, .mitem > .fita:active { rotate: 0deg; scale: 1.08; background: color-mix(in srgb, #fffaf1 82%, transparent); }
+.mitem > .fita:active { cursor: grabbing; }
+:root[data-mode="night"] .mitem > .fita { background: color-mix(in srgb, #fffaf1 26%, transparent); }
+:root[data-mode="night"] .mitem > .fita:hover { background: color-mix(in srgb, #fffaf1 40%, transparent); }
+.mitem:has(> .fita) .block > .bh .bbtns > .handle[data-handle="block"] { display: none; }
+@media (pointer: coarse) { .mitem > .fita { width: 86px; height: 26px; top: -12px; } }
+.mitem.dragging > .fita, .block.dragging ~ .fita { opacity: .4; }
+
+/* ABAS = DIVISÓRIAS DE FICHÁRIO: cada aba é um papel-cartão de uma cor (as cores antigas de cada aba), encostada na borda da folha;
+   a aba aberta fica NA FRENTE (mais alta, papel da folha, sem linha embaixo) */
+.tabs { gap: 0; padding: 12px 16px 0 22px; align-items: flex-end; }
+.tabs a { --dv: #c8601f; position: relative; margin-left: -6px; padding: 10px 10px 9px; border: 1.5px solid color-mix(in srgb, var(--dv) 55%, var(--edge)) !important; border-bottom: 0 !important; border-radius: 12px 12px 0 0 !important; background: linear-gradient(180deg, color-mix(in srgb, var(--dv) 34%, var(--panel)), color-mix(in srgb, var(--dv) 24%, var(--panel))) !important; color: color-mix(in srgb, var(--dv) 45%, var(--ink)) !important; box-shadow: 2px 0 0 color-mix(in srgb, var(--plum, #2e2430) 10%, transparent), inset 0 1px 0 color-mix(in srgb, #fffaf1 45%, transparent) !important; transform: translateY(3px); z-index: 1; }
+.tabs a:first-child { margin-left: 0; }
+.tabs a:hover { transform: translateY(0); z-index: 2; }
+.tabs a.on, :root[data-mode="night"] .tabs a.on { z-index: 3; transform: translateY(2px); top: 0; padding-top: 13px; background: var(--panel) !important; color: var(--ink) !important; border-color: var(--edge) !important; border-top: 4px solid var(--dv) !important; box-shadow: 0 -3px 8px -4px color-mix(in srgb, var(--plum, #2e2430) 30%, transparent), inset 0 -3px 0 var(--panel) !important; }
+.tabs a[data-tabk="survival"] { --dv: #6b6f4e; } .tabs a[data-tabk="agenda"] { --dv: #0f5552; } .tabs a[data-tabk="conquistas"] { --dv: #8a5a2b; }
+.tabs a[data-tabk="arquivo"] { --dv: #6b2c33; } .tabs a[data-tabk="regras"] { --dv: #2a3e5c; }
+:root[data-mode="night"] .tabs a { --dv: #f08a3e; }
+:root[data-mode="night"] .tabs a[data-tabk="survival"] { --dv: #a9b27a; } :root[data-mode="night"] .tabs a[data-tabk="agenda"] { --dv: #6fb3ae; } :root[data-mode="night"] .tabs a[data-tabk="conquistas"] { --dv: #d9a25e; }
+:root[data-mode="night"] .tabs a[data-tabk="arquivo"] { --dv: #e0707e; } :root[data-mode="night"] .tabs a[data-tabk="regras"] { --dv: #8fb3e0; }
+/* a FEIRA continua dourada (o brilho dela é da v9.9); só ganha o formato de divisória */
+#tabs a[data-tabk="shop"] { border-radius: 12px 12px 0 0 !important; transform: translateY(3px); }
+#tabs a[data-tabk="shop"].on { transform: translateY(2px); z-index: 3; }
+@media (prefers-reduced-motion: reduce) { .tabs a { transition: none; } }
+
+/* JANELAS = FOLHA ARRANCADA DO CADERNO: furinhos da espiral em cima, picote, pauta e margem vermelha (a pauta rola junto do texto) */
+.overlay > .modal:not(.praga-modal) {
+  --furo: 12px;
+  background-color: var(--panel);
+  background-image: linear-gradient(to right, transparent 9px, color-mix(in srgb, var(--c-urg) 30%, transparent) 9px 10.5px, transparent 10.5px),
+    repeating-linear-gradient(to bottom, transparent 0 27px, color-mix(in srgb, var(--c-calma) 12%, transparent) 27px 28px) !important;
+  background-attachment: local; background-position: 0 0, 0 6px;
+  -webkit-mask: radial-gradient(circle at 50% 13px, transparent 4.5px, #1f1712 5px) 4px 0 / 24px 24px repeat-x, linear-gradient(#1f1712, #1f1712) 0 24px / 100% calc(100% - 24px) no-repeat;
+  mask: radial-gradient(circle at 50% 13px, transparent 4.5px, #1f1712 5px) 4px 0 / 24px 24px repeat-x, linear-gradient(#1f1712, #1f1712) 0 24px / 100% calc(100% - 24px) no-repeat;
+  border-radius: 6px 6px 14px 10px; padding-top: 30px;
+}
+.overlay > .modal:not(.praga-modal) > h2:first-child, .overlay > .modal:not(.praga-modal) > form > h2:first-child { margin-top: -30px; padding-top: 30px; border-radius: 6px 6px 0 0; border-bottom: 1.5px dashed color-mix(in srgb, var(--ink) 25%, transparent); background: linear-gradient(transparent 22px, color-mix(in srgb, var(--panel-2) 85%, transparent) 22px); }
+:root[data-mode="night"] .overlay > .modal:not(.praga-modal) { background-image: linear-gradient(to right, transparent 9px, color-mix(in srgb, var(--c-urg) 26%, transparent) 9px 10.5px, transparent 10.5px), repeating-linear-gradient(to bottom, transparent 0 27px, color-mix(in srgb, var(--c-calma) 16%, transparent) 27px 28px) !important; }
+
+/* RABISCOS DE CANETA: títulos sublinhados à mão, números circulados e setinhas desenhadas */
+:root {
+  --rabisco: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 10' preserveAspectRatio='none'%3E%3Cpath d='M2 6.5c18-2.6 34-3.4 52-2.1 16 1.1 27 3 46 2.4 21-.7 33-4.3 56-4 15 .2 27 1.4 42 2.8' fill='none' stroke='%23a8742a' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
+  --circulo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 60' preserveAspectRatio='none'%3E%3Cpath d='M62 6C38 2 9 10 5 29c-4 18 22 27 48 26 27-1 44-11 42-27C93 12 72 4 46 6' fill='none' stroke='%23a8742a' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
+  --seta: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 18'%3E%3Cpath d='M2 3c2 7 8 11 22 10M19 8.5l6 4.5-6.5 3.5' fill='none' stroke='%23a8742a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+:root[data-mode="night"] {
+  --rabisco: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 10' preserveAspectRatio='none'%3E%3Cpath d='M2 6.5c18-2.6 34-3.4 52-2.1 16 1.1 27 3 46 2.4 21-.7 33-4.3 56-4 15 .2 27 1.4 42 2.8' fill='none' stroke='%23eeb35a' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
+  --circulo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 60' preserveAspectRatio='none'%3E%3Cpath d='M62 6C38 2 9 10 5 29c-4 18 22 27 48 26 27-1 44-11 42-27C93 12 72 4 46 6' fill='none' stroke='%23eeb35a' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
+  --seta: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 18'%3E%3Cpath d='M2 3c2 7 8 11 22 10M19 8.5l6 4.5-6.5 3.5' fill='none' stroke='%23eeb35a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+/* títulos dos cartões e dos banners: sublinhado à mão (no lugar do marca-texto) */
+#main .card > header h2 { background: var(--rabisco) 0 100% / min(100%, 260px) 7px no-repeat; padding-bottom: 7px; }
+.vit-h h2 { background: var(--rabisco) 0 100% / min(100%, 300px) 7px no-repeat; padding-bottom: 7px; }
+/* números importantes circulados: a NOTA DA SEMANA e os quadrinhos de resumo */
+.vitrine .nt-big > b, .tiles:not(.feira-tiles) .stat b { background: var(--circulo) center / 100% 100% no-repeat; padding: 4px 12px; margin: -2px auto; width: fit-content; }
+.vitrine .nt-big > b { padding: 10px 22px; }
+/* setinha desenhada antes dos avisos de "vazio" */
+.empty::before { content: ''; display: inline-block; width: 26px; height: 16px; margin-right: 6px; vertical-align: -3px; background: var(--seta) center / contain no-repeat; }
