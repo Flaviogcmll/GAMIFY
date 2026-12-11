@@ -26,7 +26,9 @@ export function kingdomData(s = S) {
   const flameDays = Object.values(R.idx(s).xpByDay).filter((v) => v >= g.goal).length;
   const sundays = [...(s.core.sundays || [])].sort((a, b) => a.date.localeCompare(b.date));
   const districts = (s.core.milestones || []).map((name) => {
-    const notes = sundays.map((x) => +(x.notes || {})[name] || 0).filter((v) => v > 0);
+    // v10.19: o baú passou a dar a nota SOZINHO (partes da semana, não por área); semana sem nota da área usa a média do baú
+    const media = (x) => { const v = Object.values(x.notes || {}).map(Number).filter((n) => n > 0); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0; };
+    const notes = sundays.map((x) => +(x.notes || {})[name] || media(x)).filter((v) => v > 0);
     const recent = notes.slice(-4), avg = recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : null;
     const last = notes.length ? notes[notes.length - 1] : null;
     return { name, notes: notes.slice(-12), last, avg, grade: gradeOf(avg), style: styleOf(name.toUpperCase()), flag: flagOf(last) };

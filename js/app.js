@@ -1,4 +1,5 @@
 // APP — liga tudo: abas (como na planilha), dia/noite, cliques, janelas, PRIMO, SOS, arrastar e soltar, sons.
+import { layoutMural } from './mural.js';
 import { extendOrganiza, destBlock } from './organiza.js';
 import { porta, openInbox, inboxBtn } from './porta.js';
 import { extendLobo } from './lobo.js';
@@ -23,7 +24,7 @@ import { embers, confetti, floatXp, fireworks, poof } from './fx.js';
 import { sfx, startAmbience, stopAmbience, ambienceOn, prefs, setVol, toggleMute, voz } from './audio.js';
 import { viewQuests, togglePin, curfewSkip, qsortOf, filaCard, extendQuests } from './views/quests.js';
 import { viewSurvival } from './views/survival.js';
-import { viewAgenda, extendAgenda } from './views/agenda.js';
+import { viewAgenda } from './views/agenda.js';
 import { viewShop, mmss } from './views/shop.js';
 import { viewConquistas, viewRegras, conqCatOf, extendExtras } from './views/extras.js';
 import { sceneBanner, mountScenes } from './cenas.js';
@@ -61,8 +62,8 @@ import { sos, sosTimerFor, runAi } from './sos.js';
 const ROUTES = [
   ['agora', 'AGORA', 'quests', viewAgora, ''], // v10.16: a tela calma que abre o app (só o de hoje + 1 plano)
   ['quests', 'MISSÕES', 'quests', viewQuests, 'q'], ['survival', 'SOBREVIVÊNCIA', 'survival', viewSurvival, 's'], ['agenda', 'AGENDA', 'agenda', viewAgenda, 'a'],
-  ['shop', 'FEIRA', 'shop', viewShop, 'l'], ['domingo', 'REFLEXÃO', 'domingo', (u) => { setTimeout(() => { history.replaceState(null, '', '#survival'); document.getElementById('reflexao')?.scrollIntoView({ block: 'start' }); }, 80); return viewSurvival(u); }, 'b'], ['conquistas', 'CONQUISTAS', 'conquistas', viewConquistas, ''],
-  ['filtro', 'FILTRO', 'filtro', (u) => { setTimeout(() => { history.replaceState(null, '', '#agenda'); document.getElementById('filtro-v')?.scrollIntoView({ block: 'start' }); }, 80); return viewAgenda(u); }, 'f'], ['rotina', 'ROTINA', 'rotina', (u) => { setTimeout(() => { history.replaceState(null, '', '#survival'); document.getElementById('v-rotina')?.scrollIntoView({ block: 'start' }); }, 80); return viewSurvival(u); }, 'r'],
+  ['shop', 'FEIRA', 'shop', viewShop, 'l'], ['domingo', 'REFLEXÃO', 'domingo', (u) => { setTimeout(() => { history.replaceState(null, '', '#survival'); openUp(['c:survival:ritmo']); render(); setTimeout(() => document.getElementById('v-ritmo')?.scrollIntoView({ block: 'start' }), 120); }, 80); return viewSurvival(u); }, 'b'], ['conquistas', 'CONQUISTAS', 'conquistas', viewConquistas, ''],
+  ['filtro', 'FILTRO', 'filtro', (u) => { setTimeout(() => history.replaceState(null, '', '#agenda'), 80); return viewAgenda(u); }, 'f'], ['rotina', 'ROTINA', 'rotina', (u) => { setTimeout(() => { history.replaceState(null, '', '#survival'); document.getElementById('v-rotina')?.scrollIntoView({ block: 'start' }); }, 80); return viewSurvival(u); }, 'r'],
   ['arquivo', 'ARQUIVO', 'arquivo', viewArquivo, ''], ['regras', 'PERKS AND RULES', 'regras', viewRegras, 'p'], // v10.2: a ordem segue o caminho do dia (pedido do dono): MISSÕES → SOBREVIVÊNCIA → AGENDA → FEIRA → CONQUISTAS → ARQUIVO → PERKS
   // v8.5: a FILA DE PRAZOS sozinha numa tela (atalho do app instalado: segure o ícone no celular, ou clique com o direito na barra do PC)
   ['fila', 'FILA', 'agenda', () => `<div class="page-title"><div><h1><em>fila de prazos</em>.</h1></div></div>${filaCard(today())}`, ''],
@@ -219,6 +220,7 @@ function render() {
   $main.innerHTML = banners.join('') + bodyHtml;
   setStick();
   scrollTo(0, y);
+  try { layoutMural($main); } catch (err) { console.error(err); } // v10.19: post-its soltos no lugar deles (PC)
   flipPlay(flip);
   try { mountScenes(); } catch (err) { console.error(err); }
   deaccent(document.body);
@@ -402,7 +404,7 @@ function glow(sel, tries = 0) {
 /** v9.0 (pedido do dono): tocar num ritual (fila de prazos, busca, moscas) leva até ele no SURVIVAL, como acontece com os blocos */
 function jumpRit(id) {
   closeModal();
-  openUp(['c:survival:rituais']);
+  openUp(['c:survival:recorrentes']);
   if (route() !== 'survival') location.hash = '#survival'; else render();
   setTimeout(() => glow(`[data-rit="${CSS.escape(id)}"]`), 250);
 }
@@ -506,8 +508,9 @@ const ACTIONS = {
   'rd-undo': () => { closeModal(); A.setHabit(today(), 'rd', ''); },
   'rest-day': async () => { if (await ask('Dia de descanso?', 'Doença ou dia ruim: todos os hábitos de HOJE viram folga (–), sem punição. Dia ruim passa: hoje só o essencial, nada de decisão grande, longe de notícias e álcool; um treino leve ou um chá ajudam, e dormir cedo resolve muito. Vai ficar fora mais dias? Use o botão ✈ VIAGEM.', 'DESCANSAR')) A.restDay(today()); },
   hweek: (d) => { ui.hweek = Math.min(0, (ui.hweek || 0) + +d.dir); render(); },
-  'tl-week': (d) => { ui.tlWeek = +d.dir === 0 ? 0 : (ui.tlWeek || 0) + +d.dir; render(); },
   'ritual-done': (d, e) => { A.ritualDone(d.id, at(e)); },
+  'mural-arrumar': (d) => { A.clearBlockPos(String(d.ids || '').split(',').filter(Boolean)); sfx('swish'); },
+  'rit-sug': (d) => { try { A.setRitualRepete(d.id, JSON.parse(d.sug)); sfx('ready'); } catch { /* sugestão quebrada: não faz nada */ } }, // v10.19 MELHORES DATAS
   'rit-step': (d) => { A.ritualStep(d.id, d.s); sfx('tab'); }, // v10.13: passos do ritual
   'rit-steps': (d) => { toggleRitSteps(d.id); sfx('tab'); render(); },
   'ritual-undo': (d) => A.ritualUndo(d.id),
@@ -547,9 +550,6 @@ const ACTIONS = {
   'hab-row-del': (d, e, el) => el.closest('.hrow').remove(),
   ltab: (d) => { ui.ltab = d.tab; render(); sfx('tab'); },
   fcat: (d) => { ui.fcat = d.cat; render(); },
-  fsort: (d) => { const f = ui.filtro; if (f.sort === d.k) f.dir *= -1; else { f.sort = d.k; f.dir = 1; } render(); },
-  fpick: (d) => { const f = (ui.filtro ||= { q: '', cat: '', bucket: '', status: '', type: '', who: '', sort: 'date', dir: 1 }); f[d.k] = f[d.k] === d.v ? '' : d.v; if (d.go && isCollapsed('c:agenda:filtro')) toggleCollapse('c:agenda:filtro'); sfx('tab'); render(); if (d.go) setTimeout(() => document.getElementById('filtro-v')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }, // quadrinho liga/desliga o filtro (na AGENDA, rola até a tabela)
-  fclear: () => { Object.assign(ui.filtro, { q: '', cat: '', bucket: '', status: '', type: '', who: '' }); sfx('tab'); render(); },
   cq: (d) => { ui.cq = ui.cq === d.v ? 'todas' : d.v; sfx('tab'); render(); }, // v6.4: tocar de novo no escolhido volta pro padrão // v5.16: filtro das CONQUISTAS
   'perks-go': (d) => perksGo(d.i),
   'new-chapter': () => {
@@ -816,8 +816,7 @@ const FORMS = {
   gold: (f) => { A.addGold({ date: f.date.value, from: f.from.value, amount: f.amount.value }); sfx('coin'); },
   'gold-edit': (f) => { const p = goldByKey(f.dataset.key); if (p) A.confirmGold(p, +f.v.value); closeModal(); sfx('coin'); },
   sunday: (f) => {
-    const notes = {};
-    (S.core.milestones || []).forEach((m, i) => { const v = +f['n' + i].value; if (v) notes[m] = Math.min(10, Math.max(1, v)); });
+    const notes = R.notaSemana(S, A.sundayTarget() || today()).notes; // v10.19: a nota sai sozinha das estatísticas da semana
     const r = A.openSunday({ notes, rit: { prazos: f.prazos.checked, pessoas: f.pessoas.checked, quests: f.quests.checked }, text: f.text.value });
     if (r?.error) { sfx('error'); toast(esc(r.error), 'bad'); } else { confetti(); setTimeout(() => window.__weeklyPick?.(), 1200); }
   },
@@ -857,7 +856,6 @@ FORMS['rot-hours'] = (f) => { const v = f.h.value; if (!v) return; A.setRoutineH
 // peças que eram do v3/v35/v4 (faxina técnica): cada uma no arquivo do seu assunto
 extendRecolher(ACTIONS, () => render());
 extendQuests(ACTIONS, FORMS, () => render());
-extendAgenda(ACTIONS);
 extendFogueira(ACTIONS);
 extendArquivo(ACTIONS, FORMS, () => render());
 extendPainel(ACTIONS, () => render());
@@ -903,7 +901,6 @@ document.addEventListener('change', (e) => {
   if (c === 'milestones') A.updateMilestones(el.value.split(',').map((s) => s.trim().toUpperCase()));
   if (c === 'mode') setMode(el.value);
   if (c === 'vol') setVol(k, +el.value);
-  if (c === 'filtro') { ui.filtro[k] = el.value; render(); }
   if (c === 'cursor') { try { localStorage.setItem(CURSOR_KEY, el.value); } catch { /* */ } applyCursor(); }
   if (c === 'routine-list') A.setRoutineList(k, el.value.split('\n'));
 });
@@ -923,8 +920,7 @@ document.addEventListener('input', (e) => {
   }
   const f = el.closest('form[data-form="sunday"]');
   if (f) {
-    const notes = {};
-    (S.core.milestones || []).forEach((m, i) => { notes[m] = +f['n' + i].value || 0; });
+    const notes = R.notaSemana(S, A.sundayTarget() || today()).notes;
     const out = f.querySelector('#sun-preview');
     if (out) out.textContent = R.sundayXp(notes, { prazos: f.prazos.checked, pessoas: f.pessoas.checked, quests: f.quests.checked });
   }

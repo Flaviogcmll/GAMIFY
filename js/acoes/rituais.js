@@ -82,6 +82,16 @@ export function saveRitual(data) {
     else S.core.rituals.push({ id: uid('r'), ...clean, last: data.last || null, ...(data.plan ? { plan: data.plan } : {}) });
   });
 }
+/** v10.19 MELHORES DATAS: troca só a frequência do ritual pela sugerida ({ every } | { wd } | { doms }) */
+export function setRitualRepete(id, sug) {
+  const r = S.core.rituals.find((x) => x.id === id);
+  if (!r || !sug) return;
+  return commit(['core'], () => {
+    delete r.every; delete r.dom; delete r.doms; delete r.wd;
+    if (sug.wd?.length) r.wd = [...sug.wd]; else if (sug.doms?.length) r.doms = [...sug.doms]; else r.every = Math.max(1, +sug.every || 7);
+    return { msg: `🔁 ${r.name}: agora ${R.ritualRepete(r)}. ↩ desfaz.` };
+  });
+}
 /** marca (ou limpa) o dia em que você vai fazer o ritual */
 /** v10.13: marca/desmarca um passo do ritual (zera quando o ritual é feito) */
 export function ritualStep(rid, sid) {
