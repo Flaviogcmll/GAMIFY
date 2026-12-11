@@ -57,6 +57,7 @@ import { renderPostit } from './postit.js';
 import { rebuildText, voltaOf, waitPatch, editTask, editBlock, distribute, editRitual, editHabits, editBoss, tour, mystery, windowModal, stepPrompt } from './janelas.js';
 import { openFind } from './busca.js';
 import { sos, sosTimerFor, runAi } from './sos.js';
+import './nativos.js'; // v10.20: legenda, lista de escolha e calendário no papel do app
 
 // abas na mesma ordem da planilha
 const ROUTES = [
@@ -323,7 +324,7 @@ const plain = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const ACT_TIP = { check: 'Marcar como feita', 'edit-task': 'Abrir a tarefa', 'edit-block': 'Abrir o bloco', 'edit-boss': 'Abrir o boss', jump: 'Ir até a tarefa', explain: 'O que é isso? Toque pra ver', del: 'Apagar', close: 'Fechar', 'go-block': 'Ir até o bloco', habit: 'Toque: ✓ fiz → − folga → vazio', collapse: 'Recolher ou abrir', 'rot-cell': 'Escrever o que fazer nesse horário', 'day-status': 'Ver os buffs e debuffs desse dia' };
 function tips(root) {
   for (const el of root.querySelectorAll('[data-act], button, .chip')) {
-    if (el.title) continue;
+    if (el.title || el.dataset.tip) continue;
     const t = el.getAttribute('aria-label') || ACT_TIP[el.dataset.act] || (el.textContent || '').replace(/\s+/g, ' ').trim();
     if (t && t.length <= 60) el.title = t;
   }
