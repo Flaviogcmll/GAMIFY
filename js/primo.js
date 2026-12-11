@@ -56,7 +56,7 @@ const curExpr = () => {
   return baseExpr();
 };
 // v6: de vez em quando o PRIMO dá uma dica de como usar o app (no banner do QUESTS)
-const TIPS = ['Dica, sô: no rascunho da REFLEXÃO, Enter solta e Shift+Enter pula linha.', 'Toca de novo na janela aberta que eu te mostro o relógio. Memento mori, uai.',
+const TIPS = ['Dica, sô: nas ANOTAÇÕES, Enter cola o post-it e Shift+Enter pula linha.', 'Toca de novo na janela aberta que eu te mostro o relógio. Memento mori, uai.',
   'Arrasta uma tarefa da fila da AGENDA até um dia pra mudar o prazo dela.', 'No celular: segura o dedo numa tarefa e arrasta por cima das outras pra concluir várias, sô.',
   'Fixa um bloco no 📌 e ele vira post-it em todas as abas. Bom pra anotar ideia, sô.', 'Escreve 3000$ no título do bloco que eu entendo que ele vale dinheiro.',
   'Toca na bolinha do lado da tarefa que eu te levo até o bloco dela.', 'Errou? O ↩ lá em cima desfaz. Sem drama, uai.', 'No FILTRO, toca nos quadrinhos de cima que ele já filtra.',

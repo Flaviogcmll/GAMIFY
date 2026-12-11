@@ -1,6 +1,6 @@
 // REGRAS — RITUAIS: próximas datas, plano, status, revisado e XP dos rituais.
 import { addDays, diffDays, weekday, today } from '../util.js';
-import { C, COR_KEYS, corOf, windows, findBlock, isOpen } from './base.js';
+import { C, COR_KEYS, corOf, windows, findBlock, isOpen, ritualRepete } from './base.js';
 
 // ───────────────────────── RITUAIS ─────────────────────────
 export function ritualNext(r, td = today()) {
@@ -21,6 +21,27 @@ export function ritualNext(r, td = today()) {
     return d;
   }
   return null;
+}
+/** v10.19 MELHORES DATAS (pedido do dono: "ajustar as datas dos rituais pra minha rotina, pela média de quando eu faço").
+ *  Olha as últimas vezes que você FEZ (ritualLog): o espaço de verdade entre elas, o dia da semana e o dia do mês que mais aparecem.
+ *  Devolve null com menos de 3 vezes; { igual: true } quando a regra atual já bate com o que você faz. */
+export const RIT_SUG_MIN = 4;
+export function ritualSugestao(s, r, td = today()) {
+  const ds = [...new Set((s.core?.ritualLog || []).filter((l) => l.rid === r.id && l.date >= addDays(td, -240)).map((l) => l.date))].sort().slice(-12);
+  if (ds.length < RIT_SUG_MIN) return null;
+  // espaço médio de verdade entre as vezes (o maior buraco sai: férias e esquecimentos não puxam a média)
+  const gaps = ds.slice(1).map((d, i) => diffDays(ds[i], d)).filter((g) => g > 0).sort((a, b) => a - b), usa = gaps.length >= 4 ? gaps.slice(0, -1) : gaps;
+  const media = usa.reduce((a, b) => a + b, 0) / usa.length, per = Math.max(1, Math.round(media));
+  const wdc = [0, 0, 0, 0, 0, 0, 0]; for (const d of ds) wdc[weekday(d)]++;
+  const wds = wdc.map((n, w) => [w, n]).sort((a, b) => b[1] - a[1]), share = (ws) => ws.reduce((a, w) => a + wdc[w], 0) / ds.length;
+  const porSemana = Math.max(1, Math.min(6, Math.round(7 / media))), topo = (k, min = 2) => wds.slice(0, k).filter(([, n]) => n >= min).map(([w]) => w).sort((a, b) => a - b);
+  let sug; // respeita o jeito de repetir que você escolheu; só muda de jeito quando o padrão é forte
+  if (r.wd?.length) sug = media >= 10 ? { every: per } : { wd: topo(porSemana, 1) };
+  else if (r.doms?.length || r.dom) { const dm = ds.map((d) => +d.slice(8)).sort((a, b) => a - b); sug = media >= 20 ? { doms: [dm[Math.floor(dm.length / 2)]] } : { every: per }; }
+  else sug = media <= 8 && porSemana <= 2 && topo(porSemana).length === porSemana && share(topo(porSemana)) >= 0.75 ? { wd: topo(porSemana) } : { every: per };
+  const cur = r.wd?.length ? { wd: [...r.wd].sort((a, b) => a - b) } : r.doms?.length ? { doms: r.doms } : r.dom ? { doms: [r.dom] } : { every: r.every || 7 };
+  const igual = JSON.stringify(cur) === JSON.stringify(sug) || (sug.every != null && cur.every != null && Math.abs(sug.every - cur.every) <= Math.max(1, cur.every * 0.2));
+  return { n: ds.length, media: Math.round(media * 10) / 10, wdTop: wds[0][1] > 1 ? wds[0][0] : null, sug, igual, txt: ritualRepete(sug), atual: ritualRepete(r) };
 }
 /** dia que VOCÊ marcou pra fazer o ritual (ex.: SPA no sábado). Vale no lugar do aviso automático até você fazer. */
 export const ritualPlan = (r) => (r.plan && (!r.last || r.plan > r.last) ? r.plan : null);

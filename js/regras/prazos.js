@@ -1,6 +1,6 @@
 // REGRAS — PRAZOS, FILTRO, linha do tempo, fila, bosses e o bullet journal.
 import { addDays, diffDays, weekday, weekStart, today, holidayName } from '../util.js';
-import { C, GROUPS, AREAS, waiting, areaName, parse, allTasks, idx, findBlock, isOpen, openTasks, tripDay, neuroOn, ym } from './base.js';
+import { C, GROUPS, AREAS, waiting, areaName, parse, allTasks, idx, findBlock, isOpen, openTasks, tripDay, neuroOn, ym, goalAt } from './base.js';
 import { ritualStatus } from './rituais.js';
 import { taskBaseXp, taskXp, norm } from './xp.js';
 
@@ -85,39 +85,6 @@ export function bossHp(s, boss) {
   const minis = items.filter((t) => parse(t).mini);
   return { block: b, total, left, pct: total ? left / total : 1, minis: minis.length, minisDone: minis.filter((t) => t.st === 'done').length };
 }
-// ───────────────────────── v2: FILTRO ─────────────────────────
-export function filterRows(s, td = today()) {
-  const rows = [];
-  const bucket = (d) => (!d ? 'SEM DATA' : d < td ? 'ATRASADA' : d === td ? 'HOJE' : d === addDays(td, 1) ? 'AMANHÃ' : diffDays(td, d) <= 7 ? 'PRÓX. 7 DIAS' : 'DEPOIS'); // v8.7: AMANHÃ separado
-  const ST = { '': 'ABERTA', doing: '▶ FAZENDO', wait: '⏳ AGUARDANDO' };
-  for (const t of openTasks(s)) {
-    const b = t.block ? findBlock(s, t.block) : null, p = parse(t);
-    rows.push({
-      id: t.id, kind: 'task', text: t.text, where: b ? b.title : areaName(t.area), cat: b ? GROUPS[b.group].short : 'LISTA', who: t.who || (t.dep ? '🔗 OUTRA TAREFA' : ''),
-      date: t.due || '', time: '', left: t.due ? diffDays(td, t.due) : null, bucket: bucket(t.due), status: ST[t.st || ''] || 'ABERTA',
-      type: p.mini ? 'MINI-BOSS' : p.step ? 'PASSO' : 'TAREFA', color: b?.color || '', marks: [p.star && '⭐', p.home && '🛡', p.money && '💰'].filter(Boolean).join(''),
-      xp: taskXp(s, t, td).xp, at: t.at || t.box?.at || '',
-    });
-  }
-  // v8.7 (pedido do dono): os RITUAIS também são coisas a fazer: entram no FILTRO com a data do próximo
-  for (const r of s.core?.rituals || []) {
-    const st = ritualStatus(r, td); if (!st.next) continue;
-    rows.push({ id: r.id, kind: 'ritual', text: '🔁 ' + r.name, where: 'RITUAL', cat: 'RITUAL', who: '', date: st.next, time: '', left: diffDays(td, st.next), bucket: bucket(st.next), status: 'ABERTA', type: 'RITUAL', color: '', marks: '', xp: 0, at: '' });
-  }
-  return rows;
-}
-// ───────────────────────── v2: LINHA DO TEMPO (AGENDA) ─────────────────────────
-export function timeline(s, start, days = 42) {
-  const end = addDays(start, days - 1), open = openTasks(s);
-  const inRange = (d) => d && d >= start && d <= end;
-  const count = (list) => { const m = {}; for (const t of list) if (inRange(t.due)) m[t.due] = (m[t.due] || 0) + 1; return m; };
-  const rows = Object.entries(AREAS).map(([k, n]) => ({ name: n, counts: count(open.filter((t) => !t.block && t.area === k)) }));
-  const blocks = (s.quests?.blocks || []).filter((b) => b.st !== 'done' && b.color !== 'black').sort((a, b) => a.ord - b.ord).map((b) => ({
-    name: b.title, color: b.color, block: b.id, due: b.due || null, created: b.created || null,
-    counts: count(open.filter((t) => t.block === b.id)),
-  }));
-  return { start, end, rows, blocks };
-}
 // ───────────────────────── v2: FILA DE PRAZOS (❗ prioridade e ▶ fazendo primeiro) ─────────────────────────
 export function deadlineQueue(s, td = today()) {
   const open = openTasks(s);
@@ -201,6 +168,30 @@ export function meuRitmo(s, td = today(), dias = 28) {
   const pace = weekdayPace(s, td);
   const remarcadas = openTasks(s).filter((t) => (t.rs || 0) >= 2).sort((a, b) => (b.rs || 0) - (a.rs || 0)).slice(0, 6);
   return { dias, media, media14, ok, late, pct: ok + late ? Math.round((ok / (ok + late)) * 100) : null, sem, picos, quedas, pace, remarcadas, serie: out.reverse(), freio: freio(s, td) };
+}
+/** v10.19 NOTA DA SEMANA AUTOMÁTICA (pedido do dono: "a reflexão dá a nota sozinha pelas estatísticas da semana").
+ *  Cada parte vale de 0 a 10; a nota é a média das partes que têm dado. ate = último dia que conta (o domingo do baú ou hoje). */
+export const NOTA_PARTES = [['prazos', '✓ PRAZOS', 'feitas no prazo ÷ todas com prazo que você fechou'], ['habitos', '💪 HÁBITOS', 'casinhas ✓ ÷ casinhas dos dias registrados (sábado é livre)'], ['meta', '🔥 META', 'dias que bateram a meta de XP ÷ dias da semana até agora'], ['ritmo', '⚡ RITMO', 'feitas na semana ÷ o seu normal (média das 4 semanas antes)'], ['praga', '🌙 SEM PRAGA', '10 menos 2,5 por dia com TREM TRAPAIADO']];
+export function notaSemana(s, ate = today()) {
+  const ws = weekStart(ate), I = idx(s), td = today(), dias = [];
+  for (let d = ws; d <= ate && d <= td; d = addDays(d, 1)) if (!tripDay(s, d)) dias.push(d);
+  const cut = (v) => Math.max(0, Math.min(10, v)), parts = {};
+  let ok = 0, late = 0; for (const d of dias) { ok += I.onTimeByDay[d] || 0; late += I.lateByDay[d] || 0; }
+  parts.prazos = ok + late ? { v: cut((ok / (ok + late)) * 10), txt: `${ok} no prazo · ${late} atrasada${late === 1 ? '' : 's'}` } : null;
+  const hs = (s.core?.habits || []).map((h) => h.id); let hx = 0, hn = 0, hd = 0;
+  for (const d of dias) { const m = s.marks?.days?.[d]?.h || {}; if (weekday(d) === 6 || !hs.some((h) => m[h])) continue; hd++; for (const h of hs) { hn++; if (m[h] === 'x' || m[h] === '-') hx++; } }
+  parts.habitos = hn ? { v: cut((hx / hn) * 10), txt: `${hx} de ${hn} casinhas em ${hd} dia${hd === 1 ? '' : 's'}` } : null;
+  const passou = dias.filter((d) => d < td || (I.xpByDay[d] || 0) >= goalAt(s, d)), meta = passou.filter((d) => (I.xpByDay[d] || 0) >= goalAt(s, d)).length;
+  parts.meta = passou.length ? { v: cut((meta / passou.length) * 10), txt: `${meta} de ${passou.length} dia${passou.length === 1 ? '' : 's'} na meta` } : null;
+  const med = ritmoMedio(s, ws, 28), feitas = dias.reduce((a, d) => a + (I.doneByDay[d] || 0), 0);
+  parts.ritmo = med && dias.length ? { v: cut((feitas / (med * dias.length)) * 10), txt: `${feitas} feitas · normal seria ${Math.round(med * dias.length)}` } : null;
+  const pd = new Set((s.core?.praga?.hist || []).filter((x) => x.d >= ws && x.d <= ate).map((x) => x.d)).size;
+  parts.praga = dias.length ? { v: cut(10 - pd * 2.5), txt: pd ? `${pd} dia${pd === 1 ? '' : 's'} com TREM TRAPAIADO` : 'semana limpa' } : null;
+  const vs = Object.values(parts).filter(Boolean).map((x) => x.v);
+  const nota = vs.length ? Math.round((vs.reduce((a, b) => a + b, 0) / vs.length) * 10) / 10 : null;
+  /** notes no formato antigo do baú (1 a 10 por parte): o buff da semana (lastSunday) e o +10 por nota ≥ 8 continuam valendo */
+  const notes = {}; for (const [k, nome] of NOTA_PARTES) if (parts[k]) notes[nome.replace(/^\S+\s/, '')] = Math.max(1, Math.round(parts[k].v));
+  return { ws, ate, dias: dias.length, parts, nota, notes };
 }
 export function hojeOverflow(s, td = today()) {
   const max = tetoOf(s), hoje = hojeCarga(s, td);

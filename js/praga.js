@@ -132,7 +132,7 @@ function glitchTitle() {
   const nodes = []; const w = document.createTreeWalker(h, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) if (n.nodeValue.trim()) nodes.push([n, n.nodeValue]);
   for (const [n, v] of nodes) n.nodeValue = [...v].map((c) => (c !== ' ' && Math.random() < 0.45 ? GL[(Math.random() * GL.length) | 0] : c)).join('');
   h.classList.add('pfx-glitch');
-  if (Math.random() < 0.25) bagunca(1);
+  if (Math.random() < 0.25) { bagunca(1); somOrigem(); }
   setTimeout(() => { for (const [n, v] of nodes) if (n.isConnected) n.nodeValue = v; h.classList.remove('pfx-glitch'); }, 260);
 }
 function crawlName() {
@@ -147,6 +147,26 @@ function ambient() {
   const ph = R.praga(S).phase, r = Math.random();
   if (ph >= 4 && r < 0.45) uivo();
   else if (ph >= 1) bagunca(Math.min(3, ph)); // v9.0: os TREM fazendo bagunça (Tom e Jerry de roça)
+  if (ph >= 1) somOrigem();
+}
+/** v10.19 (pedido do dono): na hora do barulho, uma mosca mostra DE ONDE ele vem: voa até a coisa atrasada (se ela está na tela)
+ *  e uma etiqueta no canto diz o nome dela por alguns segundos (tocar = ir até lá). Sorteia entre as atrasadas, as piores pesam mais. */
+export function somOrigem() {
+  if (document.hidden || modalOpen()) return;
+  const list = R.praga(S).list; if (!list.length) return;
+  const pool = list.flatMap((x) => Array(Math.max(1, x.phase)).fill(x)), x = pool[Math.floor(Math.random() * pool.length)];
+  document.querySelectorAll('.som-origem').forEach((e) => e.remove());
+  const tag = document.createElement('button');
+  tag.type = 'button'; tag.className = 'som-origem'; tag.dataset.act = 'praga-guide'; tag.dataset.id = x.id; tag.dataset.kind = x.kind;
+  tag.title = 'Toque pra ir até ela';
+  tag.innerHTML = `${pxSvg(SPR.mosca[0], 2)}<span><small>o barulho veio daqui</small><b>${esc(String(x.text).slice(0, 48))}</b></span>`;
+  document.body.appendChild(tag); setTimeout(() => tag.remove(), 6500);
+  const el = [...document.querySelectorAll(x.kind === 'ritual' ? `[data-rit="${CSS.escape(x.id)}"]` : `li.task[data-id="${CSS.escape(x.id)}"], [data-id="${CSS.escape(x.id)}"].dia-drag`)].find((e) => e.offsetParent);
+  if (!el) return;
+  const r = el.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return;
+  el.classList.remove('som-aqui'); void el.offsetWidth; el.classList.add('som-aqui'); setTimeout(() => el.classList.remove('som-aqui'), 2600);
+  const t = tag.getBoundingClientRect();
+  flyTrail(t, el, 60);
 }
 
 // ───── a janela que pula ("ERRO NA FITA") ─────
@@ -323,10 +343,10 @@ export function pragaGuide() {
   }
 }
 /** a trilha de fedor: a mosca voa de onde foi tocada até a coisa atrasada, fazendo um cachinho em espiral no fim */
-function flyTrail(from, sel) {
+function flyTrail(from, sel, wait = 520) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   setTimeout(() => {
-    const el = document.querySelector(sel); if (!el) return;
+    const el = typeof sel === 'string' ? document.querySelector(sel) : sel; if (!el?.isConnected) return;
     const r = el.getBoundingClientRect(), sx = from.left + from.width / 2, sy = from.top + from.height / 2, ex = r.left + Math.min(r.width - 30, 60), ey = r.top + r.height / 2;
     if (ey < 0 || ey > innerHeight) return;
     const mx = (sx + ex) / 2, my = Math.min(sy, ey) - 80;
@@ -337,7 +357,7 @@ function flyTrail(from, sel) {
     const m = document.createElement('div'); m.className = 'fedor-mosca'; m.innerHTML = pxSvg(SPR.mosca[0], 3); m.style.offsetPath = `path('${d}')`;
     document.body.append(svg, m); zumbido(0.8);
     setTimeout(() => { svg.remove(); m.remove(); }, 2200);
-  }, 520);
+  }, wait);
 }
 export function extendPraga2(ACTIONS, jump) {
   Object.assign(ACTIONS, {

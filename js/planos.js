@@ -374,7 +374,7 @@ function onMove(e) {
   if (grow) { growMark(e); return; }
   if (!drag) return;
   if (drag.touch && !drag.armed) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) { clearTimeout(drag.timer); drag = null; } return; } // mexeu antes: é rolagem
-  if (!drag.on) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return; drag.on = true; drag.ghost = drag.el.cloneNode(true); drag.ghost.classList.add('dia-ghost'); document.body.appendChild(drag.ghost); drag.el.classList.add('dragging'); }
+  if (!drag.on) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return; drag.on = true; drag.ghost = drag.el.cloneNode(true); drag.ghost.classList.add('dia-ghost'); { const r = drag.el.getBoundingClientRect(); drag.ghost.style.width = Math.min(r.width, 260) + 'px'; drag.ghost.style.height = Math.min(r.height, 120) + 'px'; } document.body.appendChild(drag.ghost); /* v10.19 (pedido do dono): a sombra tem o tamanho do cartão (solta no body, ela esticava até a borda da tela) */ drag.el.classList.add('dragging'); }
   drag.ghost.classList.toggle('copy', !!e.altKey && !drag.id.startsWith('b:')); // v10.11: Alt = copiar pra outra hora
   drag.ghost.style.left = e.clientX + 8 + 'px'; drag.ghost.style.top = e.clientY + 8 + 'px';
   document.querySelectorAll('.dia-h.over,.dia-mess.over,.dia-zone.over,.sem-c.over,[data-cal-drop].over').forEach((x) => x.classList.remove('over'));
