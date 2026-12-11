@@ -1,4 +1,5 @@
 // APP — liga tudo: abas (como na planilha), dia/noite, cliques, janelas, PRIMO, SOS, arrastar e soltar, sons.
+import { layoutMural } from './mural.js';
 import { extendOrganiza, destBlock } from './organiza.js';
 import { porta, openInbox, inboxBtn } from './porta.js';
 import { extendLobo } from './lobo.js';
@@ -219,6 +220,7 @@ function render() {
   $main.innerHTML = banners.join('') + bodyHtml;
   setStick();
   scrollTo(0, y);
+  try { layoutMural($main); } catch (err) { console.error(err); } // v10.19: post-its soltos no lugar deles (PC)
   flipPlay(flip);
   try { mountScenes(); } catch (err) { console.error(err); }
   deaccent(document.body);
@@ -507,6 +509,7 @@ const ACTIONS = {
   'rest-day': async () => { if (await ask('Dia de descanso?', 'Doença ou dia ruim: todos os hábitos de HOJE viram folga (–), sem punição. Dia ruim passa: hoje só o essencial, nada de decisão grande, longe de notícias e álcool; um treino leve ou um chá ajudam, e dormir cedo resolve muito. Vai ficar fora mais dias? Use o botão ✈ VIAGEM.', 'DESCANSAR')) A.restDay(today()); },
   hweek: (d) => { ui.hweek = Math.min(0, (ui.hweek || 0) + +d.dir); render(); },
   'ritual-done': (d, e) => { A.ritualDone(d.id, at(e)); },
+  'mural-arrumar': (d) => { A.clearBlockPos(String(d.ids || '').split(',').filter(Boolean)); sfx('swish'); },
   'rit-sug': (d) => { try { A.setRitualRepete(d.id, JSON.parse(d.sug)); sfx('ready'); } catch { /* sugestão quebrada: não faz nada */ } }, // v10.19 MELHORES DATAS
   'rit-step': (d) => { A.ritualStep(d.id, d.s); sfx('tab'); }, // v10.13: passos do ritual
   'rit-steps': (d) => { toggleRitSteps(d.id); sfx('tab'); render(); },

@@ -251,6 +251,16 @@ export function setWeekBoss(id, ws = weekStart(today())) {
     const b = id && S.quests.blocks.find((x) => x.id === id); return { msg: b ? `👹 Boss da semana: <b>${esc(R.blockName(b))}</b>. As tarefas dele valem x1,5 até domingo.` : 'Boss da semana tirado.' }; });
 }
 /** arrastar bloco: reordena na coluna ou muda de coluna (BREAKDOWN / TRABALHO / CAPTAÇÕES) */
+/** v10.19 MURAL (PC): posição livre dos post-its. list = [{ id, x (fração da largura), y (px), z }] */
+export function setBlockPos(list) {
+  return commit(['quests'], () => {
+    for (const p of list || []) { const b = B(p.id); if (!b) continue; b.pos = { x: Math.round(Math.max(0, Math.min(1, +p.x || 0)) * 1e4) / 1e4, y: Math.max(0, Math.round(+p.y || 0)) }; if (p.z) b.z = p.z; }
+  }, { label: 'mover post-it' });
+}
+/** ▦ ARRUMAR: os post-its desta janela voltam pras colunas */
+export function clearBlockPos(ids) {
+  return commit(['quests'], () => { for (const id of ids || []) { const b = B(id); if (b) { delete b.pos; delete b.z; } } return { msg: '▦ Post-its arrumados em colunas. ↩ desfaz.' }; });
+}
 export function dropBlock(id, { group, before, col, peers }) {
   const b = B(id);
   if (!b || !group) return;

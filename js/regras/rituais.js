@@ -45,21 +45,6 @@ export function ritualSugestao(s, r, td = today()) {
 }
 /** dia que VOCÊ marcou pra fazer o ritual (ex.: SPA no sábado). Vale no lugar do aviso automático até você fazer. */
 export const ritualPlan = (r) => (r.plan && (!r.last || r.plan > r.last) ? r.plan : null);
-/** rituais por dia numa janela (pra AGENDA e linha do tempo): o dia marcado ou o próximo aviso, mais as repetições seguintes. Atrasado aparece em hoje. */
-export function ritualDates(s, from, n, td = today()) {
-  const end = addDays(from, n - 1), out = {};
-  for (const r of s.core?.rituals || []) {
-    let d = ritualPlan(r) || ritualNext(r, td);
-    if (!d) continue;
-    if (d < td) d = td;
-    for (let guard = 0; d <= end && guard < 60; guard++) {
-      if (d >= from) (out[d] ||= []).push(r);
-      d = r.every ? addDays(d, r.every) : ritualNext({ ...r, last: d }, d);
-      if (!d) break;
-    }
-  }
-  return out;
-}
 export function ritualStatus(r, td = today()) {
   const plan = ritualPlan(r), next = plan || ritualNext(r, td);
   if (!next) return { next: null, left: null, label: 'SEM FREQUÊNCIA', tone: 'muted' };
