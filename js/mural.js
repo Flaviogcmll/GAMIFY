@@ -70,14 +70,18 @@ document.addEventListener('pointermove', (e) => {
   mv.it.style.left = Math.max(0, Math.min(W - w, mv.l0 + e.clientX - mv.x0)) + 'px';
   mv.it.style.top = Math.max(0, mv.t0 + e.clientY - mv.y0) + 'px';
   altura(mv.m);
+  { mv.it.style.visibility = 'hidden'; const capa = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-cad-drop]'); mv.it.style.visibility = ''; document.querySelectorAll('.cad-capa.over').forEach((x) => x !== capa && x.classList.remove('over')); capa?.classList.add('over'); }
   if (e.clientY < 70) scrollBy(0, -12); else if (e.clientY > innerHeight - 70) scrollBy(0, 12);
 }, true);
-function soltaMural() {
+function soltaMural(e) {
   if (!mv) return;
   const d = mv; mv = null;
   if (!d.on) return;
   arrastoOff();
   d.it.classList.remove('pi-solto');
+  document.querySelectorAll('.cad-capa.over').forEach((x) => x.classList.remove('over'));
+  // v10.24 📒 soltou em cima da CAPA de uma caderneta: guarda o bloco nela (não grava posição)
+  if (e?.clientX != null) { d.it.style.visibility = 'hidden'; const capa = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-cad-drop]'); d.it.style.visibility = ''; if (capa && d.it.dataset.bid) { A.setBlockCad([d.it.dataset.bid], capa.dataset.cadDrop); sfx('drop'); return; } }
   if (!d.it.isConnected || !d.m.isConnected) { window.__render?.(); return; } // a tela mudou no meio: não grava posição de bloco que saiu da tela
   const W = d.m.clientWidth, its = [...d.m.querySelectorAll(':scope > .mitem[data-bid]')];
   // as camadas ficam 1, 2, 3… na ordem de agora (o que foi mexido por último no topo)

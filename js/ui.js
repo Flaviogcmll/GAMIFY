@@ -105,7 +105,26 @@ export function dueChip(due, done = false, colored = false) {
   void colored;
   return `<span class="chip ${cls}">${label}</span>`;
 }
-const CHECK = { done: '✓', doing: '▶', wait: '…', sent: '✉', cancel: '✕' };
+const CHECK = { doing: '▶', wait: '…', sent: '✉' };
+/** v10.24 (pedido do dono: símbolos do BULLET JOURNAL no quadradinho, com cara de caneta):
+ *  • a fazer · × feita · > adiada · < pro MEU DIA (tem hora ou está marcada pra hoje) · ― cancelada · ○ ritual */
+const BJ = {
+  dot: '<path d="M12 9.2c1.8-.1 3 1.2 2.9 2.9-.1 1.6-1.4 2.8-3 2.7-1.6-.1-2.8-1.4-2.7-3 .1-1.5 1.2-2.5 2.8-2.6z" fill="currentColor" stroke="none"/>',
+  x: '<path d="M6.5 6.8c3.6 3.3 7.2 7 11 10.6M17.3 6.4c-3.4 3.7-7 7.3-10.6 11.1"/>',
+  adia: '<path d="M8.2 5.8c3 2 5.8 4 8.6 6.1-2.9 2.1-5.8 4.2-8.8 6.3"/>',
+  dia: '<path d="M15.8 5.8c-3 2-5.8 4-8.6 6.1 2.9 2.1 5.8 4.2 8.8 6.3"/>',
+  risca: '<path d="M5 12.4c4.6-.6 9.3-.5 14 .1"/>',
+  rit: '<path d="M12 5.6c3.6-.1 6.4 2.6 6.4 6.2.1 3.7-2.8 6.6-6.5 6.6-3.6 0-6.3-2.9-6.3-6.4 0-3.4 2.5-6.2 5.9-6.6"/>',
+};
+export const bjSvg = (k) => `<svg class="bj-i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${BJ[k]}</svg>`;
+export function bjOf(t, td = today()) {
+  if (t.st === 'done') return 'x';
+  if (t.st === 'cancel') return 'risca';
+  if (t.at || t.box?.at || (t.dias || []).includes(td)) return 'dia';
+  if (t.rs > 0) return 'adia';
+  return 'dot';
+}
+const BJ_TIP = { x: 'feita', risca: 'cancelada', dia: 'no MEU DIA', adia: 'adiada', dot: 'a fazer' };
 
 /** v10.7: os marcadores (campos) desenhados junto do nome: ⚔ ⭐ 🛡 ⚡ 🎯 antes, $ depois (antes eles moravam no texto) */
 /** v10.18 PADRÃO EM TUDO (pedido do dono): os marcadores aparecem SEMPRE depois do nome, na mesma ordem, em tarefa, passo, bloco, boss e ritual
@@ -130,7 +149,7 @@ export function toggleRitSteps(id) { const o = ritStepsOpen(); o.has(id) ? o.del
  *  tog = { act, id, what } (o botão de abrir/recolher) · items = [{ ok, check: 'data-…' (atributos do ☐), open: 'data-…' (atributos do nome), hour, text }] */
 export function passosHtml({ open, tog, items, count, cls = '' }) {
   if (!items.length) return '';
-  return `<span class="dia-kids ${cls} ${open ? 'open' : ''}"><button type="button" class="dia-kt" data-act="${tog.act}" data-id="${tog.id}" title="${open ? 'Recolher' : 'Mostrar'} ${tog.what}">${open ? '▾' : '▸'} ${count || items.length}</button>${open ? items.map((x) => `<span class="dia-k ${x.ok ? 'ok' : ''}"><button type="button" class="dia-kc" ${x.check} aria-label="${x.ok ? 'Desmarcar' : 'Concluir'}" title="${x.ok ? 'Feito (toque pra desmarcar)' : 'Feito!'}">${x.ok ? '☑' : '☐'}</button>${x.pick ? `<button type="button" class="dia-kh dia-drag" ${x.pick} aria-label="Dar uma hora" title="Arraste pra uma hora (no celular: toque aqui e depois na hora). Na hora ele ganha a alça ⇣ pra durar mais">🕐</button>` : ''}${x.open ? `<button type="button" class="dia-kn" ${x.open} data-full="${esc(x.full || x.text)}">` : '<span class="dia-kn">'}${x.hour ? `<b>${esc(x.hour)}</b> ` : ''}${esc(x.text)}${x.open ? '</button>' : '</span>'}</span>`).join('') : ''}</span>`;
+  return `<span class="dia-kids ${cls} ${open ? 'open' : ''}"><button type="button" class="dia-kt" data-act="${tog.act}" data-id="${tog.id}" title="${open ? 'Recolher' : 'Mostrar'} ${tog.what}">${open ? '▾' : '▸'} ${count || items.length}</button>${open ? items.map((x) => `<span class="dia-k ${x.ok ? 'ok' : ''}"><button type="button" class="dia-kc" ${x.check} aria-label="${x.ok ? 'Desmarcar' : 'Concluir'}" title="${x.ok ? 'Feito (toque pra desmarcar)' : 'Feito!'}">${x.ok ? '☑' : '☐'}</button>${x.pick ? `<button type="button" class="dia-kh dia-drag" ${x.pick} aria-label="Dar uma hora" title="Arraste pra uma hora (no celular: toque aqui e depois na hora). Na hora, o ＋ faz ele durar mais horas">🕐</button>` : ''}${x.open ? `<button type="button" class="dia-kn" ${x.open} data-full="${esc(x.full || x.text)}">` : '<span class="dia-kn">'}${x.hour ? `<b>${esc(x.hour)}</b> ` : ''}${esc(x.text)}${x.open ? '</button>' : '</span>'}</span>`).join('') : ''}</span>`;
 }
 export function ritSteps(r) {
   if (!r.steps?.length) return '';
@@ -160,7 +179,7 @@ export function taskRow(t, opts = {}) {
   const lite = () => `${t.color === 'black' && R.isOpen(t) ? moscaMortaHtml() : moscasHtml(ms.n, ms.title)}${t.at || t.box?.at ? `<span class="chip box">${esc(t.at || t.box.at)}</span>` : ''}${dueChip(t.due, !R.isOpen(t))}${planoC}`;
   const full = () => `${planoC}${t.color === 'black' && R.isOpen(t) ? moscaMortaHtml() : moscasHtml(ms.n, ms.title)}${t.who || t.dep ? `<span class="chip wait" title="aguardando: ${esc(R.waitingOn(S, t).label)}">⏳ ${esc((t.who || '🔗').slice(0, 14))}</span>` : ''}${t.box && R.isOpen(t) ? `<span class="chip box" title="time box: ${esc(t.box.at || '')}${t.box.min ? ' por ' + t.box.min + ' min' : ''}">${esc(t.box.at || t.box.min + 'min')}</span>` : ''}${t.cycle ? `<span class="chip cyc" title="vai e volta">🔁${rounds ? ' ' + rounds : ''}</span>` : ''}${t.imgs?.length ? `<span class="chip" title="${t.imgs.length} imagem(ns): abra a tarefa pra ver">🖼${t.imgs.length > 1 ? ' ' + t.imgs.length : ''}</span>` : ''}${dueChip(t.due, !R.isOpen(t))}`;
   return `<li class="${cls}" data-id="${t.id}" ${dep > 1 && !opts.flat ? `style="--dep:${dep}"` : ''} ${col ? `data-color="${col}"` : ''} ${ms.n ? `data-moscas="${ms.n}"` : ''} ${pg ? `data-praga="${pg.phase}" title="🪰 ${R.PRAGA_NAMES[pg.phase]}: atrasada há ${pg.days} dia(s) · fase ${pg.phase} de 4"` : ''}>${pg ? quedaHtml(t.id, today()) : ''}<span class="handle" data-handle="task" data-id="${t.id}" title="Segure e arraste">⠿</span>
-    <button class="check" data-act="toggle" data-id="${t.id}" aria-label="Concluir ${esc(t.text)}">${CHECK[t.st] || ''}</button>
+    <button class="check${CHECK[t.st] ? '' : ' bj'}" data-act="toggle" data-id="${t.id}" aria-label="Concluir ${esc(t.text)}" data-bj="${CHECK[t.st] ? t.st : bjOf(t)}" title="${CHECK[t.st] ? '' : BJ_TIP[bjOf(t)]}">${CHECK[t.st] || bjSvg(bjOf(t))}</button>
     <div class="txt" data-act="${opts.go ? 'jump' : 'edit-task'}" data-id="${t.id}" ${opts.go ? 'title="Toque pra ir até a tarefa"' : ''}>${mkPre(t, p)}${esc(t.text.replace(/\s*\(\d+\s*XP\)/i, ''))}${mkPost(t, p)}${valorChip(t)}${p.mini ? miniProg(t) : ''}${opts.kids ? `<button type="button" class="tkids" data-act="collapse" data-k="t:${t.id}" title="${opts.kidsShut ? 'Mostrar' : 'Recolher'} os passos">${opts.kidsShut ? '▸' : '▾'} ${opts.kids} passo${opts.kids > 1 ? 's' : ''}</button>` : ''}${sub}${sent}</div>
     <div class="info">${opts.lite ? lite() : full()}</div>
   </li>`;

@@ -261,10 +261,40 @@ export function setBlockPos(list) {
 export function clearBlockPos(ids) {
   return commit(['quests'], () => { for (const id of ids || []) { const b = B(id); if (b) { delete b.pos; delete b.z; } } return { msg: '▦ Post-its arrumados em colunas. ↩ desfaz.' }; });
 }
-export function dropBlock(id, { group, before, col, peers }) {
+/** v10.24 📍 FIXAR (pedido do dono): o bloco fixado fica no começo da janela, mesmo com ≡ ORDENAR, e não sai do lugar (alfinete no lugar da fita) */
+export function toggleFixo(id) {
+  const b = B(id); if (!b) return;
+  return commit(['quests'], () => { if (b.fixo) delete b.fixo; else { b.fixo = true; delete b.pos; delete b.z; } return { msg: b.fixo ? '📍 Fixado no começo da janela.' : 'Alfinete tirado: o bloco volta a andar.' }; }, { label: 'fixar bloco' });
+}
+// v10.24 📒 CADERNETAS (pedido do dono): agrupam blocos de um tema dentro de uma janela das MISSÕES e recolhem como um banner.
+// Moram em S.quests.cadernetas = [{ id, name, win }] (win = a chave da janela: 'bd', 'tr'… ou 'w:<id>'); o bloco guarda b.cad = id.
+export const cadernetas = (win) => (S.quests.cadernetas || []).filter((c) => !win || c.win === win);
+export function saveCaderneta({ id, name, win }) {
+  name = String(name || '').trim().slice(0, 40); if (!name) return { error: 'Dê um nome pra caderneta.' };
+  return commit(['quests'], () => {
+    const l = (S.quests.cadernetas ||= []), c = id && l.find((x) => x.id === id);
+    if (c) { c.name = name; return { msg: '📒 Caderneta renomeada.' }; }
+    const n = { id: uid('c'), name, win }; l.push(n); return { msg: `📒 Caderneta "${name}" criada: arraste os blocos pela fita até a capa dela.`, cad: n.id };
+  }, { label: 'caderneta' });
+}
+export function delCaderneta(id) {
+  return commit(['quests'], () => {
+    S.quests.cadernetas = (S.quests.cadernetas || []).filter((c) => c.id !== id);
+    let n = 0; for (const b of S.quests.blocks) if (b.cad === id) { delete b.cad; n++; }
+    return { msg: `📒 Caderneta apagada${n ? `: ${n} bloco(s) voltaram pra janela` : ''}. ↩ desfaz.` };
+  }, { label: 'apagar caderneta' });
+}
+/** guarda (ou tira, com cad = null) blocos numa caderneta */
+export function setBlockCad(ids, cad) {
+  const c = cad && (S.quests.cadernetas || []).find((x) => x.id === cad);
+  if (cad && !c) return;
+  return commit(['quests'], () => { for (const id of ids || []) { const b = B(id); if (!b) continue; if (c) { b.cad = c.id; delete b.pos; delete b.z; } else delete b.cad; } return { msg: c ? `📒 Guardado na caderneta ${c.name}.` : '📒 Saiu da caderneta.' }; }, { label: 'caderneta' });
+}
+export function dropBlock(id, { group, before, col, peers, cad }) {
   const b = B(id);
   if (!b || !group) return;
   return commit(['quests'], () => {
+    if (cad !== undefined) { if (cad && (S.quests.cadernetas || []).some((c) => c.id === cad)) { b.cad = cad; delete b.pos; delete b.z; } else delete b.cad; } // v10.24 caderneta
     b.group = group;
     // v7.0: colunas fixas guardadas no bloco (b.col = 0, 1 ou 2). Quem ainda não tinha, fica na coluna em que aparecia na tela.
     (peers || []).forEach(([pid, c]) => { const x = B(pid); if (x && x !== b && !Number.isInteger(x.col)) x.col = c; });

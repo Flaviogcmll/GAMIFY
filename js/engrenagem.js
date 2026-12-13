@@ -10,31 +10,31 @@ import { quem } from './elenco.js';
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } } };
 /** [chave, ícone, nome, quando roda, de onde vem o liga/desliga] · neuro = settings.neuro (vai junto no backup) · ls = só neste aparelho (true = desligado) */
 export const PECAS = [
-  ['entrevista', '☀', 'ENTREVISTA DO DIA', 'na 1ª vez que você abre o app no dia, uma janela só (até 3 passos): hábitos, atrasadas, a 1ª coisa do dia. Desligada, fica na caixinha 📬', 'ls:gamify-ui:brief-off'],
-  ['diaShare', '📸', 'MEU DIA NO WHATSAPP', 'de manhã, na caixinha 📬: "manda o MEU DIA pro grupo?"', 'neuro'],
-  ['avisos', '⏰', 'AVISO 10 MIN ANTES', 'tarefas e rituais com horário hoje: um plim 10 minutos antes', 'neuro'],
-  ['planAsk', '🌙', 'PLANEJAR AMANHÃ', 'à noite (3 h antes de dormir): abre sozinho se for a 1ª janela do app; senão, na caixinha 📬', 'ls:gamify-ui:plan-ask-off'],
-  ['organiza', '🗂', 'ORGANIZAÇÃO AUTOMÁTICA', 'na caixinha 📬: domingo, REVISÃO DA SEMANA · mais de 5 urgentes, escolher quais descem · sem prazo há 3 dias, dar um dia', 'neuro'],
-  ['passo', '🪜', 'ADIAR PEDE O 1º PASSO', 'ao adiar uma tarefa: escreva o menor passo (vira ↳ com o prazo novo); da 2ª vez, quebre em pedaços com um dia pra cada. Ou ▶ COMEÇAR 5 MIN', 'neuro'],
-  ['folga', '📅', 'PRAZO COM FOLGA', 'ao escolher um prazo: quantos compromissos o dia já tem, quantos cabem no seu ritmo e o 1º dia com folga', 'neuro'],
-  ['freio', '🛑', 'FREIO DEPOIS DO PICO', 'depois de um dia muito acima do seu normal, o teto de hoje desce e o PRIMO sugere ir com calma', 'neuro'],
-  ['decidir', '🔓', 'DECIDIR AO LIBERAR', 'quando aquilo que a tarefa esperava termina, abre na hora a janela pra dar um dia (ou deixar sem data)', 'neuro'],
-  ['fazedor', '🔨', 'DO APRENDEDOR AO FAZEDOR', 'concluiu uma tarefa de estudo (aula, curso, livro)? o FROG pergunta o que você vai aplicar e anota', 'neuro'],
-  ['praga', '🐺', 'A PRAGA', 'atrasadas viram TREM TRAPAIADO e LAMBEHOMI, com moscas guiando até elas', 'neuro'],
-  ['combo', '🎆', 'COMBO', 'concluir uma atrás da outra (até 12 min entre elas) sobe o COMBO: x2, x3, x5… com festa e um bônus pequeno', 'neuro'],
-  ['agora', '🌿', 'TELA DO AGORA', 'ao abrir o app aparece só o de hoje (compromissos e rituais) e um 🌱 plano pra avançar, em vez da lista inteira', 'neuro'],
-  ['liga', '🏆', 'SEMANA vs SEMANA', 'passar o XP da semana passada abre um baú (+50 XP e 1 🎟), uma vez por semana. A barra fica nos HÁBITOS', 'neuro'],
-  ['album', '🃏', 'ÁLBUM DO ELENCO', 'às vezes concluir uma tarefa solta uma figurinha do elenco; página completa dá XP e 🎟 (CONQUISTAS)', 'neuro'],
-  ['vila', '🏡', 'A VILA FALA', 'os moradores comentam o que você faz (e às vezes uma fala rara)', 'neuro'],
-  ['ciencia', '📚', 'O PRIMO RELEMBRA', 'de vez em quando, uma da CIÊNCIA (como quebrar meta, Marco Aurélio, os estudos)', 'neuro'],
+  ['entrevista', '☀', 'ENTREVISTA DO DIA', 'perguntas do dia, na caixinha 📬', 'ls:gamify-ui:brief-off'],
+  ['diaShare', '📸', 'MEU DIA NO WHATSAPP', 'de manhã, na 📬: mandar o MEU DIA', 'neuro'],
+  ['avisos', '⏰', 'AVISO 10 MIN ANTES', 'um plim 10 min antes do que tem hora', 'neuro'],
+  ['planAsk', '🌙', 'PLANEJAR AMANHÃ', 'à noite, na 📬: planejar amanhã', 'ls:gamify-ui:plan-ask-off'],
+  ['organiza', '🗂', 'ORGANIZAÇÃO AUTOMÁTICA', 'na 📬: revisão da semana e o que está sem dia', 'neuro'],
+  ['passo', '🪜', 'ADIAR PEDE O 1º PASSO', 'adiar pede o menor passo', 'neuro'],
+  ['folga', '📅', 'PRAZO COM FOLGA', 'ao dar prazo: mostra o 1º dia com folga', 'neuro'],
+  ['freio', '🛑', 'FREIO DEPOIS DO PICO', 'depois de um dia puxado, o teto desce', 'neuro'],
+  ['decidir', '🔓', 'DECIDIR AO LIBERAR', 'liberou? já pede um dia', 'neuro'],
+  ['fazedor', '🔨', 'DO APRENDEDOR AO FAZEDOR', 'acabou um estudo? o que vai aplicar', 'neuro'],
+  ['praga', '🐺', 'A PRAGA', 'atrasadas viram TREM e LAMBEHOMI', 'neuro'],
+  ['combo', '🎆', 'COMBO', 'concluir em sequência dá COMBO', 'neuro'],
+  ['agora', '🌿', 'ABRIR NA TELA DO AGORA', 'abrir na tela calma (padrão: AGENDA)', 'neuro'],
+  ['liga', '🏆', 'SEMANA vs SEMANA', 'bater a semana passada = baú', 'neuro'],
+  ['album', '🃏', 'ÁLBUM DO ELENCO', 'figurinhas do elenco ao concluir', 'neuro'],
+  ['vila', '🏡', 'A VILA FALA', 'os moradores comentam', 'neuro'],
+  ['ciencia', '📚', 'O PRIMO RELEMBRA', 'o PRIMO relembra uma da CIÊNCIA', 'neuro'],
 ];
 export function pecaOn(k) {
   const p = PECAS.find((x) => x[0] === k); if (!p) return true;
+  if (k === 'agora') return S.core.settings?.neuro?.agora === true; // v10.24: desligada de fábrica (o app abre no MEU DIA)
   return p[4].startsWith('ls:') ? ls.get(p[4].slice(3)) !== '1' : R.neuroOn(S, k);
 }
 export function engrenagemCard() {
   return `<div class="card c12 engr" data-gk="engrenagem"><header><h2>⚙ A ENGRENAGEM</h2><span class="meta">configura uma vez, ela roda sozinha</span></header>
-    <p class="meta" style="margin:0 0 8px">Tudo o que o app lembra por você, sem você precisar lembrar. Desligou uma, ela para; o resto continua girando.</p>
     <div class="engr-list">${PECAS.map(([k, ic, n, quando, src]) => `<label class="engr-p ${pecaOn(k) ? 'on' : ''}"><input type="checkbox" ${src.startsWith('ls:') ? `data-change="engr-ls" data-k="${src.slice(3)}"` : `data-change="neuro" data-k="${k}"`} ${pecaOn(k) ? 'checked' : ''}><span class="engr-i">${ic}</span><span><b>${esc(n)}</b><small>${esc(quando)}</small></span></label>`).join('')}</div></div>`;
 }
 

@@ -61,6 +61,24 @@ export function endTrip(texts = []) {
     return { trip: { days, moved, made }, msg: `🏠 De volta! ${days} dia(s) fora${moved ? ` · ${moved} prazo(s) empurrado(s) ${days} dia(s), sem custo` : ''}${made ? ` · ${made} tarefa(s) de volta criada(s)` : ''}.` };
   }, { label: 'volta da viagem' });
 }
+/** v10.24 (pedido do dono): VIAGEM QUE JÁ PASSOU, escolhida na BOAS-VINDAS (de/até). Faz tudo da volta de uma vez:
+ *  os dias de/até viram folga nos hábitos, os prazos que venceram neles andam (até − de + 1) dias, sem custo, e fica no histórico core.trips */
+export function pastTrip(from, to) {
+  const td = today();
+  if (!from || !to || to < from || to >= td || from < addDays(td, -30) || R.tripNow(S)) return null;
+  const days = diffDays(from, to) + 1;
+  return commit(['core', 'marks', 'quests'], () => {
+    S.core.trip = { from, until: to };
+    fillTrip(to);
+    delete S.core.trip;
+    let moved = 0;
+    const nd = (d) => { let n = addDays(d, days); if (n < td) n = td; return n; };
+    for (const t of S.quests.tasks) if (R.isOpen(t) && t.due && t.due >= from && t.due <= to) { t.due = nd(t.due); moved++; }
+    for (const b of S.quests.blocks) if (b.st !== 'done' && b.due && b.due >= from && b.due <= to) b.due = nd(b.due);
+    S.core.trips = [...(S.core.trips || []), { from, to }].slice(-20);
+    return { trip: { days, moved, made: 0 }, msg: `✈ Viagem de ${days} dia(s) anotada${moved ? ` · ${moved} prazo(s) andaram pra frente, sem custo` : ''}.` };
+  }, { label: 'viagem que passou' });
+}
 export function restDay(d) {
   return commit(['marks'], () => {
     S.marks.days[d] ||= { h: {}, xp: 0 };

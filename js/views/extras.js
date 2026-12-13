@@ -17,7 +17,6 @@ import { vitrine, quem, sorte } from '../elenco.js';
 import { settingsVisual, rulesEditor, shopEditor } from '../editores.js';
 
 
-import { legendHtml } from './quests.js';
 import { backupPanel } from '../backup.js';
 import { artWanted } from '../pnew.js';
 
@@ -140,18 +139,17 @@ export function viewConquistas(ui) {
 }
 
 // ───────────── PERKS AND RULES (tutorial + regras + ajustes) ─────────────
-const RULES = [
-  ['XP', ['Subtarefa 8 · lista 15 · ↳ passo 4 · ⚔ mini-boss 40 (ou o escrito) · 🛡 casa/família 50 · (60XP) no texto manda.', 'Fechar bloco: BREAKDOWN 100 · 🎯 meta 200 · CAPTAÇÃO 150 · TRABALHO 300. BOSS = o XP escrito + 🎟.', '⭐ adiada x2 · 📅 no prazo x1,5 · 🐦 2+ dias antes x2 · 💰 x1,5. Tudo acumula (⭐ antecipada = x4). Atrasou = sem bônus e −20% por dia (mín. 40%).', 'Hábitos 5 cada · combo 7 dias x1,5 · 14 dias x2 · ⚒ forjado (66 ✓) nunca abaixo de x1,5 · dia perfeito x2 · ⚔ redenção +30.', 'Semana: treino 4 (+40) · noites boas 5 (+30) · casa 5 (+30) · perfeito 1 (+30) · semana no prazo (+50) · os 5 = LENDÁRIA +50.', 'Rituais: 👥 15 por encontro · 🔁 💼 20. Baú de domingo 50 a 190. 🎲 Loot: às vezes concluir solta XP extra, 🎟 ou vale da ALQUIMISTA.']],
-  ['Níveis, gold e loja', ['Nível com curva: 500 + 150 por nível². NV 2 ≈ 1 semana · NV 5 ≈ 1,5 mês · NV 10 ≈ 5 meses · NV 20 ≈ 1,5 ano.', 'Títulos: 1 INICIANTE · 3 APRENDIZ DE OBRA · 5 ARQUITETO · 8 SÊNIOR · 10 VETERANO · 15 MESTRE CONSTRUTOR · 20 LENDA.', '🎟 Ticket = 1 item grátis da ALQUIMISTA. Ganha 1 por nível, 1 por BOSS, 1 a cada 10 no prazo e às vezes no loot.', 'GOLD = a sua metade do dinheiro que entrou. 3000💰 no título do bloco: quando fecha, o app pergunta. "1900💰 / MES (DIA 05)": pergunta todo dia 5.', 'FERREIRO: 100 XP por NV do item + o gold (dinheiro real). Item acima do seu nível fica trancado.']],
-  ['Buffs', ['✨ INSPIRADO: média do baú ≥ 8 → hábitos +20% na semana.', '🚀 EMBALO: 5+ tarefas ontem → hábitos +20% hoje.', '🦾 MÁQUINA: 4+ treinos em 7 dias → hábitos +15%.', '🧘 ZEN: 7 noites boas seguidas e nenhum ☠ → ALQUIMISTA -20%.', '👑 LENDA: semana passada LENDÁRIA → hábitos +25%.', '🛡 SÁBADO BLINDADO: falha não conta e hábitos +50%.', '⏰ RELÓGIO SUÍÇO: 5+ no prazo seguidas · 🔥 COMBO · 🌟 DIA PERFEITO.', 'v4 · 🏦 POUPADOR (guardou na semana): ALQUIMISTA -10% · 🎯 FOCADO (3 fogueiras na semana): tarefas +10% · 🎒 EXPLORADOR (expedição concluída em 3 dias): hábitos +10% · 📔 CRONISTA (diário 3 dias): tarefas +5% · 🔥 EM CHAMA (3 dias na meta): tarefas +10% · 💙 NO AZUL (mês fechou com sobra): ALQUIMISTA -10%.']],
-  ['Debuffs', ['☠ ENVENENADO: falhou o NO PH → ALQUIMISTA x2 por 48h. Cura: ⚔ redenção ou ANTÍDOTO.', '🌫 NEBLINA: 2 dias sem treino → hábitos -50%. Cura: treinar hoje, redenção ou ANTÍDOTO.', '😵 FATIGADO: 2 noites ruins → multa x2 na loja. Cura: 1 noite boa ou ANTÍDOTO.', '🧱 SOBRECARGA: 3 dias sem 🧹 → TRABALHO sem o bônus 💰. Cura: 🧹 hoje.', '🍺 RESSACA: 3+ compras num dia → amanhã hábitos -25%.', '🐌 PROCRASTINAÇÃO: 2 dias sem concluir → ALQUIMISTA x1,5.', '🦥 PREGUIÇA: 3 dias com menos de 3 hábitos → hábitos -30%. Cura: 5+ hoje.', '😩 CANSADO: média do baú < 5 → hábitos -10%. Cura: 2 noites boas.', 'v4 · 🌀 DISPERSO (4+ tarefas ▶ ao mesmo tempo): tarefas -10% · 💸 DEVENDO (2+ "fiz sem comprar" na semana): ALQUIMISTA x1,25 · 🕳 VAZANDO (mês passado com besteira > 40% ou crédito > 70%): ALQUIMISTA x1,15.', 'A punição é estagnação, não retrocesso: debuff trava recompensa, nunca apaga XP. 🛡 1 falha por semana em cada hábito é perdoada. 🏕 Descanso (viagem/doença): marca o dia inteiro como folga.']],
-  ['Alertas', ['⏰ ATOLADO: 3+ atrasadas → loja trancada até zerar.', '🪰 ESQUECIDA: atrasada há 7+ dias. Resolva, quebre ou remarque com honestidade.', '🗿 ESTAGNADO: 5 dias sem concluir nada. Use o 🆘 SOS e faça 10 minutos.', '💔 SAUDADE: alguém dos rituais atrasado 3+ dias.', '⚠ SEXTA-FEIRA: é o dia em que mais se quebra sequência. Marque os hábitos.']],
-  ['Dicas (suas)', ['YOU NEED TO HAVE A WELL DEFINED "STORY LINE" FOR THIS TO WORK.', 'GAMES ARE LOW RISK HIGH REWARD: CREATE THAT FEELING.', 'BREAK DOWN HIGH RISK GOALS INTO SMALL LOW RISK / HIGH REWARD ONES.', 'SEM DATA NÃO É MISSÃO, É DESEJO. A MAIS CHATA PRIMEIRO.', 'SEMANA-TIPO: SEG/QUA clientes · TER/QUI prefeitura e documentos · SEX escritório, marketing e folga · SÁB casa e pessoas · DOM baú e planejamento.', 'COBRAR ANTES DE CRIAR: dinheiro parado em cliente é a missão mais barata do jogo.', 'META GRANDE = 🎯 BLOCO: ⚔ mini-boss escrito como a vitória → ↳ passos de até 2h. Detalhe só o próximo mini-boss.', 'Sem redes sociais na primeira e na última hora do dia. Scroll é prêmio comprado na ALQUIMISTA, não o padrão.']],
-  ['Prazos: consequências (v4.3)', ['⏰ Concluir atrasada paga menos: −20% do XP por dia de atraso, no mínimo 40% (editável em PERKS → Prazos). O bônus de pontualidade some.', '📆 Remarcar custa XP: a 1ª vez que você empurra o prazo de uma tarefa custa 10 XP, a 2ª 20, a 3ª 40… (dobra). Sai do saldo, nunca do nível. Mudar o prazo pra antes não custa.', 'DISTRIBUIR PRAZOS mostra o custo total antes de aplicar. Quanto mais realista o prazo que você põe, menos paga.']],
-  ['O PRIMO (v7.2)', ['🔥 O PRIMO é o centro do jogo: o rosto muda com o seu dia e ele fala (banco com centenas de frases). Toque nele pra ouvir outra.', '🎯 PEDIDO DO DIA: um desafio específico (fechar tarefas, uma ⭐, hábitos, foco…) que dá XP e +1 ♥ quando cumprido.', '🐣 BRASINHA: pintinho vermelho de fênix que anda atrás do PRIMO. Ela cresce com os dias que você bate a meta. O chapéu de palha é parte dele (não sai).', '🎮 COMANDOS: moram no cartão do PRIMO (foco, revisar o dia, SOS, distribuir, viagem, descanso, atualizar, backup). Todo comando ganha uma frase dele. O STATUS DO DIA aparece ali em ícones: toque pra ver o que é.', '📖 DIÁRIO: todo fim de semana ele escreve um resumo (XP, tarefas, dias na meta, melhor dia). ♥ Amizade: +1 por dia ao afagar, conversar e responder (5 colega · 15 parceiro · 40 amigo · 100 irmão · 250 primo de consideração).']],
-  ['Atalhos', ['Q QUESTS · S SURVIVAL · A AGENDA · L SHOP · B baú de domingo · F FILTRO · R ROTINA · P REGRAS', 'ESPAÇO abre o PRIMO · / escreve nos IMEDIATOS · N alterna dia/noite']],
+// v10.24 (pedido do dono: "simplificar ao máximo os tutoriais"): a legenda e a referência antiga viraram UMA cola curta
+const COLA = () => [
+  ['☐', 'conclui · toque no texto abre'],
+  ['XP', `passo ${R.C.XP_STEP} · tarefa ${R.C.XP_SUB} · ⚔ ${R.C.XP_MINI} · 🛡 ${R.C.XP_HOME}`],
+  ['📅', 'no prazo vale mais · atrasada vale menos'],
+  ['↻', `adiar custa ${R.C.RESCHED}, depois dobra`],
+  ['🟥🟨🟩', 'hoje · essa semana · mais pra frente'],
+  ['🌱', 'plano: sem dia, sem cobrança'],
+  ['🐺', 'atrasou muito = PRAGA; zere as atrasadas'],
+  ['🎟', 'ticket da FEIRA'],
 ];
-const card = ([t, items]) => `<div class="rblock"><h3>${esc(t)}</h3><ul>${items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></div>`;
 
 // v9.5 (pedido do dono: PERKS mais interessante): o PERKS virou um LIVRO com capítulos (banners recolhíveis, cada um com quem cuida dele)
 // e a MEGG abre a página com uma dica sorteada das regras
@@ -174,18 +172,17 @@ export function viewRegras() {
   ]);
   return `<div class="page-title"><div><h1><em>perks and rules</em>.</h1></div></div>
     ${strip}${quem('megg', 1, sorte(MEGG_DICAS))}
-    ${capitulo('engrenagem', '⚙ A ENGRENAGEM', 'Configura uma vez e o app fica lembrando por você: o que ele faz sozinho e quando.', 'rotina', ['boi-nilton', 2, 'BOI NILTON cuida das máquinas'], engrenagemCard())}
-    ${capitulo('modelos', '🧩 MODELOS DE PASSOS', 'Os passos que se repetem (viagem, obra, limpar a casa): crie aqui e a tarefa já nasce com eles.', 'rotina', ['boi-nilton', 3, 'BOI NILTON guarda os moldes da obra'], modelosCard())}
-    ${capitulo('livro', '📖 O LIVRO DA MEGG', 'As regras do jogo do BARRANCO BAIXO: quanto vale cada coisa, os buffs, os castigos.', 'regras', ['megg', 1, 'MEGG DE FÁTIMA, dona das REGRAS'], `      <div class="card c12" data-gk="legenda"><header><h2>📖 Legenda · como marcar e quanto vale</h2></header>${legendHtml()}</div>
-      <div class="card c12" data-gk="ref"><header><h2>📖 Referência · regras com os valores padrão</h2></header><div class="refgrid">${RULES.map(card).join('')}</div></div>
+    ${capitulo('engrenagem', '⚙ A ENGRENAGEM', 'O que o app faz sozinho.', 'rotina', ['boi-nilton', 2, 'BOI NILTON cuida das máquinas'], engrenagemCard())}
+    ${capitulo('modelos', '🧩 MODELOS DE PASSOS', 'Passos que se repetem.', 'rotina', ['boi-nilton', 3, 'BOI NILTON guarda os moldes da obra'], modelosCard())}
+    ${capitulo('livro', '📖 O LIVRO DA MEGG', 'Quanto vale cada coisa.', 'regras', ['megg', 1, 'MEGG DE FÁTIMA, dona das REGRAS'], `      <div class="card c12" data-gk="legenda"><header><h2>📖 Cola</h2></header><table class="legend">${COLA().map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table></div>
       ${rulesEditor()}`)}
-    ${capitulo('ciencia', '📚 CIÊNCIA', 'Como quebrar uma meta, Marco Aurélio e os estudos por trás de cada regra do jogo.', 'domingo', ['primo', 1, 'O PRIMO estudou tudo isso pra você'], cienciaHtml())}
-    ${capitulo('corpo', '🧠 CORPO E CABEÇA', 'A neurociência que o app usa por você: relógio do corpo, foco, sono, avisos.', 'survival', ['eve-la', 2, 'EVE LÃ cuida do corpo e da cabeça'], `      ${neuroCard()}`)}
-    ${capitulo('casa', '🎛 AJUSTES DA CASA', 'Jeitos salvos, nomes das janelas, sons, cursor, loja e castigo.', 'rotina', ['boi-nilton', 1, 'BOI NILTON ajusta a obra'], `      ${presetsCard()}
+    ${capitulo('ciencia', '📚 CIÊNCIA', 'Os estudos por trás do jogo.', 'domingo', ['primo', 1, 'O PRIMO estudou tudo isso pra você'], cienciaHtml())}
+    ${capitulo('corpo', '🧠 CORPO E CABEÇA', 'Sono, foco e avisos.', 'survival', ['eve-la', 2, 'EVE LÃ cuida do corpo e da cabeça'], `      ${neuroCard()}`)}
+    ${capitulo('casa', '🎛 AJUSTES DA CASA', 'Nomes, sons, loja e backup.', 'rotina', ['boi-nilton', 1, 'BOI NILTON ajusta a obra'], `      ${presetsCard()}
       ${settingsVisual()}
       <div class="card c12" data-gk="nomes"><header><h2>✏ Nomes das listas e janelas</h2><span class="meta">só o texto muda; as regras continuam as mesmas</span></header>
         <div class="namegrid">${R.labelFields().map(([k, def]) => `<label><span class="px">${esc(def)}</span><input class="inp" data-change="label" data-k="${k}" value="${esc(S.core.labels?.[k] || '')}" placeholder="${esc(def)}" maxlength="24" aria-label="Nome para ${esc(def)}"></label>`).join('')}</div>
-        <p class="meta" style="margin:8px 0 0">Deixe em branco pra voltar ao nome padrão. Para criar uma janela nova, use o ＋ na barra das janelas do QUESTS.</p></div>
+        <p class="meta" style="margin:8px 0 0">Em branco = nome padrão.</p></div>
       <div class="card c12" data-gk="ajustes"><header><h2>⚙ Ajustes</h2></header>
         <label class="lbl" for="set-mode">Visual</label><select class="inp" id="set-mode" data-change="mode"><option value="auto" ${mode === 'auto' ? 'selected' : ''}>AUTOMÁTICO (papel 6h–18h · fogueira à noite)</option><option value="day" ${mode === 'day' ? 'selected' : ''}>SEMPRE PAPEL</option><option value="night" ${mode === 'night' ? 'selected' : ''}>SEMPRE FOGUEIRA</option></select>
         <label class="lbl" for="set-primo">Desenho do PRIMO</label><select class="inp" id="set-primo" data-change="primo-art"><option value="novo" ${artWanted() ? 'selected' : ''}>NOVO (arte em alta definição, com cenários)</option><option value="classico" ${artWanted() ? '' : 'selected'}>CLÁSSICO (porquinho em pixel)</option></select>
