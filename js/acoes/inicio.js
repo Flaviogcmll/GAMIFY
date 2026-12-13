@@ -163,6 +163,23 @@ export function startup() {
     for (const t of q.tasks) if (t.lambe && (t.rs || 0) < R.LAMBE_RS) { delete t.lambe; changedQ = true; }
     S.core.migrations.push('v10-lambe5'); changedCore = true;
   }
+  if (!S.core.migrations.includes('v11-grade')) { // v11.1 (pedido do dono: "os blocos sempre seguem um grid"): o post-it solto (b.pos) vira coluna + ordem, do jeito que estava na tela
+    const grupos = new Map();
+    for (const b of q.blocks) { const k = (b.win ? 'w:' + b.win : b.group) + '|' + (b.cad || ''); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(b); }
+    for (const bs of grupos.values()) {
+      if (!bs.some((b) => b.pos)) continue;
+      const ords = bs.map((b) => b.ord || 0).sort((a, z) => a - z);
+      const lista = [...bs].sort((a, z) => (a.pos ? 0 : 1) - (z.pos ? 0 : 1) || (a.pos && z.pos ? a.pos.y - z.pos.y || a.pos.x - z.pos.x : (a.ord || 0) - (z.ord || 0)));
+      lista.forEach((b, i) => { b.ord = ords[i] ?? i; if (b.pos) b.col = b.pos.x >= 0.4 ? 1 : 0; else delete b.col; });
+      if (new Set(lista.map((b) => b.ord)).size !== lista.length) lista.forEach((b, i) => { b.ord = (ords[0] || 0) + i * 0.01; });
+    }
+    for (const b of q.blocks) if ('pos' in b || 'z' in b) { delete b.pos; delete b.z; }
+    changedQ = true; S.core.migrations.push('v11-grade'); changedCore = true;
+  }
+  if (!S.core.migrations.includes('v11-espera')) { // v11.1: AGUARDANDO ganha a data em que começou (t.waitAt); sem registro, vale o dia em que a tarefa/bloco foi criada (o id guarda a hora)
+    for (const x of [...q.tasks, ...q.blocks]) if (x.st === 'wait' && !x.waitAt) { x.waitAt = desdeQuando(x); changedQ = true; }
+    S.core.migrations.push('v11-espera'); changedCore = true;
+  }
   if (ensureBosses()) changedQ = true; // v9.9: bloco nos BOSSES sem boss (mandado pra lá antes) ganha o boss dele
   if (!S.core.migrations.includes('v9-tres-off')) { delete S.core.tres; S.core.migrations.push('v9-tres-off'); changedCore = true; } // v9.9: o AS 3 DO DIA saiu (pedido do dono: usar os marcadores que já existem)
   // (v9-subdue, a herança do prazo do bloco, foi desfeita na v9.3: ver v9-subdue-off acima)
@@ -342,6 +359,9 @@ const APP_FEITOS = [
   // v11
   'tmxm0gmr800oi', 'tmxm0k06qopbj', 'tmxm0l7v5eit3', 'tmxm157d2omor', 'tmxm16y65c933', 'tmxm1836sahz4', 'tmxm19wfvo27q', 'tmxm3oy5lunxs', 'tmxm3pzqh2z13', 'tmxm3sqefxuc7',
   'tmxm3to53tnmx',
+  // v11.1
+  'tmxmcce2eg0ze', 'tmxmcdo6szkc1', 'tmxmcfoacavdc', 'tmxmck05cowfy', 'tmxmcox9atacc', 'tmxmcqmhhxuqe', 'tmxmcsd904e7g', 'tmxmcu5aiybqb', 'tmxmcvavept8b', 'tmxmcw9qq797p', 'tmxmcx9w10wgk', 'tmxmczftz8jwz', 'tmxmczpeoyc3q',
+  'tmxmczvlsena3', 'tmxmd0b3s4toz', 'tmxmd115zdk5j', 'tmxmd1k93tro4', 'tmxmd1s4m23sw', 'tmxmd3659hd4p', 'tmxmd3ytp1lug', 'tmxmd45mlgtqi', 'tmxmd4mrojsxw', 'tmxmd4xd03hos', 'tmxmd51nw2rj0', 'tmxmd672k72ty', 'tmxmd747f6e8p',
 ];
 // ───────────────────────── v4.3: a VILA saiu (o XP e o gold das obras voltam pro saldo) ─────────────────────────
 function dropVillage() {
@@ -356,4 +376,11 @@ function dropVillage() {
   if (xp || gold || tk) S.core.vilaRefund = { xp, gold, tickets: tk };
   S._lojaChanged = true;
   return true;
+}
+
+/** v11.1: o dia em que a coisa nasceu (campo created, ou a hora que mora no id: uid = prefixo + Date.now em base 36) */
+export function desdeQuando(x) {
+  if (x.created) return x.created;
+  const m = /^[a-z]([a-z0-9]{8})/.exec(x.id || ''), ms = m ? parseInt(m[1], 36) : NaN;
+  return ms > 1.6e12 && ms < Date.now() + 864e5 ? new Date(ms - new Date(ms).getTimezoneOffset() * 6e4).toISOString().slice(0, 10) : today();
 }

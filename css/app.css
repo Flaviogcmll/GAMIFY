@@ -2955,11 +2955,6 @@ img.ag-primo { width: 84px; height: auto; flex: none; }
 @media (max-width: 700px) { .rec-h small { flex-basis: 100%; order: 3; } }
 
 /* ───── v10.19 MURAL DE POST-ITS (MISSÕES) e CADERNO (estética de papel, nível médio) ───── */
-.mural { position: relative; min-height: 160px; }
-.group .mural > .mitem, .mural > .mitem { position: absolute; display: block; min-height: 0; }
-.mural > .mitem.pi-solto > article.block { box-shadow: 0 22px 34px -14px var(--shadow, rgba(46, 36, 48, .4)); rotate: 0deg !important; }
-.mural .handle[data-handle="block"] { cursor: grab; }
-@media (max-width: 899px), (pointer: coarse) { .mural { height: auto !important; display: flex; flex-direction: column; gap: 12px; } .group .mural > .mitem, .mural > .mitem { position: static; width: auto !important; } }
 /* o bloco vira post-it: papel na cor da janela (bem clarinha), fita em cima, cantinho dobrado, um tortinho de nada */
 .group .mitem { position: relative; }
 .group .mitem > article.block { background: linear-gradient(172deg, color-mix(in srgb, var(--bc, var(--c-atencao)) 10%, var(--panel)), color-mix(in srgb, var(--bc, var(--c-atencao)) 17%, var(--panel))); border-radius: 4px 4px 18px 4px; border-color: color-mix(in srgb, var(--bc, var(--edge)) 45%, var(--edge)); transition: rotate .2s, box-shadow .2s; }
@@ -3261,3 +3256,55 @@ li.task.sel-on.sel-pop { animation-timing-function: cubic-bezier(.2, .8, .3, 1);
 .sug-row .lt small b { color: var(--c-calma); }
 .sug-acts { gap: 6px; flex-wrap: nowrap; }
 @media (max-width: 600px) { .li.sug-row { grid-template-columns: 1fr; } .sug-acts { justify-content: flex-end; } }
+
+/* ───── v11.1 (pedidos do dono): letra maior nas MISSÕES, Pixelify nos títulos e botões, caderneta com fim marcado ───── */
+/* as janelas (abas das MISSÕES) estavam "nanicas": 7,5 px → 12 px (a Pixelify já cresce 35% sozinha) */
+.qbar .seg button, .qbar .seg button.filha, .qbar .seg button.mae { font: 400 12px/1.1 var(--f-pixel); padding: 9px 12px; letter-spacing: .03em; }
+.qbar .seg button .num { font: 700 12px/1 var(--f-mono); }
+/* a fonte do caderno nos títulos e botões do app todo (o texto das tarefas continua na letra comum, que lê melhor) */
+.btn { font: 400 11px/1.25 var(--f-pixel); letter-spacing: .04em; }
+.btn.sm { font-size: 10px; }
+.tabs a, #bottom a, .subtabs a { font-family: var(--f-pixel); font-weight: 400; letter-spacing: .04em; }
+.tabs a { font-size: 12.5px; }
+.block .bt h3 { font: 400 13px/1.3 var(--f-pixel); letter-spacing: .03em; }
+.card header h2 { font-size: 12px; }
+.modal h2, .overlay .modal > form > h2 { font-family: var(--f-pixel); font-weight: 400; letter-spacing: .03em; }
+.block .bm { font-size: 12.5px; }
+li.task { font-size: 14.5px; }
+.block .addline .inp { font-size: 13.5px; }
+.chip { font-size: 10.5px; }
+@media (max-width: 860px) { .qbar .seg button, .qbar .seg button.filha, .qbar .seg button.mae { font-size: 11px; padding: 8px 10px; } .block .bt h3 { font-size: 12.5px; } }
+/* + CADERNETA com cara de caderneta (couro, pesponto e elástico), no começo da linha, antes do + escrever */
+.todas-top .cad-novo { position: relative; flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 26px 0 16px; border: 0; border-radius: 4px 10px 10px 4px; cursor: var(--cur-hand, pointer);
+  color: #fbe9cf; font: 400 11px/1 var(--f-pixel); letter-spacing: .04em; background: var(--tx-couro, none), linear-gradient(180deg, #8a5a3a, #6b4028); background-blend-mode: multiply;
+  box-shadow: inset 5px 0 0 rgba(46, 26, 16, .35), 0 3px 0 #3d2416, 2px 5px 0 var(--shadow, rgba(78, 52, 96, .24)); }
+.todas-top .cad-novo::before { content: ''; position: absolute; inset: 4px 5px 4px 9px; border: 1.5px dashed rgba(251, 233, 207, .45); border-radius: 3px 7px 7px 3px; pointer-events: none; }
+.todas-top .cad-novo .cad-elastico { right: 10px; width: 7px; }
+.todas-top .cad-novo:hover { filter: brightness(1.08); }
+.todas-top .cad-novo:active { translate: 1px 2px; box-shadow: inset 5px 0 0 rgba(46, 26, 16, .35), 0 1px 0 #3d2416; }
+/* fim da caderneta: a base do papel ganha a linha vermelha dupla de caderno (dá pra ver onde ela acaba) */
+.cad-folhas { position: relative; padding-bottom: 26px; border-bottom: 0; box-shadow: 0 4px 0 -1px color-mix(in srgb, var(--ink) 10%, transparent); }
+.cad-folhas::after { content: ''; position: absolute; left: 0; right: 0; bottom: 8px; height: 6px; border-top: 2px solid var(--c-urg); border-bottom: 2px solid var(--c-urg); opacity: .55; pointer-events: none; }
+.cad-folhas.drop-zone, .cad-folhas.over { outline: 3px dashed var(--c-premio); outline-offset: -3px; }
+/* 👁 REVISADO no cabeçalho do bloco, junto dos outros botões (fora da lista) */
+.bbtns .icon-btn.rev-ic.on { color: var(--c-ok); border-color: var(--c-ok); background: color-mix(in srgb, var(--c-ok) 14%, transparent); }
+/* lista de escolha: os títulos dos grupos (IDEIAS, BOSSES…) legíveis */
+.gx-grp { position: sticky; top: 0; z-index: 1; margin-top: 6px; padding: 8px 12px 6px; font: 400 13px/1.2 var(--f-pixel); letter-spacing: .05em; color: var(--ink);
+  background: color-mix(in srgb, var(--c-premio) 16%, var(--panel)); border-top: 2px solid color-mix(in srgb, var(--c-premio) 55%, transparent); border-bottom: 1px solid var(--line); }
+.gx-grp:first-child { margin-top: 0; }
+/* v11.1 💥 EXPLODIR: o bloco treme, pisca e estoura em pixels; as bolinhas que voam são os blocos novos */
+.explodindo { animation: ex-treme .42s steps(6) both; pointer-events: none; }
+@keyframes ex-treme { 0% { translate: 0 0; filter: none; } 20% { translate: -4px 1px; } 40% { translate: 4px -1px; filter: brightness(1.6) saturate(.4); } 60% { translate: -3px 0; } 80% { translate: 2px 1px; filter: brightness(2) saturate(0); scale: 1.03; } 100% { translate: 0 0; filter: brightness(2.4) saturate(0); scale: .2; opacity: 0; } }
+.explode-fx { position: fixed; z-index: 9000; width: 0; height: 0; pointer-events: none; }
+.explode-fx i { position: absolute; left: 0; top: 0; width: var(--s); height: var(--s); background: var(--brasa, #e0943a); box-shadow: 0 0 0 1px var(--plum, #2e2430); animation: ex-caco .7s cubic-bezier(.2, .7, .3, 1) both; }
+.explode-fx i:nth-child(3n) { background: var(--c-premio); } .explode-fx i:nth-child(4n) { background: var(--c-urg); }
+@keyframes ex-caco { from { transform: rotate(var(--a)) translateX(0); opacity: 1; } to { transform: rotate(var(--a)) translateX(var(--d)) rotate(180deg); opacity: 0; } }
+.explode-fx b { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 4px; background: var(--panel); border: 2px solid var(--plum, #2e2430); box-shadow: 2px 2px 0 var(--shadow, rgba(78, 52, 96, .24)); animation: ex-filho 1.1s cubic-bezier(.15, .8, .3, 1) var(--dl) both; }
+@keyframes ex-filho { 0% { transform: rotate(var(--a)) translateX(0) scale(.3); opacity: 0; } 25% { opacity: 1; } 70% { transform: rotate(var(--a)) translateX(var(--d)) scale(1.1); opacity: 1; } 100% { transform: rotate(var(--a)) translateX(calc(var(--d) * 1.1)) scale(.9); opacity: 0; } }
+.explode-fx .ex-txt { position: absolute; left: 0; top: 0; translate: -50% -50%; font: 400 26px/1 var(--f-pixel); color: var(--c-urg); text-shadow: 2px 2px 0 var(--plum, #2e2430); white-space: nowrap; animation: ex-txt 1.2s ease-out both; }
+@keyframes ex-txt { 0% { scale: .3; opacity: 0; } 20% { scale: 1.4; opacity: 1; } 60% { scale: 1; opacity: 1; translate: -50% -80%; } 100% { opacity: 0; translate: -50% -140%; } }
+/* v11.1 ⏳ aguardando há 1 mês: uma linha por item; no celular os botões vão pra baixo */
+.esp-row { align-items: center; gap: 8px; }
+.esp-row .lt small b { color: var(--c-espera, var(--c-calma)); }
+.esp-acts { gap: 6px; flex-wrap: nowrap; align-items: center; }
+@media (max-width: 600px) { .li.esp-row { grid-template-columns: 1fr; } .esp-acts { justify-content: flex-end; flex-wrap: wrap; } }

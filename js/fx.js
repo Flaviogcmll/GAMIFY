@@ -1,3 +1,4 @@
+import { sfx } from './audio.js';
 // EFEITOS VISUAIS — brasas, confete e "+XP".
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -98,4 +99,24 @@ export function poof(at) {
   el.innerHTML = Array.from({ length: 9 }, (_, i) => `<i style="--a:${i * 40 + Math.random() * 20}deg;--d:${18 + Math.random() * 16}px"></i>`).join('');
   document.body.appendChild(el);
   setTimeout(() => el.remove(), 700);
+}
+
+/** v11.1 💥 EXPLODIR (pedido do dono: "como se tivesse matado um inimigo… uma praguinha que vira várias"): o bloco treme, pisca,
+ *  estoura em pixels e solta N bolinhas que voam pra fora (os blocos novos). `then` roda no meio da animação (quando ele "morre"). */
+export function explosao(el, n, then) {
+  const r = el?.getBoundingClientRect?.(), calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  sfx('explode');
+  if (!r || calmo) { then?.(); return; }
+  el.classList.add('explodindo');
+  const at = { x: r.left + r.width / 2, y: r.top + Math.min(r.height / 2, 140) };
+  setTimeout(() => {
+    const fx = document.createElement('div'); fx.className = 'explode-fx'; fx.setAttribute('aria-hidden', 'true');
+    fx.style.left = at.x + 'px'; fx.style.top = at.y + 'px';
+    const cacos = Array.from({ length: 16 }, (_, i) => `<i style="--a:${i * 22.5 + Math.random() * 12}deg;--d:${50 + Math.random() * 60}px;--s:${4 + ((Math.random() * 3) | 0) * 2}px"></i>`).join('');
+    const filhos = Array.from({ length: Math.min(n, 12) }, (_, i) => `<b style="--a:${(360 / Math.max(1, Math.min(n, 12))) * i - 90}deg;--d:${90 + (i % 3) * 22}px;--dl:${i * 35}ms"></b>`).join('');
+    fx.innerHTML = cacos + filhos + `<span class="ex-txt">💥${n > 1 ? ` ×${n}` : ''}</span>`;
+    document.body.appendChild(fx);
+    then?.();
+    setTimeout(() => fx.remove(), 1300);
+  }, 420);
 }

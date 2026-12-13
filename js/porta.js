@@ -4,6 +4,7 @@
 // fica na caixinha 📬 do topo, com número: você abre quando quiser. Base: PDF de gamificação (no máximo 3 perguntas,
 // "pular" sem culpa, avisos agrupados em lotes) e a aula 016 (olhar a agenda é um hábito seu, não uma cobrança do app).
 import { sugerePending, openSugere } from './sugere.js';
+import { esperaPending, openEspera, maybeEspera, esperaLista } from './espera.js';
 import { S } from './store.js';
 import * as R from './rules.js';
 import { esc, today } from './util.js';
@@ -22,7 +23,7 @@ let used = false; // já decidiu a porta nesta abertura do app (depois disso nad
 export function porta() {
   if (!used && S.core && !R.tripNow(S) && !modalOpen()) {
     used = true;
-    try { maybeReview(); } catch (err) { console.error(err); } // v10.24: só a BOAS-VINDAS abre sozinha; PLANEJAR AMANHÃ e o resto ficam na caixinha 📬
+    try { if (!maybeReview()) maybeEspera(); } catch (err) { console.error(err); } // v11.1: ou o ⏳ AGUARDANDO HÁ 1 MÊS (pedido do dono), 1 vez por dia // v10.24: só a BOAS-VINDAS abre sozinha; PLANEJAR AMANHÃ e o resto ficam na caixinha 📬
   }
   paintInbox();
 }
@@ -34,6 +35,7 @@ export function inboxItems() {
   if (reviewPending()) add('bomdia', '☀', 'Bom dia', 'a entrevista curta do dia', () => window.__review?.());
   else for (const [k, ic, t, d] of reviewInbox()) add(k, ic, t, d, () => window.__review?.(k));
   if (R.migraPending(S)) add('migra', '🗓', 'Migração do mês', `${R.migraBujo(S).n} pra decidir: ainda vale?`, () => window.__migra?.()); // v10.16 bullet journal
+  if (esperaPending()) add('espera', '⏳', 'Aguardando há 1 mês', `${esperaLista().length} pra decidir: continua ou ganha prazo?`, openEspera);
   if (planPending()) add('plan', '🌙', 'Planejar amanhã', 'dar hora pro que importa', openPlanTomorrow);
   if (revisaoPending()) add('revisao', '🧭', 'Revisão da semana', 'domingo: 10 minutinhos', openRevisaoHoje);
   { const o = R.hojeOverflow(S); let seen = ''; try { seen = localStorage.getItem('gamify-ui:teto') || ''; } catch { /* */ } if (o && seen !== `${today()}|${o.count}`) add('teto', '🌿', 'Dia cheio', `${o.count} pra hoje, cabem ${o.max}: escolha o que vai amanhã, sem custo`, cheioModal); } // v10.14 TETO DO DIA (no lugar do PRA HOJE demais)

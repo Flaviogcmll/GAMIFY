@@ -98,7 +98,7 @@ function extraMetrics(s) {
     focos: s.core?.stats?.foco || 0, revisoes: s.core?.stats?.revisao || 0, ritos: (s.core?.ritualLog || []).length, mudanca: s.core?.stats?.mudanca || 0, planejados: s.core?.stats?.plan || 0, nfLimpa: s.core?.stats?.nf || 0,
     pragaExo: s.core?.praga?.exo || 0, antidoto: s.core?.lobo?.curas?.antidoto || 0, pragaGhosts: s.core?.praga?.ghosts || 0, pragaCalm: s.core?.praga?.start && !praga(s).list.length ? Math.max(0, diffDays(s.core.praga.lastSeen && s.core.praga.lastSeen > s.core.praga.start ? s.core.praga.lastSeen : s.core.praga.start, today())) : 0,
     ...(() => {
-      const comps = idx(s).comps, closed = allBlocks(s).filter((b) => b.st === 'done'), td = today();
+      const comps = idx(s).comps, closed = allBlocks(s).filter((b) => b.st === 'done' && !b.canceled && !b.exploded), td = today();
       const lastHit = [...(s.core?.blow?.hits || [])].sort().at(-1) || s.core?.startDate || td;
       return {
         miniDone: comps.filter((x) => parse(x).mini).length, stepsDone: comps.filter((x) => parse(x).step).length,
@@ -215,7 +215,7 @@ export function weekBoss(s, d = today()) {
   const ws = weekStart(d), id = s.core?.wboss?.[ws], b = id ? (s.quests?.blocks || []).find((x) => x.id === id) : null;
   if (!b) return { ws, b: null };
   const items = (s.quests.tasks || []).filter((t) => t.block === b.id && t.st !== 'cancel'), done = items.filter((t) => t.st === 'done').length;
-  const won = b.st === 'done' && !b.canceled && (b.doneAt || '') >= ws;
+  const won = b.st === 'done' && !b.canceled && !b.exploded && (b.doneAt || '') >= ws;
   return { ws, b, items: items.length, done, won, pct: items.length ? done / items.length : (won ? 1 : 0) };
 }
 /** o jogo pede descanso: 5 dias fortes seguidos (meta diária) e nenhum descanso nos últimos 5 dias */

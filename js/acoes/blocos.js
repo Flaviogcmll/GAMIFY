@@ -176,7 +176,7 @@ export function deleteBoss(id) {
 /** v5.16: `dest` = tipo-base (bd, tr, cap, gs) ou 'w:<id>' de uma janela do dono */
 /** v9.9 (pedido do dono): uma TAREFA vira um BLOCO novo em qualquer janela (ou um BOSS). Os passos ↳ dela viram as tarefas do bloco;
  *  o prazo e o AGUARDANDO vão junto. dest = 'bd' | 'tr' | 'cap' | 'gs' | 'w:<id>' | 'boss' */
-export function taskToBlock(id, dest = 'bd') {
+export function taskToBlock(id, dest = 'bd', cad = null) {
   const t = T(id);
   if (!t || !R.isOpen(t)) return { error: 'Só dá pra transformar tarefa em aberto.' };
   const win = String(dest).startsWith('w:') ? R.windows(S).find((w) => 'w:' + w.id === dest) : null, group = dest === 'boss' ? 'bs' : win ? win.base : R.GROUPS[dest] ? dest : 'bd';
@@ -184,6 +184,7 @@ export function taskToBlock(id, dest = 'bd') {
     const title = t.text.replace(/\s*\(\d+\s*XP\)/i, '').replace(/^\s*(↳|>|⚔)\s*/, '').trim();
     const blk = { id: uid('k'), group, ...(win ? { win: win.id } : {}), title, color: 'green', st: t.st === 'wait' ? 'wait' : '', due: t.due || null, created: today(), ord: maxOrd() + 1 };
     for (const k of ['star', 'home', 'money', 'goal']) if (t[k]) blk[k] = true; // v10.7: os marcadores vão junto
+    if (cad && group !== 'bs' && (S.quests.cadernetas || []).some((c) => c.id === cad)) blk.cad = cad; // v11.1: a caderneta protege o que nasce dentro dela
     S.quests.blocks.push(blk);
     for (const k of S.quests.tasks.filter((x) => x.parent === t.id)) { k.block = blk.id; delete k.parent; k.text = k.text.replace(/^\s*(↳|>)\s*/, ''); }
     S.quests.tasks = S.quests.tasks.filter((x) => x !== t);
@@ -337,3 +338,45 @@ export function resumeBoss(id) {
 export function payAdd(bid, v, d = today()) { const b = B(bid); if (!b || !(+v > 0)) return; return commit(['quests'], () => { (b.pay ||= { got: [] }).got ||= []; b.pay.got.push({ id: uid('pg'), d, v: +v }); }); }
 export function payDel(bid, id) { const b = B(bid); if (!b?.pay?.got) return; return commit(['quests'], () => { b.pay.got = b.pay.got.filter((x) => x.id !== id); }); }
 export function payTotal(bid, v) { const b = B(bid); if (!b) return; return commit(['quests'], () => { (b.pay ||= { got: [] }); if (+v > 0) b.pay.total = +v; else delete b.pay.total; }); }
+
+/** v11.1 💥 EXPLODIR UM BLOCO (pedido do dono: "como se tivesse matado um inimigo, e é quase uma praguinha que vira várias"):
+ *  o bloco morre (fecha com 0 XP, `exploded`, e as feitas/canceladas dele vão pro ARQUIVO como sempre) e cada tarefa EM ABERTO vira um bloco novo
+ *  no mesmo lugar (mesma janela e caderneta). Os passos ↳ dela viram as tarefas do bloco novo (os passos dos passos continuam passos).
+ *  Tarefa sem passos que tem andamento próprio (VAI E VOLTA, enviada, fazendo) vai junto pra dentro do bloco dela, pra não perder nada. */
+export function explodeBlock(id) {
+  const b = B(id);
+  if (!b || b.st === 'done') return { error: 'Esse bloco já está fechado.' };
+  if (b.group === 'bs') return { error: 'Boss não explode: tire ele dos BOSSES antes (vira bloco comum).' };
+  const mine = S.quests.tasks.filter((t) => t.block === b.id), abertas = mine.filter((t) => R.isOpen(t) || t.st === 'sent');
+  const ids = new Set(abertas.map((t) => t.id)), topo = abertas.filter((t) => !t.parent || !ids.has(t.parent)).sort((x, y) => x.ord - y.ord);
+  if (!topo.length) return { error: 'Não sobrou nada em aberto pra virar bloco: conclua ou cancele o bloco.' };
+  return commit(['quests'], () => {
+    const d = today(), novos = [];
+    const base = S.quests.blocks.filter((x) => x.group === b.group && x.ord > b.ord).map((x) => x.ord), teto = base.length ? Math.min(...base) : b.ord + topo.length + 1;
+    topo.forEach((t, i) => {
+      const filhos = abertas.filter((k) => k.parent === t.id), viva = !filhos.length && (t.cycle || t.st === 'sent' || t.st === 'doing' || t.rounds?.length);
+      // a tarefa que vai junto pra dentro continua dona do XP dela (o "(40XP)" no título do bloco faria o bloco pagar uma vez só)
+      const title = String(t.text || '').replace(/^\s*(↳|>|⚔)\s*/, '').replace(viva ? /\s*\(\d+\s*XP\)/i : /$^/, '').trim() || 'BLOCO';
+      const nb = { id: uid('k'), group: b.group, ...(b.win ? { win: b.win } : {}), ...(b.cad ? { cad: b.cad } : {}), title, color: t.color === 'black' ? 'black' : b.color || 'green', st: t.st === 'wait' ? 'wait' : '', due: t.due || null, created: d,
+        ord: b.ord + ((teto - b.ord) * (i + 1)) / (topo.length + 1), ...(Number.isInteger(b.col) ? { col: (b.col + i) % 2 } : {}) };
+      for (const k of ['who', 'waitAt', 'dep', 'prio', 'star', 'home', 'money', 'goal', 'imgs', 'at', 'dias', 'ate']) if (t[k] != null && t[k] !== false) nb[k] = t[k];
+      if (t.plano || b.plano) { nb.plano = true; const mes = t.mes || b.mes; if (mes) nb.mes = mes; }
+      S.quests.blocks.push(nb); novos.push(nb);
+      for (const k of descendants(t)) k.block = nb.id;
+      for (const k of filhos) { delete k.parent; unArrow(k); }
+      if (viva) { t.block = nb.id; delete t.parent; } else S.quests.tasks = S.quests.tasks.filter((x) => x !== t);
+    });
+    Object.assign(b, { st: 'done', doneAt: d, xp: 0, exploded: true }); delete b.fixo;
+    return { msg: `💥 "${R.blockName(b)}" explodiu em ${novos.length} bloco${novos.length > 1 ? 's' : ''}. Dá pra desfazer no ↩.`, feedback: { explodiu: { n: novos.length, ids: novos.map((x) => x.id) } } };
+  }, { label: 'explodir bloco' });
+}
+/** v11.1 💥 EXPLODIR A CADERNETA: ela some e os blocos dela ficam soltos na janela (nada é apagado) */
+export function explodeCaderneta(id) {
+  const c = (S.quests.cadernetas || []).find((x) => x.id === id);
+  if (!c) return;
+  return commit(['quests'], () => {
+    const bs = S.quests.blocks.filter((b) => b.cad === id); bs.forEach((b) => { delete b.cad; });
+    S.quests.cadernetas = S.quests.cadernetas.filter((x) => x.id !== id);
+    return { msg: `💥 Caderneta "${c.name}" explodiu: ${bs.length} bloco${bs.length === 1 ? '' : 's'} soltos na janela. Dá pra desfazer no ↩.`, feedback: { explodiu: { n: bs.length, ids: bs.map((b) => b.id) } } };
+  }, { label: 'explodir caderneta' });
+}
