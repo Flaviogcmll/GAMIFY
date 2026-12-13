@@ -17,7 +17,7 @@ function ensure() {
   try { bus.sfx.disconnect(); const soft = ctx.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 3400; soft.Q.value = 0.5; bus.sfx.connect(soft).connect(master); } catch { /* fica sem o filtro */ }
   // "fita" do lo-fi: corta os agudos
   const tape = ctx.createBiquadFilter(); tape.type = 'lowpass'; tape.frequency.value = 2300; // v6: um pouco mais abafado = mais aconchegante
-  bus.musicIn = ctx.createGain(); bus.musicIn.connect(tape); tape.connect(bus.music);
+  bus.musicIn = ctx.createGain(); bus.musicIn.connect(tape); tape.connect(bus.music); bus.tape = tape; // v11: cada aba abafa a fita do seu jeito (THEME.cut)
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -147,9 +147,25 @@ const THEMES = {
 };
 // v6: "cozy" = mais lento e mais jazzístico (Fmaj9 · Em7 · Dm9 · G13), pro QUESTS, que é onde você passa mais tempo
 THEMES.cozy = { bpm: 70, a: [[41, 57, 60, 64, 67], [40, 55, 59, 62, 67], [38, 57, 60, 64, 65], [43, 53, 57, 59, 64]], b: [[45, 55, 60, 64, 67], [38, 57, 60, 64, 65], [41, 57, 60, 64, 69], [43, 53, 59, 62, 64]], penta: THEMES.zen.penta };
-const THEME_OF = { quests: 'cozy', filtro: 'work', agenda: 'plan', arquivo: 'plan', shop: 'shop', cofre: 'shop', domingo: 'zen', survival: 'zen', rotina: 'night', regras: 'night', conquistas: 'shop' };
-let THEME = THEMES.work, CHORDS = THEME.a, PENTA = THEME.penta, BPM = THEME.bpm;
-export function setLofiTheme(route) { const t = THEMES[THEME_OF[route] || 'work']; if (t !== THEME) { THEME = t; CHORDS = t.a; PENTA = t.penta; BPM = t.bpm; } }
+// v11 (pedido do dono: "uma vibe por aba, bem diferente"): além dos acordes, cada clima tem a sua BATERIA (kit 0 = sem bateria, só vassourinha;
+// 1 = normal; 2 = mais animada), o timbre da melodia (lead), quanto ela toca (mel) e quanto a fita abafa (cut, em Hz).
+//  AGENDA = manhã calma (lenta, sinos, quase sem bateria) · MISSÕES = foco animado · FEIRA = feira (rápida, chiptune) · LIVRO/ARQUIVO = biblioteca
+THEMES.manha = { bpm: 68, kit: 0, lead: 'sine', mel: 0.3, cut: 3000, a: [[41, 57, 60, 64, 69], [36, 55, 59, 64, 67], [38, 57, 62, 65, 69], [43, 55, 59, 62, 67]], b: [[45, 57, 60, 64, 67], [41, 57, 60, 64, 69], [36, 55, 60, 64, 67], [43, 53, 59, 62, 67]], penta: [79, 81, 84, 86, 88, 91] };
+THEMES.foco = { bpm: 92, kit: 2, lead: 'triangle', mel: 0.5, cut: 2600, a: [[45, 55, 60, 64, 67], [41, 57, 60, 64, 67], [36, 55, 59, 62, 64], [43, 53, 59, 62, 65]], b: [[38, 57, 60, 65, 69], [43, 55, 59, 62, 65], [45, 55, 60, 64, 67], [40, 55, 59, 62, 67]], penta: [69, 72, 74, 76, 79, 81] };
+THEMES.feira = { bpm: 108, kit: 2, lead: 'square', mel: 0.55, cut: 3400, a: [[36, 55, 60, 64, 67], [41, 57, 60, 65, 69], [43, 55, 59, 62, 67], [36, 55, 60, 64, 67]], b: [[45, 57, 60, 64, 69], [41, 57, 60, 65, 69], [43, 55, 59, 62, 65], [36, 52, 60, 64, 67]], penta: [72, 74, 76, 79, 81, 84] };
+THEMES.livro = { bpm: 60, kit: 0, lead: 'sine', mel: 0.22, cut: 1500, a: [[33, 55, 60, 64, 67], [38, 53, 57, 60, 65], [31, 53, 59, 62, 65], [36, 52, 55, 59, 64]], b: [[29, 53, 57, 60, 64], [31, 53, 59, 62, 65], [33, 55, 60, 64, 67], [28, 52, 55, 59, 62]], penta: [64, 67, 69, 72, 74, 76] };
+const THEME_OF = { quests: 'foco', agenda: 'manha', survival: 'manha', rotina: 'manha', domingo: 'manha', agora: 'manha', shop: 'feira', cofre: 'feira', conquistas: 'work', regras: 'livro', arquivo: 'livro' };
+let THEME = THEMES.work, CHORDS = THEME.a, PENTA = THEME.penta, BPM = THEME.bpm, troca = 0;
+/** v11: a troca de clima é macia: a música abaixa em meio segundo, o clima novo entra e ela volta em ~1,5 s (antes trocava no meio do compasso) */
+export function setLofiTheme(route) {
+  const t = THEMES[THEME_OF[route] || 'work'];
+  if (t === THEME) return;
+  const aplica = () => { THEME = t; CHORDS = t.a; PENTA = t.penta; BPM = t.bpm; bar = 0; melodyIdx = 3; if (bus.tape) bus.tape.frequency.setTargetAtTime(t.cut || 2300, ctx.currentTime, 0.4); };
+  if (!ctx || !running) { aplica(); return; }
+  clearTimeout(troca);
+  bus.musicIn.gain.setTargetAtTime(0, ctx.currentTime, 0.15);
+  troca = setTimeout(() => { aplica(); bus.musicIn.gain.setTargetAtTime(1, ctx.currentTime, 0.45); }, 650);
+}
 let step = 0, nextT = 0, bar = 0;
 let melodyIdx = 3;
 /** um passo (1/16) do lo-fi: acordes picados com swing, baixo andando, bateria com variação, melodia que passeia e preenchimento a cada 4 compassos */
@@ -163,13 +179,15 @@ function scheduleStep(t, s) {
   if (s === 6) tone(mtof(root + 7), t + sw, beat * 1.8, { type: 'sine', vol: 0.15, out: 'music', attack: 0.01 });
   if (s === 10) tone(mtof(root + 12), t + sw, beat * 2, { type: 'sine', vol: 0.14, out: 'music', attack: 0.01 });
   if (s === 14) tone(mtof(root + (odd ? 5 : 10)), t + sw, beat * 1.4, { type: 'sine', vol: 0.12, out: 'music', attack: 0.01 });
-  if (s === 0 || s === 6 || (s === 10 && odd)) tone(110, t, 0.2, { type: 'sine', slide: 0.4, vol: 0.34, out: 'music', attack: 0.003 });
-  if (s === 4 || s === 12) { noise(t, 0.12, { freq: 1800, vol: 0.09, out: 'music', q: 0.8 }); tone(190, t, 0.06, { type: 'triangle', vol: 0.05, out: 'music', slide: 0.5 }); }
+  const kit = THEME.kit ?? 1;
+  if (kit && (s === 0 || s === 6 || (s === 10 && odd) || (kit > 1 && (s === 8 || (s === 3 && odd))))) tone(110, t, 0.2, { type: 'sine', slide: 0.4, vol: 0.34, out: 'music', attack: 0.003 });
+  if (!kit && (s === 4 || s === 12)) noise(t + sw, 0.18, { freq: 2600, vol: 0.03, out: 'music', q: 0.5 }); // vassourinha
+  if (kit && (s === 4 || s === 12)) { noise(t, 0.12, { freq: 1800, vol: 0.09, out: 'music', q: 0.8 }); tone(190, t, 0.06, { type: 'triangle', vol: 0.05, out: 'music', slide: 0.5 }); }
   if (s === 15 && Math.random() < 0.4) noise(t, 0.05, { freq: 1800, vol: 0.04, out: 'music' });
-  if (s % 2 === 0) noise(t + sw, 0.03, { type: 'highpass', freq: 7000, vol: (s % 4 === 0 ? 0.04 : 0.026) + Math.random() * 0.012, out: 'music' });
+  if (kit && (s % 2 === 0 || kit > 1)) noise(t + sw, 0.03, { type: 'highpass', freq: 7000, vol: (s % 4 === 0 ? 0.04 : 0.026) + Math.random() * 0.012, out: 'music' });
   if (s === 14) noise(t + sw, 0.12, { type: 'highpass', freq: 6000, vol: 0.03, out: 'music' });
   if (bar % 4 === 3 && s >= 12) noise(t, 0.05, { freq: 2000 + s * 100, vol: 0.05, out: 'music' });
-  if (s % 2 === 0 && Math.random() < 0.42) { melodyIdx = Math.max(0, Math.min(PENTA.length - 1, melodyIdx + [-2, -1, -1, 0, 1, 1, 2][(Math.random() * 7) | 0])); tone(mtof(PENTA[melodyIdx] - 12), t + sw, beat * (1 + ((Math.random() * 3) | 0)), { type: 'triangle', vol: 0.055, out: 'music', vib: 3, attack: 0.02 }); }
+  if (s % 2 === 0 && Math.random() < (THEME.mel ?? 0.42)) { melodyIdx = Math.max(0, Math.min(PENTA.length - 1, melodyIdx + [-2, -1, -1, 0, 1, 1, 2][(Math.random() * 7) | 0])); tone(mtof(PENTA[melodyIdx] - 12), t + sw, beat * (1 + ((Math.random() * 3) | 0)), { type: THEME.lead || 'triangle', vol: THEME.lead === 'square' ? 0.022 : 0.055, out: 'music', vib: 3, attack: 0.02 }); }
   if (Math.random() < 0.15) noise(t + Math.random() * beat, 0.008, { type: 'highpass', freq: 3000, vol: 0.03 + Math.random() * 0.03, out: 'music' }); // chiado de vinil
 }
 let realFire = false;
@@ -239,6 +257,16 @@ window.addEventListener('pagehide', () => { try { ctx?.suspend(); } catch { /* *
 
 // ───── v3.5: VOZ DO PRIMO (estilo "animalese": um bip por sílaba, com a altura da vogal) ─────
 const VOWEL = { a: 0, á: 0, à: 0, ã: -1, â: 0, e: 4, é: 5, ê: 4, i: 9, í: 9, o: -3, ó: -2, ô: -3, õ: -4, u: -5, ú: -5 };
+/** v11 (pedido do dono): a FALA do PRIMO em roinc 8-bit: um roinc curtinho por sílaba, o tom muda com a vogal */
+export function oinc(ch, vol = 0.05) {
+  if (prefs.sfx <= 0) return;
+  try {
+    if (!ensure()) return;
+    if (ctx.state === 'suspended') ctx.resume();
+    const semi = VOWEL[ch?.toLowerCase?.()] ?? 0;
+    roinc(ctx.currentTime + 0.005, 2 ** ((semi + (Math.random() - 0.5) * 2) / 12), vol, 0.09 + Math.random() * 0.03);
+  } catch { /* sem som */ }
+}
 /** um bip de voz. `base` = altura da voz em Hz; `ch` = a letra (vogais mudam o tom) */
 export function blip(ch, base = 240, vol = 0.07) {
   if (prefs.sfx <= 0) return;
@@ -366,8 +394,8 @@ export function salGrosso() {
   noise(t + 1.2, 1.2, { type: 'lowpass', freq: 600, vol: 0.06 }); // o "ufa"
 }
 /** v10.24 ROINC 8-bit: onda quadrada que sobe e desce (o "roinc"), com um ronco rápido no volume e um filtro que tira o chiado */
-function roinc(t, k = 1, vol = 0.07) {
-  const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter(), l = ctx.createOscillator(), lg = ctx.createGain(), d = 0.15;
+function roinc(t, k = 1, vol = 0.07, d = 0.15) {
+  const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter(), l = ctx.createOscillator(), lg = ctx.createGain();
   o.type = 'square'; f.type = 'lowpass'; f.frequency.value = 1700; f.Q.value = 0.7;
   o.frequency.setValueAtTime(230 * k * detune, t); o.frequency.linearRampToValueAtTime(400 * k * detune, t + d * 0.35); o.frequency.linearRampToValueAtTime(250 * k * detune, t + d);
   l.type = 'square'; l.frequency.value = 38; lg.gain.value = vol * 0.45; l.connect(lg).connect(g.gain);

@@ -1,4 +1,4 @@
-// v5.16 — BULLET JOURNAL (Ryder Carroll) + PRATICIDADE. Tudo liga/desliga em PERKS → 🧠 (settings.neuro).
+// v5.16 — BULLET JOURNAL (Ryder Carroll) + PRATICIDADE. Tudo liga/desliga em LIVRO → 🧠 (settings.neuro).
 // Q1 anotar rápido (botão + e tecla +) · Q2 v7.1: segurar e arrastar no celular conclui várias
 // F HOJE cheio demais (atenção residual) · G pato de borracha no SOS.
 // A migração do mês e o boss parado ficam na entrevista do dia (review.js); o time box na janela da tarefa (app.js).
@@ -27,7 +27,7 @@ export function quickAdd(text = '', where = '') {
     <label class="lbl">Dia <span class="meta">· a cor vem do dia</span></label><div class="row seg qwhen">${[[td, 'HOJE'], [addDays(td, 1), 'AMANHÃ'], ['outro', 'OUTRO'], ['', 'SEM PRAZO'], ['plano', '🌱 PLANO']].map(([d, n], i) => `<label class="btn sm ghost"><input type="radio" name="due" value="${d}" ${i ? '' : 'checked'}> ${n}</label>`).join('')}<input class="inp" type="date" name="dia" aria-label="Outro dia" style="width:auto"></div>${folgaBox(td)}
     <label class="lbl">Onde mora</label><select class="inp" name="dest" aria-label="Janela e bloco">${destOptions(where || (() => { try { return localStorage.getItem('gamify-ui:qdest'); } catch { return null; } })() || 'new:bd')}</select>
     <label class="lbl">Marcadores <span class="meta">· o 🐸 SAPO é a que importa (o PRIMO cobra primeiro); ⭐ chata vale x2</span></label><div class="pills qmarks">${[['prio', '🐸 SAPO'], ['star', '⭐ CHATA'], ['quick', '⚡ -15 MIN'], ['home', '🛡 CASA'], ['money', '$ DINHEIRO']].map(([k, n]) => `<label class="pill"><input type="checkbox" name="mk-${k}"><span>${n}</span></label>`).join('')}</div>
-    <label class="lbl">🧩 Passos <span class="meta">· a tarefa (ou o bloco) já nasce com os passos de um modelo</span></label><div class="row" style="gap:6px">${modeloSelect() || '<span class="meta">nenhum modelo ainda.</span>'}<button type="button" class="btn sm ghost" data-act="modelos-open" title="Ver, criar e editar os modelos (PERKS → 🧩 MODELOS)">✎ MODELOS</button></div>
+    <label class="lbl">🧩 Passos <span class="meta">· a tarefa (ou o bloco) já nasce com os passos de um modelo</span></label><div class="row" style="gap:6px">${modeloSelect() || '<span class="meta">nenhum modelo ainda.</span>'}<button type="button" class="btn sm ghost" data-act="modelos-open" title="Ver, criar e editar os modelos (LIVRO → 🧩 MODELOS)">✎ MODELOS</button></div>
     <label class="row" style="gap:6px;margin-top:8px"><input type="checkbox" name="wait"> ⏳ aguardando alguém</label>
     <div class="actions"><button type="button" class="btn" data-close>FECHAR</button><button class="btn pri">ANOTAR</button></div></form>`);
 }
@@ -75,7 +75,7 @@ const DUCK_REPLY = [
 
 // ───────────── v7.1: SEGURAR E ARRASTAR (celular) ─────────────
 // Segure o dedo numa tarefa (~0,4 s), arraste por cima das outras e solte: elas ficam SELECIONADAS (v10.7; barra de baixo em selecao.js).
-// Substitui o arrastar pro lado (← concluía, → mandava pra amanhã), a pedido do dono. Liga/desliga: PERKS → 🧠 (chave 'swipe').
+// Substitui o arrastar pro lado (← concluía, → mandava pra amanhã), a pedido do dono. Liga/desliga: LIVRO → 🧠 (chave 'swipe').
 const HOLD = 420;
 let sel = null, eatClick = 0;
 const selClear = () => { document.querySelectorAll('li.task.sel-on').forEach((x) => x.classList.remove('sel-on')); document.body.classList.remove('selecting'); };

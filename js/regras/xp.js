@@ -230,7 +230,7 @@ export function econIndex(s, d = today()) {
   const goal = goalAt(s);
   return Math.min(1.15, Math.max(0.9, Math.round((avg / goal) * 20) / 20));
 }
-/** v4: preços não são mais travados no código; valem os da loja (editáveis em PERKS AND RULES) */
+/** v4: preços não são mais travados no código; valem os da loja (editáveis em LIVRO) */
 export const lockedPrice = () => null;
 /** tickets pra pegar o item grátis: recompensa grande custa mais (DIA DE FOLGA = 2 🎟) */
 export const ticketCost = (it) => (it.tk >= 1 ? Math.round(it.tk) : (it.xp >= 400 ? 2 : 1));

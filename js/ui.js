@@ -172,7 +172,7 @@ export function taskRow(t, opts = {}) {
   const pg = R.isOpen(t) ? R.pragaOf(S, t.id) : null; // v6.5: A PRAGA
   // v9.0 (pedido do dono): as moscas ficam NA LINHA, antes do prazo (no canto de cima elas pareciam soltas). O montinho do TREM saiu da linha
   // (mostrava os adiamentos, e isso confundia com o atraso): agora só a janela da tarefa diz quantas vezes ela foi adiada.
-  // v9: moscas = podridão, no próprio card (0 em dia · 1 FEI · 2 CUSTOSO · 3 TRAPAIADO · auréola = LAMBEHOMI). Os dias são do dono (PERKS → 🧠).
+  // v9: moscas = podridão, no próprio card (0 em dia · 1 FEI · 2 CUSTOSO · 3 TRAPAIADO · auréola = LAMBEHOMI). Os dias são do dono (LIVRO → 🧠).
   const ms = R.moscasOf(S, t);
   // v9.4: na TODAS (opts.lite) a linha mostra só texto, data, horário e moscas (pedido do dono)
   const planoC = t.plano ? `<span class="plano-chip" title="🌱 PLANO: meta futura, sem cobrança">🌱 ${esc(R.mesNome(t.mes) || 'ALGUM DIA')}</span>` : ''; // v10.16

@@ -1,6 +1,6 @@
 // v10.2 (pedido do dono): CIÊNCIA. Tudo o que está por trás do app num lugar só, pra lembrar:
 // como quebrar uma meta, as dicas dos estoicos (Marco Aurélio, Sêneca, Epiteto) e cada mecânica do jogo com o estudo que a sustenta.
-// Mora no LIVRO DA MEGG (PERKS → 📚 CIÊNCIA) e, de vez em quando, o PRIMO relembra uma (vila.js → vilaViva, e ao tocar nele).
+// Mora no LIVRO DA MEGG (LIVRO → 📚 CIÊNCIA) e, de vez em quando, o PRIMO relembra uma (vila.js → vilaViva, e ao tocar nele).
 // Os textos são resumos com palavras nossas; as fontes ficam embaixo de cada item pra quem quiser ir atrás.
 import { esc } from './util.js';
 
@@ -67,5 +67,5 @@ export function lembrete() {
   const all = CIENCIA.flatMap(([, , , items]) => items);
   const [n, txt] = all[Math.floor(Math.random() * all.length)];
   const curto = txt.split(/(?<=[.!?])\s/)[0];
-  return `📚 ${n}: ${curto} (PERKS → CIÊNCIA)`;
+  return `📚 ${n}: ${curto} (LIVRO → CIÊNCIA)`;
 }

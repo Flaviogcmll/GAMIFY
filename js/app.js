@@ -46,6 +46,7 @@ import { tripBanner, tripCheck, extendTrip } from './trip.js';
 import { extendReview } from './review.js';
 import { extendPlanos, diaCard } from './planos.js';
 import { extendModelos } from './modelos.js';
+import { extendSugere } from './sugere.js';
 import { viewAgora } from './views/agora.js';
 import { extendBujo, afterRenderBujo } from './bujo.js';
 import { extendSelecao, selPaint, selRange, selToggle } from './selecao.js';
@@ -65,18 +66,25 @@ const ROUTES = [
   ['agenda', 'AGENDA', 'agenda', viewAgenda, 'a'], ['quests', 'MISSÕES', 'quests', viewQuests, 'q'], ['survival', 'SOBREVIVÊNCIA', 'survival', viewSurvival, 's'], // v10.24 (pedido do dono): a AGENDA (MEU DIA) é a 1ª aba e abre o app
   ['shop', 'FEIRA', 'shop', viewShop, 'l'], ['domingo', 'REFLEXÃO', 'domingo', (u) => { setTimeout(() => { history.replaceState(null, '', '#survival'); openUp(['c:survival:ritmo']); render(); setTimeout(() => document.getElementById('v-ritmo')?.scrollIntoView({ block: 'start' }), 120); }, 80); return viewSurvival(u); }, 'b'], ['conquistas', 'CONQUISTAS', 'conquistas', viewConquistas, ''],
   ['filtro', 'FILTRO', 'filtro', (u) => { setTimeout(() => history.replaceState(null, '', '#agenda'), 80); return viewAgenda(u); }, 'f'], ['rotina', 'ROTINA', 'rotina', (u) => { setTimeout(() => { history.replaceState(null, '', '#survival'); document.getElementById('v-rotina')?.scrollIntoView({ block: 'start' }); }, 80); return viewSurvival(u); }, 'r'],
-  ['arquivo', 'ARQUIVO', 'arquivo', viewArquivo, ''], ['regras', 'PERKS AND RULES', 'regras', viewRegras, 'p'], // v10.2: a ordem segue o caminho do dia (pedido do dono): MISSÕES → SOBREVIVÊNCIA → AGENDA → FEIRA → CONQUISTAS → ARQUIVO → PERKS
+  ['arquivo', 'ARQUIVO', 'arquivo', viewArquivo, ''], ['regras', 'LIVRO', 'regras', viewRegras, 'p'], // v10.2: a ordem segue o caminho do dia (pedido do dono): MISSÕES → SOBREVIVÊNCIA → AGENDA → FEIRA → CONQUISTAS → ARQUIVO → PERKS
   // v8.5: a FILA DE PRAZOS sozinha numa tela (atalho do app instalado: segure o ícone no celular, ou clique com o direito na barra do PC)
   ['fila', 'FILA', 'agenda', () => `<div class="page-title"><div><h1><em>fila de prazos</em>.</h1></div></div>${filaCard(today())}`, ''],
   // v10 (pedido do dono: "um gadget mostrando meu dia"): página leve só com o MEU DIA de hoje (atalho no ícone do app: segure o ícone → Meu dia)
   ['hoje', 'MEU DIA', 'agenda', () => `<div class="page-title"><div><h1><em>meu dia</em>.</h1></div><div class="page-actions"><button class="btn pri" data-act="dia-png" data-d="${today()}">📸 MANDAR PRO WHATSAPP</button><button class="btn" data-act="listas">📝 LISTA RÁPIDA</button><a class="btn" href="#quests">ABRIR O APP ▸</a></div></div>${diaCard({ agDay: 0 }, false)}`, ''],
 ];
 /** a ordem das abas de cima é sua: arraste uma aba sobre outra */
-const HIDDEN_TABS = ['agora', 'filtro', 'fila', 'hoje', 'domingo', 'rotina']; // v9.5: a ROTINA mora dentro da SOBREVIVÊNCIA
+const HIDDEN_TABS = ['agora', 'filtro', 'fila', 'hoje', 'domingo', 'rotina', 'survival', 'arquivo']; // v11: SOBREVIVÊNCIA e ARQUIVO viraram sub-abas (SUBS) // v9.5: a ROTINA mora dentro da SOBREVIVÊNCIA
  // v6.1: o FILTRO mora dentro da AGENDA · v8.5: a FILA é só pelo atalho
+/** v11 (pedido do dono: juntar abas): 5 abas em cima; a AGENDA tem AGENDA | SOBREVIVÊNCIA e o LIVRO tem LIVRO | ARQUIVO.
+ *  As rotas #survival e #arquivo continuam existindo (atalhos, IR ATÉ, links antigos): só não têm aba própria.
+ *  A aba de cima lembra a última sub-aba aberta (gamify-ui:sub:<aba>). */
+const SUBS = { agenda: [['agenda', 'AGENDA', 'agenda'], ['survival', 'SOBREVIVÊNCIA', 'survival']], regras: [['regras', 'LIVRO', 'regras'], ['arquivo', 'ARQUIVO', 'arquivo']] };
+const mainOf = (k) => Object.keys(SUBS).find((m) => SUBS[m].some(([s]) => s === k)) || k;
+const subHref = (m) => { try { const s = localStorage.getItem('gamify-ui:sub:' + m); return SUBS[m]?.some(([k]) => k === s) ? s : m; } catch { return m; } };
+const subBar = (cur) => { const m = mainOf(cur); if (!SUBS[m]) return ''; try { localStorage.setItem('gamify-ui:sub:' + m, cur); } catch { /* */ } return `<nav class="subtabs" aria-label="Sub-abas">${SUBS[m].map(([k, n, ic]) => `<a href="#${k}" class="${k === cur ? 'on' : ''}" ${k === cur ? 'aria-current="page"' : ''}>${px(ic, 12)}${n}</a>`).join('')}</nav>`; };
 function tabOrder() {
   let saved = [];
-  try { if (!localStorage.getItem('gamify-ui:tabs-v1024')) { localStorage.removeItem('gamify-ui:tabs'); localStorage.setItem('gamify-ui:tabs-v1024', '1'); } } catch { /* */ } // v10.2: a ordem nova vale uma vez (depois, arrastar continua mudando)
+  try { if (!localStorage.getItem('gamify-ui:tabs-v11')) { localStorage.removeItem('gamify-ui:tabs'); localStorage.setItem('gamify-ui:tabs-v11', '1'); } } catch { /* */ } // v10.2: a ordem nova vale uma vez (depois, arrastar continua mudando)
   try { saved = JSON.parse(localStorage.getItem('gamify-ui:tabs')) || []; } catch { /* */ }
   const ids = ROUTES.map((r) => r[0]);
   return [...saved.filter((i) => ids.includes(i)), ...ids.filter((i) => !saved.includes(i))].filter((i) => !HIDDEN_TABS.includes(i)).map((i) => ROUTES.find((r) => r[0] === i));
@@ -196,15 +204,15 @@ function render() {
     try { if (!localStorage.getItem('gamify-ui:tour')) setTimeout(tour, 600); else tripCheck(); } catch { /* */ }
   }
   document.getElementById('top').innerHTML = header(); window.__drivePill?.();
-  document.getElementById('tabs').innerHTML = tabOrder().map(([k, n, ic]) => `<a href="#${k}" draggable="true" data-tabk="${k}" class="${k === cur ? 'on' : ''}">${px(ic, 12)}${n}</a>`).join('');
-  const bn = (k, n, ic, cls = '') => `<a href="#${k}" class="${cls} ${k === cur ? 'on' : ''}">${px(ic, 18)}${n}</a>`;
-  document.getElementById('bottom').innerHTML = bn('agenda', 'AGENDA', 'agenda') + bn('quests', 'MISSÕES', 'quests') + bn('survival', 'SOBREVIVÊNCIA', 'survival') + bn('shop', 'FEIRA', 'shop', 'primo-btn') + `<a href="#" data-act="more">${px('regras', 18)}MAIS</a>`;
+  document.getElementById('tabs').innerHTML = tabOrder().map(([k, n, ic]) => `<a href="#${SUBS[k] ? subHref(k) : k}" draggable="true" data-tabk="${k}" class="${k === mainOf(cur) ? 'on' : ''}">${px(ic, 12)}${n}</a>`).join('');
+  const bn = (k, n, ic, cls = '') => `<a href="#${SUBS[k] ? subHref(k) : k}" class="${cls} ${k === mainOf(cur) ? 'on' : ''}">${px(ic, 18)}${n}</a>`;
+  document.getElementById('bottom').innerHTML = bn('agenda', 'AGENDA', 'agenda') + bn('quests', 'MISSÕES', 'quests') + bn('shop', 'FEIRA', 'shop', 'primo-btn') + bn('conquistas', 'CONQUISTAS', 'conquistas') + bn('regras', 'LIVRO', 'regras');
   const banners = [];
   const calma = cur === 'agora'; // v10.16 TELA DO AGORA: sem avisos de backup, viagem e Praga por cima (eles continuam nas outras abas)
   if (status.error) banners.push(`<div class="banner bad">${esc(status.error)}</div>`);
   if (status.stale) banners.push('<div class="banner info">Ainda não consegui confirmar os dados com o servidor. Pode estar desatualizado.</div>');
   if (status.mode === 'local' && !localStorage.getItem('gamify-ui:localok')) setTimeout(() => { try { localStorage.setItem('gamify-ui:localok', '1'); } catch { /* */ } }, 20000);
-  if (status.mode === 'local' && !status.error && !calma && !localStorage.getItem('gamify-ui:localok')) banners.push(typeof window.claude === 'undefined' ? '<div class="banner info">📱 Dados só neste aparelho. Drive: PERKS → AJUSTES.<button class="btn sm ghost" data-act="local-ok">ENTENDI</button></div>' : '<div class="banner info">Modo local: os dados ficam só neste navegador. Abra pelo link do claude.ai pra sincronizar celular e PC.</div>');
+  if (status.mode === 'local' && !status.error && !calma && !localStorage.getItem('gamify-ui:localok')) banners.push(typeof window.claude === 'undefined' ? '<div class="banner info">📱 Dados só neste aparelho. Drive: LIVRO → AJUSTES.<button class="btn sm ghost" data-act="local-ok">ENTENDI</button></div>' : '<div class="banner info">Modo local: os dados ficam só neste navegador. Abra pelo link do claude.ai pra sincronizar celular e PC.</div>');
   if (!status.error && !calma) banners.push(backupBanner());
   if (!calma) banners.push(tripBanner());
   try { pragaPaint(); if (!calma) banners.push(pragaBanner()); } catch (err) { console.error(err); }
@@ -212,7 +220,7 @@ function render() {
   const flip = flipCapture(cur); // v10.7: onde cada tarefa estava, pra ela deslizar até o lugar novo
   let bodyHtml;
   $main.dataset.route = cur; // v10.5: o CSS sabe em que aba está
-  try { bodyHtml = (calma ? '' : sceneBanner(cur, ui)) + ROUTES.find((r) => r[0] === cur)[3](ui); } catch (err) {
+  try { bodyHtml = subBar(cur) + (calma ? '' : sceneBanner(cur, ui)) + ROUTES.find((r) => r[0] === cur)[3](ui); } catch (err) {
     console.error(err);
     bodyHtml = `<div class="banner bad"><b>Erro ao desenhar esta aba:</b> ${esc(String(err?.message || err))}<br><small>${esc(String(err?.stack || '').split('\n').slice(1, 4).join(' · '))}</small><br>Recarregue com Ctrl+Shift+R. Se continuar, me mande esta mensagem.</div>`;
   }
@@ -324,8 +332,6 @@ document.addEventListener('change', async (e) => { // arquivo de backup escolhid
   if (!el.matches?.('[data-import-file]') || !el.files?.[0]) return;
   try { el.closest('form').json.value = await el.files[0].text(); } catch { toast('Não consegui ler esse arquivo.', 'bad'); }
 });
-const PX_SEL = 'h1,h2,h3,.btn,.px,.tabs a,.chip,.lv,.coin small,.rar,.band,.seg button,.stat small,label.lbl,.hab .hn,.bottom a,.logo,.item .ip,.k,.timer-chip,.ftab th,.tl th,.rot th,.medal .mn';
-const plain = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const ACT_TIP = { check: 'Marcar como feita', 'edit-task': 'Abrir a tarefa', 'edit-block': 'Abrir o bloco', 'edit-boss': 'Abrir o boss', jump: 'Ir até a tarefa', explain: 'O que é isso? Toque pra ver', del: 'Apagar', close: 'Fechar', 'go-block': 'Ir até o bloco', habit: 'Toque: ✓ fiz → − folga → vazio', collapse: 'Recolher ou abrir', 'rot-cell': 'Escrever o que fazer nesse horário', 'day-status': 'Ver os buffs e debuffs desse dia' };
 function tips(root) {
   for (const el of root.querySelectorAll('[data-act], button, .chip')) {
@@ -340,10 +346,7 @@ function deaccent(root) {
   const wv = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (/gold|breakdown|survival/i.test(n.nodeValue) && !n.parentElement?.closest('textarea,input,[contenteditable]') ? 1 : 3) });
   const lv = []; for (let n = wv.nextNode(); n; n = wv.nextNode()) lv.push(n);
   for (const n of lv) n.nodeValue = n.nodeValue.replace(/\bGOLD\b/g, 'FERRO').replace(/\bGold\b/g, 'Ferro').replace(/\bgold\b/g, 'ferro').replace(/\bBREAKDOWN( MACHINE)?\b/g, 'GERAL').replace(/\bSURVIVAL\b/g, 'SOBREVIVÊNCIA');
-  for (const el of root.querySelectorAll(PX_SEL)) {
-    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    for (let n = w.nextNode(); n; n = w.nextNode()) if (/[\u00C0-\u017F]/.test(n.nodeValue)) n.nodeValue = plain(n.nodeValue);
-  }
+  // v11: a fonte nova (Pixelify Sans) desenha acento: os rótulos não perdem mais os acentos (MISSÕES, SOBREVIVÊNCIA…)
   // v5.16: dinheiro aparece como "$" no app todo (o 💰 continua guardado nos dados, é o marcador)
   const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.nodeValue.includes('💰') ? 1 : 3) });
   const list = []; for (let n = w.nextNode(); n; n = w.nextNode()) list.push(n);
@@ -570,7 +573,7 @@ const ACTIONS = {
   // v5.16 (2E) FOCO AGORA: concluir, pular pra outra sugestão, ir até a tarefa
   'rot-chip-del': (d) => { const l = [...(S.core.routine?.[d.k] || [])]; l.splice(+d.i, 1); A.setRoutineList(d.k, l); sfx('tab'); },
   credits: () => openModal(`<h2>ⓘ créditos</h2><p class="muted">PRIMO, rostos, BRASINHA, cenários e ícone: arte gerada por IA com direção do autor do app.</p>
-    <p class="muted">Porquinho clássico em pixel: "Free Pets Pack" por <a href="https://frakassets.itch.io/free-pets-pack" target="_blank" rel="noopener">Frakassets</a> (CC BY 4.0). Ícones da loja: Kenney (CC0). Fogueira: "Fireplace sound loop" (CC0). Lo-fi: gerado no aparelho. Fontes: Press Start 2P e Roboto Mono (licença aberta).</p>
+    <p class="muted">Porquinho clássico em pixel: "Free Pets Pack" por <a href="https://frakassets.itch.io/free-pets-pack" target="_blank" rel="noopener">Frakassets</a> (CC BY 4.0). Ícones da loja: Kenney (CC0). Fogueira: "Fireplace sound loop" (CC0). Lo-fi: gerado no aparelho. Fontes: Pixelify Sans (The Pixelify Sans Project Authors) e Roboto Mono, licença SIL OFL 1.1.</p>
     <div class="actions"><button class="btn" data-close>FECHAR</button></div>`),
   'toggle-done': () => { ui.showDone = !ui.showDone; render(); },
   'toggle-stalled': () => { ui.showStalled = !ui.showStalled; try { localStorage.setItem('gamify-ui:stalled', ui.showStalled ? '1' : '0'); } catch { /* */ } render(); sfx('tab'); },
@@ -685,7 +688,6 @@ const ACTIONS = {
   'local-ok': () => { try { localStorage.setItem('gamify-ui:localok', '1'); } catch { /* */ } render(); },
   mode: () => { const cur = document.documentElement.dataset.mode; setMode(cur === 'night' ? 'day' : 'night'); sfx('tab'); },
   tour: (d) => tour(+d.s || 0),
-  more: () => openModal(`<h2>mais</h2><div class="list">${ROUTES.filter((r) => !['quests', 'survival', 'shop', 'agenda', ...HIDDEN_TABS].includes(r[0])).map(([k, n, ic]) => `<a class="li" href="#${k}" data-close style="text-decoration:none;color:var(--ink)"><span class="lt">${px(ic, 16)} ${n}</span><span class="dim">→</span></a>`).join('')}</div>`),
   'backup-copy': async () => {
     const json = JSON.stringify(exportAll());
     try { await navigator.clipboard.writeText(json); markBackup(); render(); toast('Backup copiado. Cole num e-mail ou nota.', 'good'); }
@@ -883,6 +885,7 @@ extendSelecao(ACTIONS, FORMS);
 extendMapa(ACTIONS, FORMS);
 extendPlanos(ACTIONS, FORMS);
 extendModelos(ACTIONS, FORMS, () => render());
+extendSugere(ACTIONS); // v11 O PRIMO SUGERE (caixinha 📬)
 extendLobo(ACTIONS);
 extendPagamentos(ACTIONS); // v9.9 pagamentos no bloco
 extendQuebrar(ACTIONS, FORMS); // v10.2 QUEBRAR A META COM O PRIMO

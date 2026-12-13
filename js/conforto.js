@@ -85,9 +85,9 @@ new MutationObserver((muts) => {
     for (const n of m.removedNodes) if (n.classList?.contains('overlay')) sfx('close');
   }
 }).observe(document.body, { childList: true });
-const TABS = ['quests', 'survival', 'agenda', 'shop', 'domingo', 'conquistas', 'filtro', 'rotina', 'regras', 'arquivo'];
-window.addEventListener('hashchange', () => { const r = location.hash.replace('#', '') || 'quests'; sfxNav(Math.max(0, TABS.indexOf(r))); setLofiTheme(r); });
-setLofiTheme(location.hash.replace('#', '') || 'quests');
+const TABS = ['agenda', 'survival', 'quests', 'shop', 'conquistas', 'regras', 'arquivo']; // v11: a ordem das abas novas (o tom do clique sobe da esquerda pra direita)
+window.addEventListener('hashchange', () => { const r = location.hash.replace('#', '') || 'agenda'; sfxNav(Math.max(0, TABS.indexOf(r))); setLofiTheme(r); });
+setLofiTheme(location.hash.replace('#', '') || 'agenda');
 
 // ───────────────────────── NÃO PERDER O FOCO AO REDESENHAR ─────────────────────────
 export function captureFocus() {

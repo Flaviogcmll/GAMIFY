@@ -35,7 +35,7 @@ function brain() {
   const notes = cl().notes.filter((n) => !n.read).map((n) => n.text).join(' | ');
   return `Você é ${c.name}, o companheiro de um jogo de produtividade com o PRIMO como centro. Fale em português do Brasil, curto, caloroso, com humor leve. Dados reais do jogador: nível ${t.level}, meta de hoje ${g.today}/${g.goal} XP, ${g.streak} dia(s) em chama, capítulo "${cf.title}" (missão: ${cf.mission}), próximos prazos: ${q || 'nenhum'}, humor ${c.mood}. ${notes ? 'Recados do Claude para o jogador: ' + notes + '.' : ''}`;
 }
-/** fala do dia: uma frase com IA, no máximo 1x por dia (se estiver ligado em PERKS AND RULES) */
+/** fala do dia: uma frase com IA, no máximo 1x por dia (se estiver ligado em LIVRO) */
 export async function primoThink(el) {
   const mode = localStorage.getItem('gamify-ui:ai') || 'never'; // v5.16: IA dentro do app desligada (o dono não vai usar agora)
   if (mode === 'never' || !el) return;
