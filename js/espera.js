@@ -41,7 +41,7 @@ export function openEspera() {
     <div class="list esp-list">${l.map(({ k, x, dias }) => {
     const b = k === 't' && x.block && R.findBlock(S, x.block);
     return `<div class="li esp-row" data-esp="${k}:${x.id}"><div class="lt">${k === 'b' ? '◆ ' : ''}${esc(nome(x))}<small>⏳ há <b>${dias} dias</b>${x.who ? ` · esperando: ${esc(x.who)}` : ''}${b ? ` · ${esc(R.blockName(b))}` : ''}${x.due ? ` · prazo ${fmtDM(x.due)}` : ''}</small></div>
-      <div class="row esp-acts"><button class="btn sm" data-act="esp-ok" data-k="${k}" data-id="${x.id}" title="A contagem recomeça: pergunto de novo daqui a um mês">⏳ CONTINUA</button><input type="date" class="inp esp-d" min="${td}" value="${x.due && x.due >= td ? x.due : addDays(td, 7)}" aria-label="Prazo"><button class="btn sm pri" data-act="esp-prazo" data-k="${k}" data-id="${x.id}" title="Sai do AGUARDANDO com este prazo">📅 DAR PRAZO</button></div></div>`;
+      <div class="row esp-acts"><button class="btn sm" data-act="esp-ir" data-k="${k}" data-id="${x.id}" title="Fecha esta janela e mostra onde está no app">📍 IR ATÉ</button><button class="btn sm" data-act="esp-ok" data-k="${k}" data-id="${x.id}" title="A contagem recomeça: pergunto de novo daqui a um mês">⏳ CONTINUA</button><input type="date" class="inp esp-d" min="${td}" value="${x.due && x.due >= td ? x.due : addDays(td, 7)}" aria-label="Prazo"><button class="btn sm pri" data-act="esp-prazo" data-k="${k}" data-id="${x.id}" title="Sai do AGUARDANDO com este prazo">📅 DAR PRAZO</button></div></div>`;
   }).join('')}</div>
     <div class="actions"><button class="btn" data-close>DEPOIS</button><button class="btn" data-act="esp-tudo" title="Todos continuam aguardando (a contagem recomeça)">⏳ TODOS CONTINUAM (${l.length})</button></div>`);
   sfx('tab');
@@ -50,6 +50,7 @@ export function openEspera() {
 const tira = (k, id) => { document.querySelector(`[data-esp="${k}:${id}"]`)?.remove(); if (!document.querySelector('[data-esp]')) closeModal(); };
 export function extendEspera(ACT) {
   Object.assign(ACT, {
+    'esp-ir': (d) => { closeModal(); ACT[d.k === 'b' ? 'jump-block' : 'jump']?.({ id: d.id }); }, // v11.2: ver a tarefa/bloco (a janela volta amanhã ou pela 📬)
     'esp-ok': (d) => { A.esperaRenova(d.k, d.id); tira(d.k, d.id); sfx('stamp'); },
     'esp-prazo': async (d, e, el) => {
       const row = (el || document.querySelector(`[data-act="esp-prazo"][data-id="${d.id}"]`))?.closest('.esp-row'), due = row?.querySelector('.esp-d')?.value;

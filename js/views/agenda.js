@@ -6,6 +6,9 @@ export function viewAgenda(ui) {
   const main = diaCard(ui, false).replace(' data-act="collapse" data-k="c:agenda:meu-dia" title="Toque pra recolher ou abrir"', '').replace(/<span class="chev">[^<]*<\/span>\s*/, '');
   // v10.23 (pedido do dono): DIA · SEMANA · MÊS · ANO (e ◄ ►) numa faixa PRESA no topo enquanto rola
   let nav = ''; const body = main.replace(/<!--agnav-->([\s\S]*?)<!--\/agnav-->/, (m, x) => { nav = x; return ''; });
-  return `<div class="page-actions ag-acts"><button class="btn pri" data-act="distribute" title="Distribuir os prazos pelos dias, sem lotar nenhum">📅 PRAZOS</button><button class="btn" data-act="plan-change" title="Revisar: atrasadas, hoje, amanhã e hábitos numa janela só">🔀 REVISAR</button><button class="btn" data-act="plan-tomorrow" title="Planejar amanhã (com o resumo da noite)">🌙 AMANHÃ</button></div>
-    ${nav ? `<div class="ag-fixo">${nav}</div>` : ''}<div class="agenda-main">${body}</div>`;
+  // v11.2 (pedido do dono: "enxaixar melhor na tela, menos rolar"): PRAZOS · REVISAR · AMANHÃ moram na MESMA faixa presa do DIA · SEMANA · MÊS · ANO
+  // (antes eram uma fileira grande em cima e o DIA repetia PLANEJAR AMANHÃ e REVISAR)
+  const acts = `<span class="ag-acts"><button class="btn sm pri" data-act="distribute" title="Distribuir os prazos pelos dias, sem lotar nenhum">📅 PRAZOS</button><button class="btn sm" data-act="plan-change" title="Revisar: atrasadas, hoje, amanhã e hábitos numa janela só">🔀 REVISAR</button><button class="btn sm" data-act="plan-tomorrow" title="Planejar amanhã (com o resumo da noite)">🌙 AMANHÃ</button></span>`;
+  const fixo = nav ? nav.replace(/<\/div>\s*$/, acts + '</div>') : `<div class="row dia-nav">${acts}</div>`;
+  return `<div class="ag-fixo">${fixo}</div><div class="agenda-main">${body}</div>`;
 }
