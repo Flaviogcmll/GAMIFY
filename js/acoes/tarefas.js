@@ -646,3 +646,20 @@ export function planoToDia(kind, id, due) {
   const x = kind === 'b' ? B(id) : T(id); if (!x) return;
   return commit(['quests'], () => { delete x.plano; delete x.mes; x.due = due; if (kind === 't') x.dueSet = today(); return { msg: `📌 Virou COMPROMISSO pro dia ${fmtDM(due)}.` }; });
 }
+
+/** v11.1 ⏳ AGUARDANDO HÁ 1 MÊS (pedido do dono): "continua aguardando" renova a contagem (waitAt = hoje) */
+export function esperaRenova(kind, id) {
+  const x = kind === 'b' ? B(id) : T(id);
+  if (!x || x.st !== 'wait') return;
+  return commit(['quests'], () => { x.waitAt = today(); return { msg: '⏳ Continua aguardando: o PRIMO pergunta de novo daqui a um mês.' }; }, { label: 'continua aguardando' });
+}
+/** …ou já tem prazo: sai do AGUARDANDO. Sem prazo antes, o prazo novo é grátis (é o 1º); quem já tinha prazo muda pelo setDue (na tela). */
+export function esperaPrazo(kind, id, due) {
+  const x = kind === 'b' ? B(id) : T(id);
+  if (!x || x.st !== 'wait') return;
+  return commit(['quests'], () => {
+    x.st = ''; delete x.who; delete x.waitAt; delete x.ate;
+    if (due && !x.due) { x.due = due; if (kind !== 'b') x.dueSet = today(); }
+    return { msg: `▶ Saiu do AGUARDANDO${due ? ` com prazo ${fmtDM(due)}` : ''}.` };
+  }, { label: 'sair do aguardando' });
+}

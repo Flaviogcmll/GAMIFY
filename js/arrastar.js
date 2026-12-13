@@ -22,10 +22,10 @@ let drag = null;
 function targetAt(x, y, kind) {
   const el = document.elementFromPoint(x, y);
   if (!el) return null;
-  if (kind !== 'task') { const t = blockTarget(el, x, y); if (t) t.inCad = el.closest('.caderneta[data-cad]')?.dataset.cad || null; return t; }
+  if (kind !== 'task') { const t = blockTarget(el, x, y); if (t) { t.inCad = el.closest('.caderneta[data-cad]')?.dataset.cad || null; if (t.inCad && !t.li && !t.after && !t.merge) t.hl = el.closest('.cad-folhas'); } return t; } // v11.1: solto no papel da caderneta = guarda nela
   if (kind === 'task') {
     const li = el.closest('li.task'), zone = el.closest('[data-drop-cat],[data-drop-area],[data-drop-block],[data-drop-cor]');
-    if (!zone) { const grp = el.closest('.group[data-win]'); return grp && !el.closest('article.block') ? { toBlock: grp, zone: grp } : null; } // v9.9: solta fora de qualquer bloco = vira bloco nesta janela
+    if (!zone) { const grp = el.closest('.group[data-win]'); return grp && !el.closest('article.block') ? { toBlock: grp, zone: el.closest('.cad-folhas, .cad-capa') || grp, cad: el.closest('.caderneta[data-cad]')?.dataset.cad || null } : null; } // v11.1: dentro de uma caderneta, o bloco novo nasce nela // v9.9: solta fora de qualquer bloco = vira bloco nesta janela
     const other = li && li.dataset.id !== drag.id && !drag.multi?.includes(li.dataset.id) ? li : null; // v10.7: nem em cima de uma das selecionadas
     // v9.0 (pedido do dono): soltar EM CIMA de outra subtarefa do bloco (metade de baixo da linha) = vira passo ↳ dela
     // v10.7 (pedido do dono): soltar em cima de um PASSO também vale (passo do passo do passo, arrastando)
@@ -88,7 +88,7 @@ document.addEventListener('pointermove', (e) => {
   const t = targetAt(e.clientX, e.clientY, drag.kind);
   drag.ghost.style.display = '';
   drag.target = t;
-  if (t) { if (t.after) t.after.classList.add('drop-after'); else (t.nest || t.merge || t.li || t.mc || t.zone).classList.add(t.nest || t.merge ? 'drop-nest' : t.li ? 'drop-before' : 'drop-zone'); }
+  if (t) { if (t.after) t.after.classList.add('drop-after'); else (t.nest || t.merge || t.li || t.hl || t.mc || t.zone).classList.add(t.nest || t.merge ? 'drop-nest' : t.li ? 'drop-before' : 'drop-zone'); }
   if (e.clientY < 70) scrollBy(0, -12); else if (e.clientY > innerHeight - 70) scrollBy(0, 12);
 });
 /** v10.23 (bug do dono: "bugou na tela um bloco que eu ia arrastar, congelou ele ali"): cancelado pelo navegador = limpa tudo sem soltar em lugar nenhum */
@@ -128,7 +128,7 @@ document.addEventListener('pointerup', () => {
   }
   if (d.target.toBlock) {
     const t = S.quests.tasks.find((x) => x.id === d.id), key = d.target.toBlock.dataset.win;
-    ask('Virar um bloco?', `"${String(t?.text || '').replace(/\s*\(\d+\s*XP\)/i, '')}" vira um BLOCO nesta janela (os passos ↳ dela viram as tarefas). Dá pra desfazer no ↩.`, 'VIRAR BLOCO', false, quem('boi-nilton', 2, 'Tarefa que cresceu vira obra, sô.')).then((ok) => { if (!ok) return; const r = A.taskToBlock(d.id, key); if (r?.error) toast(esc(r.error), 'bad'); else { sfx('upgrade'); toast(esc(r.msg), 'good'); } });
+    ask('Virar um bloco?', `"${String(t?.text || '').replace(/\s*\(\d+\s*XP\)/i, '')}" vira um BLOCO nesta janela (os passos ↳ dela viram as tarefas). Dá pra desfazer no ↩.`, 'VIRAR BLOCO', false, quem('boi-nilton', 2, 'Tarefa que cresceu vira obra, sô.')).then((ok) => { if (!ok) return; const r = A.taskToBlock(d.id, key, d.target.cad); if (r?.error) toast(esc(r.error), 'bad'); else { sfx('upgrade'); toast(esc(r.msg), 'good'); } });
     return;
   }
   if (d.target.nest) { const r = A.nestTask(d.id, d.target.nest.dataset.id); if (r?.error) toast(esc(r.error), 'bad'); sfx('drop'); return; }

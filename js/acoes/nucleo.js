@@ -267,6 +267,8 @@ export function syncLists() {
   let changed = false;
   const byId = new Map(S.quests.tasks.map((t) => [t.id, t])), blk = new Map(S.quests.blocks.map((b) => [b.id, b]));
   if (rehomeBlocks()) changed = true; // v10.7: nenhum bloco fica numa janela apagada
+  // v11.1: AGUARDANDO lembra quando começou (t.waitAt / b.waitAt); saiu do aguardando, apaga
+  for (const x of [...S.quests.tasks, ...S.quests.blocks]) { if (x.st === 'wait' && !x.waitAt) { x.waitAt = td; changed = true; } else if (x.st !== 'wait' && x.waitAt) { delete x.waitAt; changed = true; } }
   // v10.11 (bug do dono): passo aberto cuja mãe foi CONCLUÍDA, CANCELADA ou apagada não fica preso a ela (sumia junto com a mãe ou ficava recuado sozinho):
   // sobe pra primeira mãe aberta acima dela, ou vira tarefa normal do bloco
   for (const t of S.quests.tasks) if (t.parent && t.st !== 'done' && t.st !== 'cancel') {

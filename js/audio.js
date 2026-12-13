@@ -74,6 +74,8 @@ const SFX = {
   fireworks: (t) => { for (let i = 0; i < 3; i++) { const u = t + i * 0.27; tone(700, u, 0.2, { slide: 2.4, type: 'sine', vol: 0.05 }); noise(u + 0.22, 0.34, { freq: 900, vol: 0.3, q: 0.6 }); noise(u + 0.24, 0.6, { freq: 5200, vol: 0.1, q: 0.8 }); } },
   // v6: concluir tarefa = "tic" curtinho e suave, com 4 variações (o PDF: pequeno e não musical; a festa fica pro que custou)
   check: (t) => { const v = (Math.random() * 4) | 0; const P = [[79, 86], [81, 88], [76, 84], [83, 88]][v]; tone(mtof(P[0]), t, 0.05, { type: 'triangle', vol: 0.13 }); tone(mtof(P[1]), t + 0.045, 0.09, { type: 'sine', vol: 0.11 }); noise(t, 0.02, { freq: 4200, vol: 0.05 }); },
+  // v11.1 💥 explodir bloco/caderneta: inimigo de videogame derrotado (estouro + nota caindo + arpejo de vitória que se espalha)
+  explode: (t) => { noise(t, 0.28, { freq: 700, vol: 0.32, q: 0.5 }); tone(mtof(64), t, 0.3, { slide: 0.25, type: 'square', vol: 0.08 }); [79, 83, 86, 91, 95].forEach((m, i) => tone(mtof(m), t + 0.26 + i * 0.05, 0.1, { type: i % 2 ? 'triangle' : 'square', vol: 0.07 })); },
   xp: (t) => [84, 88, 91].forEach((m, i) => tone(mtof(m), t + i * 0.05, 0.12, { type: 'triangle', vol: 0.18 })),
   coin: (t) => { tone(mtof(83), t, 0.08); tone(mtof(88), t + 0.08, 0.3); },
   level: (t) => { [72, 76, 79, 84].forEach((m, i) => tone(mtof(m), t + i * 0.11, 0.18)); tone(mtof(88), t + 0.45, 0.6, { vib: 6 }); [60, 64, 67].forEach((m) => tone(mtof(m), t + 0.45, 0.6, { type: 'triangle', vol: 0.1 })); },
