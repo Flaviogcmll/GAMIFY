@@ -4,7 +4,7 @@
 // Modelos: {n} {xp} {falta} {tarefa} {streak} {dias} {nome}. Nada se repete em sequência (guarda as últimas 60).
 import { S } from './store.js';
 import * as R from './rules.js';
-import { today, weekday, fmtDM, hash } from './util.js';
+import { today, weekday, fmtDM, hash, diffDays } from './util.js';
 import { pickSaber } from './saber.js';
 
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } } };
@@ -441,4 +441,22 @@ export function pragaLine() {
   if (pg.phase < 2) return null;
   const L = pg.noite ? LINES_NOITE : LINES;
   return `${L[Math.floor(Date.now() / 60e3) % L.length]} (${pg.worst.text.slice(0, 40)})`;
+}
+
+/** v10.24 (pedido do dono: "o PRIMO podia falar mais dos prazos que estão chegando"): uma frase sobre o prazo mais perto
+ *  (atrasadas primeiro, depois hoje, amanhã e até 3 dias). Tarefas e blocos; planos 🌱 ficam de fora. Vazio = nada perto. */
+export function prazoLine() {
+  const td = today(), d = (x) => diffDays(td, x);
+  const out = [];
+  for (const t of S.quests.tasks || []) if (R.isOpen(t) && t.due && !R.isPlano(S, t) && d(t.due) <= 3) out.push([d(t.due), t.text]);
+  for (const b of S.quests.blocks || []) if (!b.done && b.due && !R.isPlano(S, b) && d(b.due) <= 3) out.push([d(b.due), '◆ ' + b.title]);
+  if (!out.length) return '';
+  out.sort((a, b) => a[0] - b[0]);
+  const [n, raw] = out[Math.floor(Math.random() * Math.min(3, out.length))];
+  const nm = String(raw || '').replace(/\s*\(\d+\s*XP\)/i, '').replace(/^\s*(↳|>)\s*/, '').trim().slice(0, 40);
+  const resto = out.length > 1 ? ` E tem mais ${out.length - 1} perto.` : '';
+  if (n < 0) return `"${nm}" tá atrasada há ${-n} dia${n < -1 ? 's' : ''}, sô.${resto}`;
+  if (n === 0) return `"${nm}" vence HOJE.${resto}`;
+  if (n === 1) return `"${nm}" vence amanhã. Bora adiantar?`;
+  return `"${nm}" vence em ${n} dias.${resto}`;
 }

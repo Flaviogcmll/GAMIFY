@@ -3,7 +3,7 @@ import { S } from '../store.js';
 
 import * as R from '../rules.js';
 import { esc, today, fmtDM, DOW, addDays, weekStart, range, weekday, lightNow } from '../util.js';
-import { statusChips, ritMk, ritSteps } from '../ui.js';
+import { statusChips, ritMk, ritSteps, bjSvg } from '../ui.js';
 import { bauParte } from './extras.js';
 import { anotacoesBody } from '../mapa.js';
 import { vitrine } from '../elenco.js';
@@ -74,13 +74,13 @@ export function viewSurvival(ui) {
   const st = R.dayStatus(S, td);
   return `<div class="page-actions"><button class="btn" data-act="rest-day">🏕 DESCANSO HOJE</button><button class="btn ${R.tripNow(S) ? 'pri' : ''}" data-act="trip" title="Viagem ou visitas: congela o jogo enquanto você está fora">✈ ${R.tripNow(S) ? 'VOLTEI' : 'VIAGEM'}</button><button class="btn" data-act="edit-habits">✎ HÁBITOS</button><button class="btn" data-act="revisao" title="Domingo, 10 minutos: arquivar, esvaziar a caixa de entrada, escolher as 3 missões e planejar a segunda">🧭 REVISÃO DA SEMANA</button></div> <!-- v7.7: os botões vêm antes dos quadrinhos -->
     <div class="status-solto" title="Toque num status pra ver o que é e como resolver">${statusChips(st, R.alerts(S, td)) || '<span class="meta">🎭 nenhum buff nem debuff hoje.</span>'}</div>
-    ${recorrentes(ui, td)}${ritmoBanner(td)}${vitrine({ k: 'c:survival:rotina', v: 'rotina', title: '🕰 ROTINA', sub: 'A semana-tipo hora a hora, o que fazer agora e o que vem depois.', topo: topoOf('rotina'), host: ['tia-mia', 3, 'TIA MIA e a lida de todo dia'], shut: isCollapsed('c:survival:rotina'), body: rotinaBody(ui) })}
+    ${recorrentes(ui, td)}${ritmoBanner(td)}${vitrine({ k: 'c:survival:rotina', v: 'rotina', title: '🕰 ROTINA', sub: 'A semana hora a hora.', topo: topoOf('rotina'), host: ['tia-mia', 3, 'TIA MIA e a lida de todo dia'], shut: isCollapsed('c:survival:rotina'), body: rotinaBody(ui) })}
     ${anotacoesBanner()}`;
 }
 /** v10.19 RECORRENTES = HÁBITOS + RITUAIS num banner só (pedido do dono) */
 function recorrentes(ui, td) {
   const k = 'c:survival:recorrentes', shut = isCollapsed(k);
-  return vitrine({ k, v: 'recorrentes', title: '🔁 RECORRENTES', sub: 'Hábitos de todo dia e rituais de tempos em tempos.', topo: topoOf('survival'), host: ['eve-la', 3, 'EVE LÃ: o que volta sempre, a gente cuida sempre'], shut, body: shut ? '' : `${grid(ui)}${ritualsPart(td)}` });
+  return vitrine({ k, v: 'recorrentes', title: '🔁 RECORRENTES', sub: 'Hábitos e rituais.', topo: topoOf('survival'), host: ['eve-la', 3, 'EVE LÃ: o que volta sempre, a gente cuida sempre'], shut, body: shut ? '' : `${grid(ui)}${ritualsPart(td)}` });
 }
 /** v10.18 MEU RITMO (pedido do dono): ritmo real, prazos cumpridos, picos (e o tombo do dia seguinte), dias da semana e as que mais voltam.
  *  v10.19: a NOTA DA SEMANA automática fica no topo, a informação em blocos mais claros e o baú/peso/histórico (era a REFLEXÃO) no fim. */
@@ -119,12 +119,12 @@ function ritmoBanner(td) {
       <p class="meta rt-dica">Constância ganha de pico: um dia de ${n1(m.media14)} todo dia rende mais que 40 num dia e 0 nos três seguintes. ${m.sem ? `${m.sem} das feitas nesse tempo não tinham prazo.` : ''}</p>
       ${bauParte()}`;
   })();
-  return vitrine({ k, v: 'ritmo', title: '📊 MEU RITMO', sub: 'A nota da semana, quanto você rende de verdade e o baú de domingo.', topo: topoOf('filtro'), host: ['rosemia', 1, 'ROSEMIA: devagar e sempre'], shut, body });
+  return vitrine({ k, v: 'ritmo', title: '📊 MEU RITMO', sub: 'A nota da semana.', topo: topoOf('filtro'), host: ['rosemia', 1, 'ROSEMIA: devagar e sempre'], shut, body });
 }
 /** v10.19 ANOTAÇÕES (era o DESCARREGAR A CABEÇA da REFLEXÃO): banner próprio, com cara de vários post-its colados */
 function anotacoesBanner() {
   const k = 'c:survival:anotacoes', shut = isCollapsed(k);
-  return vitrine({ k, v: 'anotacoes', title: '📝 ANOTAÇÕES', sub: 'Descarregue a cabeça: cada post-it some sozinho em 2 dias.', topo: topoOf('domingo'), host: ['cajulina', 2, 'CAJULINA: papel solto aqui pode, viu?'], shut, body: shut ? '' : anotacoesBody() });
+  return vitrine({ k, v: 'anotacoes', title: '📝 ANOTAÇÕES', sub: 'Some em 2 dias.', topo: topoOf('domingo'), host: ['cajulina', 2, 'CAJULINA: papel solto aqui pode, viu?'], shut, body: shut ? '' : anotacoesBody() });
 }
 
 /** v10.5 (pedido do dono): DESAFIOS DA SEMANA pequenos e discretos, em duas colunas (dentro da janela HÁBITOS) */
@@ -142,7 +142,7 @@ const RIT_ICON = { pessoa: '👥', rotina: '🔁', trabalho: '💼' };
 export function ritualRow(r, td = today()) {
   const s = R.ritualStatus(r, td);
   return `<div class="li" data-rit="${r.id}"><div class="lt" data-act="edit-ritual" data-id="${r.id}" style="cursor:var(--cur-hand,pointer)">${RIT_ICON[r.type] || '🔁'} ${esc(r.name)}${ritMk(r)}<small>${s.next ? DOW[weekday(s.next)] + ' ' + fmtDM(s.next) : '—'}${s.plan ? ' · dia marcado por você' : ' · ' + R.ritualRepete(r)}${r.at ? ` · às ${esc(r.at)}` : ''}</small>${ritSteps(r)}</div>
-      <div class="row" style="flex-wrap:nowrap;gap:6px">${((m) => moscasHtml(m.n, m.title))(R.moscasRit(r))}<span class="chip ${s.left != null && s.left <= 0 ? 'late' : s.tone === 'bad' ? 'late' : s.tone === 'warn' || (s.left != null && s.left <= 1) ? 'week' : 'soon'}">${esc(s.label)}</span><button class="btn sm ghost" data-act="ritual-plan" data-id="${r.id}" title="Marcar o dia em que vou fazer">📅</button>${r.last === td ? `<button class="btn sm ghost" data-act="ritual-undo" data-id="${r.id}" title="Desfazer">↺</button>` : `<button class="btn sm" data-act="ritual-done" data-id="${r.id}">✓ FIZ</button>`}</div></div>`;
+      <div class="row" style="flex-wrap:nowrap;gap:6px">${((m) => moscasHtml(m.n, m.title))(R.moscasRit(r))}<span class="chip ${s.left != null && s.left <= 0 ? 'late' : s.tone === 'bad' ? 'late' : s.tone === 'warn' || (s.left != null && s.left <= 1) ? 'week' : 'soon'}">${esc(s.label)}</span><button class="btn sm ghost" data-act="ritual-plan" data-id="${r.id}" title="Marcar o dia em que vou fazer">📅</button>${r.last === td ? `<button class="btn sm ghost" data-act="ritual-undo" data-id="${r.id}" title="Desfazer">↺</button>` : `<button class="btn sm bj-fiz" data-act="ritual-done" data-id="${r.id}">${bjSvg('rit')} FIZ</button>`}</div></div>`;
 }
 function ritualsPart(td) {
   const list = [...S.core.rituals].sort((a, b) => (R.ritualStatus(a, td).left ?? 99) - (R.ritualStatus(b, td).left ?? 99));

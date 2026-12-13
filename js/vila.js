@@ -12,6 +12,7 @@ import { fig, NOMES, FALAS, RESPOSTA } from './elenco.js';
 import { voz } from './audio.js';
 import { vozDaAba } from './vozes.js';
 import { lembrete } from './ciencia.js';
+import { prazoLine } from './falas.js';
 import { rara } from './bau.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -106,7 +107,8 @@ const ABAS = ['survival', 'agenda', 'shop', 'conquistas', 'arquivo', 'regras'];
 export function vilaViva() {
   setInterval(() => {
     if (!on() || document.hidden || document.querySelector('.overlay') || Date.now() - last < 150000) return;
-    if (R.neuroOn(S, 'ciencia') && Math.random() < 0.4) { bark('primo', 2, lembrete()); return; } // v10.2: de vez em quando o PRIMO relembra uma da CIÊNCIA
+    if (Math.random() < 0.4) { const pz = prazoLine(); if (pz) { bark('primo', 2, pz); return; } } // v10.24 (pedido do dono): o PRIMO lembra dos prazos perto
+    if (R.neuroOn(S, 'ciencia') && Math.random() < 0.3) { bark('primo', 2, lembrete()); return; } // v10.2: de vez em quando o PRIMO relembra uma da CIÊNCIA
     if (Math.random() < 0.25) { const [w, t] = saudacao(); bark(w, 1, t); return; } // v10.8: cumprimento pela hora
     const v = vozDaAba(pick(ABAS)); if (v) bark(v.who, 1, v.text);
   }, 60000);

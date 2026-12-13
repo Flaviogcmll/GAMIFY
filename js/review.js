@@ -93,7 +93,7 @@ const VIEW = {
       line: l.length ? `Ó, sô: ${l.length > 1 ? `tem ${l.length} trem PARADO` : 'tem um trem PARADO'} faz tempo. Mosca morta, mas não esquecida. Continua parado ou volta a andar?` : 'Nada parado esquecido. Trem bão, sô.',
       body: l.length ? `<div class="list" style="max-height:38vh;overflow:auto">${l.map((x) => `<div class="li"><div class="lt">🪰 ${esc(clean(x.text))}<small>${x.kind === 'block' ? 'bloco' : 'tarefa'} parado${x.last ? ` · último lembrete ${fmtDM(x.last)}` : ''}</small></div>
           <span class="row" style="gap:4px;flex-wrap:nowrap"><button class="btn sm good" data-rv="mosca-wake" data-id="${x.id}" title="Sai do PARADO e vira ESQUENTANDO">▶ VOLTAR</button><button class="btn sm ghost" data-rv="mosca-go" data-id="${x.id}" data-k="${x.kind}" title="Ir até ele">↗</button></span></div>`).join('')}</div>
-        <p class="meta" style="margin:8px 0 0">O que ficar parado continua parado (só você muda). Eu lembro de novo daqui a ${R.MOSCA_DIAS} dias.</p>` : '',
+        <p class="meta" style="margin:8px 0 0">Lembro de novo em ${R.MOSCA_DIAS} dias.</p>` : '',
       last: st.steps.at(-1) === 'mosca',
     };
   },
@@ -103,8 +103,13 @@ const VIEW = {
     body: `<div class="bv-festa" aria-hidden="true">${[['eve-la', 3], ['primo', 2], ['cajulina', 2]].map(([n, p]) => fig(n, p, 'bv-f', '', false)).join('')}</div>
       <p class="bv-bonus">🏠 Faça <b>UMA coisa qualquer</b> hoje (uma tarefa ou um hábito) e ganha <b>+${R.WELCOME_XP} XP de boas-vindas</b>.</p>
       <p class="muted">Sua última visita foi em <b>${fmtDM(st.prev)}</b>. Os dias sem nenhum registro não quebram a sequência dos hábitos.</p>
-      <div class="list">
-        <button class="li rv-opt" data-rv="trip"><span class="lt">✈ FOI VIAGEM OU VISITA<small>Congela esses dias: sem multa de atraso, e os prazos que venceram andam pra frente sem custo.</small></span></button>
+      ${st.tripForm ? `<div class="rv-trip"><p class="lbl" style="margin:0 0 6px">✈ De quando a quando você ficou fora?</p>
+        <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><label class="meta">de <input type="date" class="inp" id="rv-trip-de" value="${addDays(st.prev, 1)}" min="${addDays(today(), -30)}" max="${today()}" style="width:auto"></label>
+        <label class="meta">até <input type="date" class="inp" id="rv-trip-ate" value="${addDays(today(), -1) < addDays(st.prev, 1) ? today() : addDays(today(), -1)}" min="${addDays(today(), -30)}" max="${today()}" style="width:auto"></label></div>
+        <p class="meta" style="margin:6px 0 0">Esses dias não contam. Ainda fora? "até" = hoje.</p>
+        <div class="row" style="gap:6px;margin-top:8px"><button class="btn sm" data-rv="trip-no">VOLTAR</button><button class="btn sm pri" data-rv="trip-ok">✈ CONFIRMAR</button></div></div>` : ''}
+      <div class="list" ${st.tripForm ? 'hidden' : ''}>
+        <button class="li rv-opt" data-rv="trip"><span class="lt">✈ FOI VIAGEM OU VISITA<small>Você escolhe os dias no calendário: eles ficam congelados (sem multa) e os prazos que venceram andam pra frente sem custo.</small></span></button>
         <button class="li rv-opt" data-rv="next"><span class="lt">▶ SÓ SUMI, BORA RETOMAR<small>Seguimos a revisão: o que ficou pra trás e por onde recomeçar.</small></span></button></div>`,
     next: false,
   }),
@@ -148,7 +153,7 @@ const VIEW = {
       title: 'por onde começar',
       line: (badSleep ? 'Ontem o sono não foi marcado. Se dormiu mal, hoje o cérebro aumenta os problemas: só o essencial e nada de decisão grande, uai. ' : '') + (doing ? `Fechado: a primeira é "${clean(doing.text).slice(0, 60)}". O resto espera, sô.` : l.length ? 'Agora escolhe UMA pra ser a primeira. Só uma, uai.' : 'Hoje tá sem prazo marcado. Puxa uma coisa pequena pra começar o dia, sô.'),
       body: `${l.length ? `<div class="list" style="max-height:38vh;overflow:auto">${l.slice(0, 10).map((t) => `<button class="li rv-opt ${t.st === 'doing' ? 'on' : ''}" data-rv="doing" data-id="${t.id}"><span class="lt">${t.st === 'doing' ? '▶ ' : ''}${esc(clean(t.text))}<small>${esc(where(t))}${t.due < today() ? ' · atrasada' : ''}</small></span><span class="chip xp">${R.taskXp(S, t).xp}</span></button>`).join('')}</div>` : '<div class="empty">nenhuma tarefa com prazo pra hoje.</div>'}
-        ${w ? `<p class="meta" style="margin:8px 0 0">⏳ ${w} aguardando. Se alguma voltou, é só tirar o "aguardando" dela na lista AGUARDANDO.</p>` : ''}`,
+        ${w ? `<p class="meta" style="margin:8px 0 0">⏳ ${w} aguardando.</p>` : ''}`,
       last: true,
     };
   },
@@ -199,7 +204,16 @@ function mountReview() {
     if (k === 'skip' || k === 'end') { if (k === 'end') sfx('ready'); closeModal(); return; }
     if (k === 'next') { if (st.i >= st.steps.length - 1) { sfx('ready'); closeModal(); return; } st.i += 1; sfx('tab'); }
     else if (k === 'prev') { st.i = Math.max(0, st.i - 1); sfx('tab'); }
-    else if (k === 'trip') { const from = addDays(st.prev, 1); closeModal(); A.startTrip(from <= today() ? from : today(), null); document.querySelector('[data-act="trip-back"]')?.click(); return; }
+    else if (k === 'trip') st.tripForm = true; // v10.24 (pedido do dono): escolher DE/ATÉ no calendário (antes marcava a viagem como se fosse hoje)
+    else if (k === 'trip-no') st.tripForm = false;
+    else if (k === 'trip-ok') {
+      const de = m.querySelector('#rv-trip-de')?.value, ate = m.querySelector('#rv-trip-ate')?.value;
+      if (!de || !ate || ate < de) { toast('O "até" precisa ser depois do "de".', 'bad'); return; }
+      st.tripForm = false;
+      if (ate >= today()) { closeModal(); A.startTrip(de, null); toast('✈ Modo viagem ligado desde ' + fmtDM(de) + '. Quando voltar, toque em ✈ VOLTEI no PRIMO.', 'good'); return; }
+      A.pastTrip(de, ate); sfx('level');
+      if (st.i < st.steps.length - 1) st.i += 1; else { closeModal(); return; }
+    }
     else if (k === 'dist') { closeModal(); document.querySelector('[data-act="distribute"]')?.click(); return; }
     else if (k === 'habit') A.cycleHabit(addDays(today(), -1), b.dataset.h);
     else if (k === 'mig-ok') { A.migrateKeep(id, m.querySelector('#mig-due')?.value || null); sfx('tab'); }
@@ -222,8 +236,9 @@ function mountReview() {
 /** v10.9: a PORTA (porta.js) chama na 1ª vez que o app desenha: abre sozinha uma vez por dia (ou a revisão de retorno). Devolve true se vai abrir. */
 export const reviewPending = () => ls.get('gamify-ui:brief') !== today() && (ls.get('gamify-ui:brief-off') !== '1' || (S._gap || 0) >= GAP_DAYS);
 export function maybeReview() {
-  if (!reviewPending() || !ls.get('gamify-ui:tour') || modalOpen() || R.tripNow(S)) return false;
   const gap = S._gap || 0, prev = S._prevOpen;
+  // v10.24 (pedido do dono): o BOM DIA não abre mais sozinho (fica na caixinha 📬); só a BOAS-VINDAS (2+ dias fora) ainda abre
+  if (gap < GAP_DAYS || !reviewPending() || !ls.get('gamify-ui:tour') || modalOpen() || R.tripNow(S)) return false;
   ls.set('gamify-ui:brief', today());
   setTimeout(() => { if (!modalOpen()) openReview(gap, prev); }, 700);
   return true;

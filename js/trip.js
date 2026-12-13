@@ -38,7 +38,7 @@ function backModal() {
     <label class="lbl">Tarefas de volta (desmarque o que não precisa)</label>
     <div class="list">${BACK_TASKS.map((t) => `<label class="li" style="cursor:var(--cur-hand,pointer)"><span class="lt"><input type="checkbox" name="bt" value="${esc(t)}" checked> ${esc(t)}</span></label>`).join('')}</div>
     <input class="inp" name="extra" placeholder="+ outra tarefa de volta (opcional)" aria-label="Outra tarefa de volta" style="margin-top:8px">
-    <p class="meta" style="margin:8px 0 0">Elas entram na lista de hoje. Depois, o botão 📅 DISTRIBUIR reorganiza o resto dos prazos.</p>
+    <p class="meta" style="margin:8px 0 0">Elas entram em hoje.</p>
     <div class="actions"><button type="button" class="btn" data-close>AINDA NÃO</button><button class="btn pri" autofocus>🏠 VOLTAR AO JOGO</button></div></form>`);
 }
 

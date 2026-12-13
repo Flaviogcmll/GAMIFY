@@ -21,7 +21,7 @@ let used = false; // já decidiu a porta nesta abertura do app (depois disso nad
 export function porta() {
   if (!used && S.core && !R.tripNow(S) && !modalOpen()) {
     used = true;
-    try { maybeReview() || maybePlanAsk(); } catch (err) { console.error(err); }
+    try { maybeReview(); } catch (err) { console.error(err); } // v10.24: só a BOAS-VINDAS abre sozinha; PLANEJAR AMANHÃ e o resto ficam na caixinha 📬
   }
   paintInbox();
 }

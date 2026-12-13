@@ -62,7 +62,7 @@ import './nativos.js'; // v10.20: legenda, lista de escolha e calendário no pap
 // abas na mesma ordem da planilha
 const ROUTES = [
   ['agora', 'AGORA', 'quests', viewAgora, ''], // v10.16: a tela calma que abre o app (só o de hoje + 1 plano)
-  ['quests', 'MISSÕES', 'quests', viewQuests, 'q'], ['survival', 'SOBREVIVÊNCIA', 'survival', viewSurvival, 's'], ['agenda', 'AGENDA', 'agenda', viewAgenda, 'a'],
+  ['agenda', 'AGENDA', 'agenda', viewAgenda, 'a'], ['quests', 'MISSÕES', 'quests', viewQuests, 'q'], ['survival', 'SOBREVIVÊNCIA', 'survival', viewSurvival, 's'], // v10.24 (pedido do dono): a AGENDA (MEU DIA) é a 1ª aba e abre o app
   ['shop', 'FEIRA', 'shop', viewShop, 'l'], ['domingo', 'REFLEXÃO', 'domingo', (u) => { setTimeout(() => { history.replaceState(null, '', '#survival'); openUp(['c:survival:ritmo']); render(); setTimeout(() => document.getElementById('v-ritmo')?.scrollIntoView({ block: 'start' }), 120); }, 80); return viewSurvival(u); }, 'b'], ['conquistas', 'CONQUISTAS', 'conquistas', viewConquistas, ''],
   ['filtro', 'FILTRO', 'filtro', (u) => { setTimeout(() => history.replaceState(null, '', '#agenda'), 80); return viewAgenda(u); }, 'f'], ['rotina', 'ROTINA', 'rotina', (u) => { setTimeout(() => { history.replaceState(null, '', '#survival'); document.getElementById('v-rotina')?.scrollIntoView({ block: 'start' }); }, 80); return viewSurvival(u); }, 'r'],
   ['arquivo', 'ARQUIVO', 'arquivo', viewArquivo, ''], ['regras', 'PERKS AND RULES', 'regras', viewRegras, 'p'], // v10.2: a ordem segue o caminho do dia (pedido do dono): MISSÕES → SOBREVIVÊNCIA → AGENDA → FEIRA → CONQUISTAS → ARQUIVO → PERKS
@@ -76,7 +76,7 @@ const HIDDEN_TABS = ['agora', 'filtro', 'fila', 'hoje', 'domingo', 'rotina']; //
  // v6.1: o FILTRO mora dentro da AGENDA · v8.5: a FILA é só pelo atalho
 function tabOrder() {
   let saved = [];
-  try { if (!localStorage.getItem('gamify-ui:tabs-v102')) { localStorage.removeItem('gamify-ui:tabs'); localStorage.setItem('gamify-ui:tabs-v102', '1'); } } catch { /* */ } // v10.2: a ordem nova vale uma vez (depois, arrastar continua mudando)
+  try { if (!localStorage.getItem('gamify-ui:tabs-v1024')) { localStorage.removeItem('gamify-ui:tabs'); localStorage.setItem('gamify-ui:tabs-v1024', '1'); } } catch { /* */ } // v10.2: a ordem nova vale uma vez (depois, arrastar continua mudando)
   try { saved = JSON.parse(localStorage.getItem('gamify-ui:tabs')) || []; } catch { /* */ }
   const ids = ROUTES.map((r) => r[0]);
   return [...saved.filter((i) => ids.includes(i)), ...ids.filter((i) => !saved.includes(i))].filter((i) => !HIDDEN_TABS.includes(i)).map((i) => ROUTES.find((r) => r[0] === i));
@@ -186,7 +186,8 @@ function render() {
     started = true;
     autoSnapshot(); // cópia de segurança do dia, antes de o app ajustar qualquer coisa sozinho
     A.startup();
-    if ((!location.hash || location.hash === '#') && R.neuroOn(S, 'agora')) { history.replaceState(null, '', '#agora'); cur = 'agora'; } // v10.16 TELA DO AGORA
+    // v10.24 (pedido do dono): abrir o app SEM # cai na AGENDA, no MEU DIA de hoje (a TELA DO AGORA virou escolha na ENGRENAGEM, desligada de fábrica)
+    if (!location.hash || location.hash === '#') { const ag = S.core.settings?.neuro?.agora === true; history.replaceState(null, '', ag ? '#agora' : '#agenda'); cur = ag ? 'agora' : 'agenda'; if (!ag) { try { localStorage.setItem('gamify-ui:dia-sem', '0'); } catch { /* */ } ui.agDay = 0; } }
     { const sf = S._startFb; S._startFb = null; if (sf && (sf.released?.length || sf.voltou?.length || sf.aguardou?.length || sf.voltouCiclo?.length)) setTimeout(() => A.notify?.({ released: sf.released, voltou: sf.voltou, aguardou: sf.aguardou, voltouCiclo: sf.voltouCiclo }), 1800); } // v10.7: liberou/voltou enquanto o app estava fechado
     if (S._ladderUp) toast(`🪜 <b>7 dias seguidos na meta!</b> Ela subiu um degrau: agora é ${R.dailyGoal(S).goal} XP. O difícil está virando fácil.`, 'good');
     if (S._ladderDown) toast(`🪜 Semana mais fraca: a meta desceu um degrau (${R.dailyGoal(S).goal} XP). Sem culpa: ela volta a subir com 7 dias bons.`, 'good');
@@ -197,13 +198,13 @@ function render() {
   document.getElementById('top').innerHTML = header(); window.__drivePill?.();
   document.getElementById('tabs').innerHTML = tabOrder().map(([k, n, ic]) => `<a href="#${k}" draggable="true" data-tabk="${k}" class="${k === cur ? 'on' : ''}">${px(ic, 12)}${n}</a>`).join('');
   const bn = (k, n, ic, cls = '') => `<a href="#${k}" class="${cls} ${k === cur ? 'on' : ''}">${px(ic, 18)}${n}</a>`;
-  document.getElementById('bottom').innerHTML = bn('quests', 'MISSÕES', 'quests') + bn('survival', 'SOBREVIVÊNCIA', 'survival') + bn('agenda', 'AGENDA', 'agenda') + bn('shop', 'FEIRA', 'shop', 'primo-btn') + `<a href="#" data-act="more">${px('regras', 18)}MAIS</a>`;
+  document.getElementById('bottom').innerHTML = bn('agenda', 'AGENDA', 'agenda') + bn('quests', 'MISSÕES', 'quests') + bn('survival', 'SOBREVIVÊNCIA', 'survival') + bn('shop', 'FEIRA', 'shop', 'primo-btn') + `<a href="#" data-act="more">${px('regras', 18)}MAIS</a>`;
   const banners = [];
   const calma = cur === 'agora'; // v10.16 TELA DO AGORA: sem avisos de backup, viagem e Praga por cima (eles continuam nas outras abas)
   if (status.error) banners.push(`<div class="banner bad">${esc(status.error)}</div>`);
   if (status.stale) banners.push('<div class="banner info">Ainda não consegui confirmar os dados com o servidor. Pode estar desatualizado.</div>');
   if (status.mode === 'local' && !localStorage.getItem('gamify-ui:localok')) setTimeout(() => { try { localStorage.setItem('gamify-ui:localok', '1'); } catch { /* */ } }, 20000);
-  if (status.mode === 'local' && !status.error && !calma && !localStorage.getItem('gamify-ui:localok')) banners.push(typeof window.claude === 'undefined' ? '<div class="banner info">📱 Modo app: seus dados ficam neste aparelho. Conecte o Google Drive em PERKS AND RULES para sincronizar celular e PC, ou baixe um backup. <button class="btn sm ghost" data-act="local-ok">ENTENDI</button></div>' : '<div class="banner info">Modo local: os dados ficam só neste navegador. Abra pelo link do claude.ai pra sincronizar celular e PC.</div>');
+  if (status.mode === 'local' && !status.error && !calma && !localStorage.getItem('gamify-ui:localok')) banners.push(typeof window.claude === 'undefined' ? '<div class="banner info">📱 Dados só neste aparelho. Drive: PERKS → AJUSTES.<button class="btn sm ghost" data-act="local-ok">ENTENDI</button></div>' : '<div class="banner info">Modo local: os dados ficam só neste navegador. Abra pelo link do claude.ai pra sincronizar celular e PC.</div>');
   if (!status.error && !calma) banners.push(backupBanner());
   if (!calma) banners.push(tripBanner());
   try { pragaPaint(); if (!calma) banners.push(pragaBanner()); } catch (err) { console.error(err); }
@@ -256,11 +257,14 @@ function tabTools(cur) {
 /** onde termina o topo (cabeçalho + abas) na tela agora: a barra das janelas do QUESTS e o painel da direita ficam presos logo abaixo.
  *  O topo só acompanha a primeira tela de rolagem; quando ele sai, os dois sobem e aproveitam o espaço. */
 let stickV = -1, stickRaf = 0;
+const phoneMQ = matchMedia('(max-width: 860px)');
 function setStick() {
-  const v = Math.max(0, Math.round(document.getElementById('tabs').getBoundingClientRect().bottom || document.getElementById('top').getBoundingClientRect().bottom));
+  // v10.24 (pedido do dono: "celular com FPS baixo"): no celular o topo rola junto, então quem gruda gruda no alto da tela (0).
+  // Antes a variável mudava a cada quadro da rolagem e o celular recalculava o estilo da página INTEIRA (2,3 s a cada 3 s rolando).
+  const v = phoneMQ.matches ? 0 : Math.max(0, Math.round(document.getElementById('tabs').getBoundingClientRect().bottom || document.getElementById('top').getBoundingClientRect().bottom));
   if (v !== stickV) { stickV = v; document.documentElement.style.setProperty('--stick', v + 'px'); }
 }
-const stickSoon = () => { if (!stickRaf) stickRaf = requestAnimationFrame(() => { stickRaf = 0; setStick(); }); };
+const stickSoon = (e) => { if (e?.type === 'scroll' && phoneMQ.matches && stickV === 0) return; if (!stickRaf) stickRaf = requestAnimationFrame(() => { stickRaf = 0; setStick(); }); };
 addEventListener('resize', stickSoon);
 addEventListener('scroll', stickSoon, { passive: true });
 // ───────────────────────── TEXTO NÃO SE PERDE ─────────────────────────

@@ -78,7 +78,7 @@ export function backupPanel() {
   return `<p class="meta" style="margin:12px 0 6px">💾 Último backup baixado: <b>${esc(when)}</b>${persisted ? ' · 🔒 o navegador não limpa estes dados sozinho' : ''}</p>
     ${ds.length || preAt ? `<p class="meta" style="margin:0 0 6px">Cópias automáticas neste aparelho (toque para voltar a uma delas):</p>
     <div class="row">${ds.map((d) => `<button class="btn sm ghost" data-act="backup-restore" data-k="${d}">↺ ${fmtDM(d)}</button>`).join('')}${preAt ? `<button class="btn sm ghost" data-act="backup-restore" data-k="pre">↺ ANTES DA ÚLTIMA TROCA · ${esc(pre)}</button>` : ''}</div>` : ''}
-    <p class="meta" style="margin:6px 0 0">As cópias automáticas salvam de erro ou importação errada, mas somem se os dados do navegador forem limpos. Por isso o BAIXAR continua valendo.</p>`;
+    <p class="meta" style="margin:6px 0 0">Baixe um backup de vez em quando.</p>`;
 }
 
 export function extendBackup(ACTIONS, render) {

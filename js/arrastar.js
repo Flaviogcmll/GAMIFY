@@ -22,6 +22,7 @@ let drag = null;
 function targetAt(x, y, kind) {
   const el = document.elementFromPoint(x, y);
   if (!el) return null;
+  if (kind !== 'task') { const t = blockTarget(el, x, y); if (t) t.inCad = el.closest('.caderneta[data-cad]')?.dataset.cad || null; return t; }
   if (kind === 'task') {
     const li = el.closest('li.task'), zone = el.closest('[data-drop-cat],[data-drop-area],[data-drop-block],[data-drop-cor]');
     if (!zone) { const grp = el.closest('.group[data-win]'); return grp && !el.closest('article.block') ? { toBlock: grp, zone: grp } : null; } // v9.9: solta fora de qualquer bloco = vira bloco nesta janela
@@ -31,7 +32,13 @@ function targetAt(x, y, kind) {
     if (other && zone.dataset.dropBlock) { const r = other.getBoundingClientRect(); if (y > r.top + r.height * 0.4) return { nest: other, zone }; }
     return { li: other, zone };
   }
+  return null;
+}
+function blockTarget(el, x, y) {
   const art = el.closest('article.block'), col = el.closest('.group[data-group]');
+  // v10.24 📒 CADERNETA: soltar na CAPA guarda o bloco nela (dentro dela aberta também vale; fora de qualquer caderneta = sai dela)
+  const capa = el.closest('[data-cad-drop]');
+  if (capa && col) return { cad: capa, zone: capa, grp: col };
   // v7.0: a coluna (0 a 2) onde o bloco vai cair. No celular as colunas viram uma só: aí não muda a coluna, só a ordem
   const mc = matchMedia('(max-width: 860px)').matches ? null : el.closest('.mcol[data-col]');
   // v10.1 (pedido do dono): dá pra soltar ABAIXO de um bloco: a faixa de baixo do bloco (os últimos 30 px, ou a metade de baixo
@@ -133,8 +140,9 @@ document.addEventListener('pointerup', () => {
   if (d.kind === 'task') dropTaskSmart(d.id, { area: z.dataset.dropArea, block: z.dataset.dropBlock, before: d.target.li?.dataset.id });
   else {
     // v7.0: guarda a coluna de destino e "congela" a coluna dos vizinhos (assim ninguém troca de lugar sozinho)
+    if (d.target.cad) { const r = A.setBlockCad([d.id], d.target.cad.dataset.cadDrop); if (r?.msg) toast(esc(r.msg), 'good'); sfx('drop'); return; } // v10.24 📒
     const mc = d.target.mc, peers = mc ? [...mc.parentElement.querySelectorAll(':scope > .mcol[data-col]')].flatMap((c) => [...c.querySelectorAll('article.block[data-drop-block]')].map((a) => [a.dataset.dropBlock, +c.dataset.col])) : null;
-    A.dropBlock(d.id, { group: z.dataset.group, before: d.target.li?.dataset.dropBlock, col: mc ? +mc.dataset.col : undefined, peers });
+    A.dropBlock(d.id, { group: z.dataset.group, before: d.target.li?.dataset.dropBlock, col: mc ? +mc.dataset.col : undefined, peers, cad: d.target.inCad });
   }
   sfx('drop');
 });

@@ -6,7 +6,7 @@ import { S } from '../store.js';
 import * as R from '../rules.js';
 import { esc, today, fmtDM } from '../util.js';
 import { fig } from '../elenco.js';
-import { mkPost } from '../ui.js';
+import { mkPost, bjSvg, bjOf } from '../ui.js';
 
 const clean = (t) => String(t || '').replace(/\s*\(\d+\s*XP\)/i, '').replace(/^\s*(↳|>)+\s*/, '').replace(/\s+/g, ' ').trim();
 const hourOf = (t) => t.at || t.box?.at || '';
@@ -30,9 +30,9 @@ export function viewAgora() {
   const prox = [...comp.filter((t) => hourOf(t)).map((t) => ({ h: hourOf(t), txt: clean(t.text) })), ...rits.filter((r) => r.at).map((r) => ({ h: r.at, txt: '🔁 ' + r.name }))].filter((x) => toMin(x.h) >= toMin(nowHM)).sort((a, b) => toMin(a.h) - toMin(b.h))[0];
   const feitas = S.quests.tasks.filter((t) => t.st === 'done' && t.doneAt === td).length;
   const pl = planoDaVez(td);
-  const row = (t) => { const late = t.due && t.due < td; return `<div class="ag-row"><button type="button" class="ag-ck" data-act="toggle" data-id="${t.id}" aria-label="Concluir: ${esc(clean(t.text))}"></button>
+  const row = (t) => { const late = t.due && t.due < td; return `<div class="ag-row"><button type="button" class="ag-ck" data-act="toggle" data-id="${t.id}" aria-label="Concluir: ${esc(clean(t.text))}">${bjSvg(bjOf(t))}</button>
     <button type="button" class="ag-t" data-act="edit-task" data-id="${t.id}">${esc(clean(t.text))}${mkPost(t)}<small>${hourOf(t) ? `⏰ ${esc(hourOf(t))} · ` : ''}${late ? `desde ${fmtDM(t.due)}` : t.due === td ? 'hoje' : 'também hoje'}${t.block ? ` · ${esc(R.blockName(R.findBlock(S, t.block) || {}))}` : ''}</small></button></div>`; };
-  const ritRow = (r) => `<div class="ag-row"><button type="button" class="ag-ck rit" data-act="ritual-done" data-id="${r.id}" aria-label="Fiz: ${esc(r.name)}"></button><button type="button" class="ag-t" data-act="jump-rit" data-id="${r.id}">🔁 ${esc(r.name)}<small>${r.at ? `⏰ ${esc(r.at)} · ` : ''}ritual</small></button></div>`;
+  const ritRow = (r) => `<div class="ag-row"><button type="button" class="ag-ck rit" data-act="ritual-done" data-id="${r.id}" aria-label="Fiz: ${esc(r.name)}">${bjSvg('rit')}</button><button type="button" class="ag-t" data-act="jump-rit" data-id="${r.id}">🔁 ${esc(r.name)}<small>${r.at ? `⏰ ${esc(r.at)} · ` : ''}ritual</small></button></div>`;
   const mais = comp.length - MAX;
   return `<div class="agora">
     <div class="ag-head">${fig('primo', 1, 'ag-primo', 'PRIMO', true)}<div><h1 class="ag-h">${esc(saudacao(now.getHours()))}</h1>

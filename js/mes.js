@@ -76,7 +76,7 @@ export function mesCard(ui, shut, picked) {
     <div class="cal-plist">${planos.map(([k, x]) => pill(x, k, m, picked)).join('') || '<p class="meta">Nenhum plano pra este mês. Solte aqui um plano (ou um compromisso que pode esperar).</p>'}</div>
     ${pend.n && m === td.slice(0, 7) ? `<button type="button" class="btn sm" data-act="migra-open" title="O ritual do bullet: o que ficou do mês passado ainda vale?">🗓 MIGRAÇÃO DO MÊS (${pend.n})</button>` : ''}</aside>`;
   const grid = `<div class="cal-wrap mes"><div class="cal-m">${DOW2.map((x) => `<span class="cal-wd">${x}</span>`).join('')}${cells}</div>${side}</div>`;
-  return vitrine({ k: 'c:agenda:meu-dia', v: 'meu-dia', title: `🗓 MEU MÊS · ${R.mesNome(m, true)}`, sub: 'os dias do mês e os planos dele, como a página do mês no caderno', topo: `assets/topo/rotina-${lightNow() === 'noite' ? 'noite' : 'dia'}.webp`, host: ['primo', 3, 'PRIMO com o caderno'], shut, body: `${nav}${tip}${grid}` });
+  return vitrine({ k: 'c:agenda:meu-dia', v: 'meu-dia', title: `🗓 MEU MÊS · ${R.mesNome(m, true)}`, sub: 'os dias e os planos', topo: `assets/topo/rotina-${lightNow() === 'noite' ? 'noite' : 'dia'}.webp`, host: ['primo', 3, 'PRIMO com o caderno'], shut, body: `${nav}${tip}${grid}` });
 }
 
 // ───── 🗺 ANO ─────
@@ -99,7 +99,7 @@ export function anoCard(ui, shut, picked) {
   const tip = `<p class="meta sem-tip">${picked ? '<b>Agora toque num mês (ou em 🌱 ALGUM DIA).</b>' : 'Arraste um bloco ou plano pra outro mês (◄ ► troca o ano). 🌱 Plano muda de graça; 📌 compromisso vai pro mesmo dia do outro mês (empurrar tarefa cobra como adiar). Toque no nome do mês pra abrir ele.'}</p>`;
   const side = planosOff() ? '' : `<aside class="cal-side ano-algum" data-cal-drop="algum"><header><b>🌱 ALGUM DIA</b><small class="meta">planos sem mês. Arraste pra um mês quando der vontade.</small></header>
     <div class="cal-plist">${algum.map(([k, x]) => pill(x, k, 'algum', picked)).join('') || '<p class="meta">Vazio. Marque algo como 🌱 PLANO (na janela da tarefa ou do bloco) e ele aparece aqui.</p>'}</div></aside>`;
-  return vitrine({ k: 'c:agenda:meu-dia', v: 'meu-dia', title: `🗺 MEU ANO · ${y}`, sub: 'os 12 meses: o que vence em cada um e os planos de cada um', topo: `assets/topo/rotina-${lightNow() === 'noite' ? 'noite' : 'dia'}.webp`, host: ['primo', 3, 'PRIMO com o caderno'], shut, body: `${nav}${tip}<div class="cal-wrap ano ${planosOff() ? 'solo' : ''}"><div class="ano-g">${cards}</div>${side}</div>` });
+  return vitrine({ k: 'c:agenda:meu-dia', v: 'meu-dia', title: `🗺 MEU ANO · ${y}`, sub: 'os 12 meses', topo: `assets/topo/rotina-${lightNow() === 'noite' ? 'noite' : 'dia'}.webp`, host: ['primo', 3, 'PRIMO com o caderno'], shut, body: `${nav}${tip}<div class="cal-wrap ano ${planosOff() ? 'solo' : ''}"><div class="ano-g">${cards}</div>${side}</div>` });
 }
 
 // ───── soltar ─────
@@ -157,7 +157,7 @@ export function openMigra() {
   if (!mg.n) { A.migraFim(mg.m); toast('🗓 Caderno limpo: nada pra migrar este mês.', 'good'); return; }
   openModal(`<div class="migra">${quem('primo', 2, 'Mês novo, página nova, sô. No caderno a gente reescreve à mão: se não vale reescrever, não vale fazer.')}
       <h2>🗓 Migração de ${esc(R.mesNome(mg.m, true))} <small class="meta">${mg.n} pra decidir</small></h2>
-      <p class="meta">O que ficou do mês passado e os 🌱 planos deste mês. Mexer em plano é de graça; empurrar compromisso cobra como adiar. Riscar não tem castigo.</p>
+      <p class="meta">Plano: grátis. Compromisso: cobra como adiar.</p>
       <div class="list mig-list">${[...mg.blocks.map((b) => migRow('b', b, td, mNext)), ...mg.tasks.map((t) => migRow('t', t, td, mNext))].join('')}</div>
       <div class="actions"><button class="btn pri" data-act="mig-fim">PRONTO</button></div></div>`, { wide: true });
 }

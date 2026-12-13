@@ -1211,7 +1211,7 @@ aside.postit.min .pi-h { border-bottom: 0; }
 /* AGENDA: a faixa CARGA DO DIA não corta mais o dia de hoje (que sobe um pouquinho) */
 .daystrip { padding-top: 8px; padding-bottom: 6px; }
 /* ROTINA: dias que já passaram nesta semana ficam apagados */
-.rot td.past-col { opacity: .45; filter: saturate(.6); }
+.rot td.past-col { opacity: .42; } /* v10.24: sem filter (114 células com filtro deixavam o celular a 7 quadros por segundo) */
 .tiles .stat b small.u { font: 600 11px var(--f-mono); color: var(--muted); }
 
 /* ═════════════ v6.1 — lançamento: paleta cozy pastel (nunca preto nem branco puro), abas, banners, celular ═════════════ */
@@ -2153,7 +2153,7 @@ li.task > .info { min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
 /* v9.9 (bug do dono: "post-it bugado"): no post-it, a linha não pode encolher além do texto (texto comprido ficava um por cima do outro) */
 aside.postit .tasks > li { flex-shrink: 0; height: auto; min-height: min-content; }
 /* v9.9 A VILA REAGE (vila.js): um morador aparece num balão no canto e comenta o que você fez. Tocar = ouvir a voz */
-#vila-bark { position: fixed; left: 96px; bottom: 18px; z-index: 60; display: flex; align-items: flex-end; gap: 8px; max-width: min(420px, calc(100vw - 110px)); padding: 0; border: 0; background: none; text-align: left; cursor: var(--cur-hand, pointer); opacity: 0; transform: translateY(16px); pointer-events: none; transition: opacity .25s, transform .25s; }
+#vila-bark { position: fixed; left: 50%; translate: -50% 0; bottom: 18px; z-index: 60; display: flex; align-items: flex-end; gap: 8px; max-width: min(460px, calc(100vw - 24px)); padding: 0; border: 0; background: none; text-align: left; cursor: var(--cur-hand, pointer); opacity: 0; transform: translateY(16px); pointer-events: none; transition: opacity .25s, transform .25s; }
 #vila-bark.on { opacity: 1; transform: none; pointer-events: auto; }
 #vila-bark img.vb-art { height: 70px; width: auto; image-rendering: pixelated; flex: none; }
 #vila-bark.on img.vb-art { animation: vb-hop .5s ease-out; }
@@ -2161,7 +2161,7 @@ aside.postit .tasks > li { flex-shrink: 0; height: auto; min-height: min-content
 #vila-bark .vb-say { position: relative; margin-bottom: 14px; padding: 8px 12px; border: 2px solid var(--plum, #2e2430); border-radius: 14px; background: var(--panel); color: var(--ink); font-size: 13px; line-height: 1.35; box-shadow: 3px 3px 0 var(--shadow); }
 #vila-bark .vb-say b { display: block; font-size: 10px; letter-spacing: .5px; color: var(--c-premio); }
 #vila-bark .vb-say::before { content: ''; position: absolute; left: -9px; bottom: 10px; border: 8px solid transparent; border-right-color: var(--plum, #2e2430); border-left: 0; }
-@media (max-width: 860px) { #vila-bark { left: 8px; bottom: calc(84px + env(safe-area-inset-bottom)); max-width: calc(100vw - 16px); } }
+@media (max-width: 860px) { #vila-bark { bottom: calc(84px + env(safe-area-inset-bottom)); max-width: calc(100vw - 16px); width: max-content; } } /* v10.24: centralizado embaixo (pedido do dono) */
 @media (prefers-reduced-motion: reduce) { #vila-bark, #vila-bark.on img.vb-art { transition: none; animation: none; } }
 
 /* ───── v10 (bloco APP de 28/11) ───── */
@@ -2557,17 +2557,14 @@ form[data-form="ritual"]:has(#r-mode option[value="dom"]:checked) :is(.rp-every,
 .btn.adiar-sem { white-space: nowrap; }
 .btn.goto { white-space: nowrap; }
 /* v10.11: alça ⇣ (puxar pra ocupar mais horas), horas marcadas enquanto puxa e o fantasma de COPIAR (Alt) */
-.dia-grow { border: 1px dashed color-mix(in srgb, var(--ink) 30%, transparent); background: color-mix(in srgb, var(--panel) 80%, transparent); color: var(--muted); font-size: 12px; line-height: 1; padding: 3px 6px; border-radius: 6px; cursor: ns-resize; touch-action: none; opacity: .7; }
-.dia-fam:hover .dia-grow, .dia-grow:active { opacity: 1; color: var(--ink); }
 /* v10.18: ＋ horas picadas e 🕐 do passo (dá uma hora pro passo de dentro do cartão) */
 .dia-plus { border: 1px dashed color-mix(in srgb, var(--ink) 30%, transparent); background: color-mix(in srgb, var(--panel) 80%, transparent); color: var(--muted); font-size: 12px; line-height: 1; padding: 3px 6px; border-radius: 6px; cursor: var(--cur-hand, pointer); opacity: .7; }
 .dia-fam:hover .dia-plus, .dia-plus.on { opacity: 1; color: var(--ink); }
 .dia-plus.on { border-style: solid; border-color: var(--c-ok); background: color-mix(in srgb, var(--c-ok) 18%, var(--panel)); }
 .dia-kh { border: 0; background: none; padding: 1px 3px; font-size: 11px; cursor: grab; touch-action: none; opacity: .65; }
 .dia-kh:hover, .dia-kh.picked { opacity: 1; }
-.dia-h.grow-on { background: color-mix(in srgb, var(--c-acao) 16%, transparent); box-shadow: inset 3px 0 0 var(--c-acao); }
 .dia-ghost.copy::after { content: ' ＋ COPIAR'; font: 700 10px var(--f-mono); color: var(--c-acao); }
-.dia-t, .dia-grow { user-select: none; -webkit-user-select: none; }
+.dia-t { user-select: none; -webkit-user-select: none; }
 
 /* ───── v10.12 🎆 COMBO e 🃏 ÁLBUM DO ELENCO ───── */
 .combo-pop { position: fixed; z-index: 85; pointer-events: none; transform: translate(-50%, -50%); text-align: center; animation: combo-in 1.45s cubic-bezier(.2, 1.6, .4, 1) forwards; }
@@ -3067,7 +3064,6 @@ img.ag-primo { width: 84px; height: auto; flex: none; }
 .mitem > .fita:active { cursor: grabbing; }
 :root[data-mode="night"] .mitem > .fita { background: color-mix(in srgb, #fffaf1 26%, transparent); }
 :root[data-mode="night"] .mitem > .fita:hover { background: color-mix(in srgb, #fffaf1 40%, transparent); }
-.mitem:has(> .fita) .block > .bh .bbtns > .handle[data-handle="block"] { display: none; }
 @media (pointer: coarse) { .mitem > .fita { width: 86px; height: 26px; top: -12px; } }
 .mitem.dragging > .fita, .block.dragging ~ .fita { opacity: .4; }
 
@@ -3150,3 +3146,80 @@ img.ag-primo { width: 84px; height: auto; flex: none; }
 .ag-z[data-ag-zone="cancel"] { border-color: var(--c-urg); }
 .ag-z.over { transform: scale(1.08); background: color-mix(in srgb, var(--c-acao) 18%, var(--panel)); border-style: solid; }
 @media (max-width: 700px) { .ag-zonas { bottom: 72px; gap: 4px; padding: 5px; } .ag-z { padding: 9px 7px; font-size: 10.5px; } }
+
+/* v10.24 (pedido do dono: "por que o CARRO está circulado de branco?"): bloco sem cor gravava data-color="undefined" e a borda virava a cor da tinta
+   (clara à noite). Agora: 🌱 PLANO = verde tracejado; sem prazo = cinza neutro */
+.block[data-color="plano"] { --bc: var(--c-ok); } .block[data-color="none"] { --bc: var(--c-neutro); }
+article.block[data-color="plano"] { border-style: dashed !important; }
+/* v10.24 🔀 REVISAR (REVISAR + MUDANÇA DE PLANOS numa janela só) */
+.planos .pc-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.planos .pc-tabs button { flex: 1 1 auto; }
+.planos .pc-n { display: inline-block; min-width: 18px; padding: 1px 5px; margin-left: 2px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 12%, transparent); font: 700 10px/1.3 var(--f-mono); }
+.planos .pc-n.bad { background: color-mix(in srgb, var(--c-urg) 22%, transparent); color: var(--c-urg); }
+/* v10.24 (pedido do dono: "reorganiza a janela pra ficar melhor distribuído, para todas"): os botões de FAZER moram logo abaixo do título;
+   embaixo ficam só IR ATÉ e APAGAR à esquerda e FECHAR/SALVAR à direita. O prazo ganhou 2 linhas (dia/hora/aviso · atalhos) */
+.mform .macts { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 10px; }
+.mform .macts > .btn, .mform .macts > .chip { flex: 1 1 auto; justify-content: center; min-height: 34px; }
+.mform .qd-row { margin-top: 6px; align-items: center; }
+@media (min-width: 700px) { .mform .macts > .btn { flex: 0 0 auto; } }
+.mform .swatches { align-items: center; } /* v10.24: as bolinhas AGUARDANDO/PARADO não esticam no celular */
+
+/* ───────── v10.24 📍 FIXAR: ALFINETE FINCADO no post-it (no lugar da fita) ───────── */
+.mitem > .alfinete { position: absolute; top: -13px; left: 14px; z-index: 4; width: 28px; height: 30px; padding: 0; border: 0; background: none; cursor: var(--cur-hand, pointer); }
+.alfinete i, .mini-alf { position: relative; display: block; }
+.alfinete i { width: 16px; height: 16px; margin: 0 auto; border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, #f3b0a2 0 18%, #c9483a 42%, #8a2a22 100%);
+  box-shadow: 0 2px 0 rgba(46, 36, 48, .35), 2px 4px 5px rgba(78, 52, 96, .28); }
+.alfinete i::after { content: ''; position: absolute; left: 7px; top: 13px; width: 2px; height: 12px; border-radius: 1px; background: linear-gradient(90deg, #8f8a86, #e4e0da 45%, #7a7570); rotate: 18deg; transform-origin: top center; z-index: -1; }
+.alfinete::after { content: ''; position: absolute; left: 50%; top: 27px; width: 8px; height: 3px; margin-left: -2px; border-radius: 50%; background: rgba(46, 36, 48, .25); filter: blur(1px); } /* o furinho no papel */
+.alfinete:hover i { scale: 1.08; }
+.mitem:has(> .alfinete) > article.block { box-shadow: 0 0 0 1px color-mix(in srgb, #c9483a 30%, transparent), 3px 4px 0 var(--shadow, rgba(78, 52, 96, .24)); }
+.mini-alf { width: 11px; height: 11px; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #f3b0a2 0 18%, #c9483a 45%, #8a2a22 100%); }
+.mini-alf::after { content: ''; position: absolute; left: 5px; top: 9px; width: 1.5px; height: 7px; background: #8f8a86; rotate: 18deg; transform-origin: top; }
+.fixar-btn:not(.on) .mini-alf { filter: grayscale(.9) opacity(.55); }
+.mcols.fixos { margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px dashed color-mix(in srgb, var(--ink) 22%, transparent); }
+
+/* ───────── v10.24 📒 CADERNETA: capa de couro com elástico e pesponto; abre como um banner ───────── */
+.caderneta { margin: 0 0 14px; }
+.cad-capa { position: relative; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 10px 14px 10px 30px; border-radius: 6px 12px 12px 6px; cursor: var(--cur-hand, pointer);
+  color: #fbe9cf; background: var(--tx-couro, none), linear-gradient(180deg, #8a5a3a, #6b4028); background-blend-mode: multiply;
+  box-shadow: inset 0 0 0 2px rgba(255, 235, 200, .12), inset 6px 0 0 rgba(46, 26, 16, .35), 0 3px 0 #3d2416, 3px 6px 0 var(--shadow, rgba(78, 52, 96, .24)); }
+.cad-capa::before { content: ''; position: absolute; inset: 5px 6px 5px 14px; border: 1.5px dashed rgba(251, 233, 207, .45); border-radius: 4px 9px 9px 4px; pointer-events: none; } /* pesponto */
+.cad-elastico { position: absolute; top: -3px; bottom: -3px; right: 46px; width: 9px; border-radius: 3px; background: linear-gradient(90deg, #2e2430, #4a3a4c 50%, #2e2430); box-shadow: 1px 0 2px rgba(0, 0, 0, .3); }
+.caderneta.open .cad-elastico { top: auto; height: 12px; bottom: -14px; rotate: 0deg; opacity: .8; } /* aberta: o elástico solto pra baixo */
+.cad-capa .chev { font-size: 12px; opacity: .8; }
+.cad-capa .cad-nome { font: 700 15px/1.2 var(--f-pixel, var(--f-mono)); letter-spacing: .5px; text-shadow: 0 1px 0 rgba(0, 0, 0, .35); }
+.cad-capa .cad-n { font: 600 11px/1 var(--f-mono); opacity: .85; }
+.cad-capa .cad-n .bad { color: #ffb4a6; }
+.cad-capa .cad-btns { margin-left: auto; margin-right: 46px; display: flex; gap: 2px; }
+.cad-capa .cad-btns .icon-btn { color: #fbe9cf; background: rgba(0, 0, 0, .15); border-color: transparent; }
+.cad-capa.drop-zone, .cad-capa.over { outline: 3px dashed var(--c-premio); outline-offset: 3px; scale: 1.01; }
+.cad-folhas { margin: -4px 6px 0 14px; padding: 18px 12px 12px; border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); border-top: 0; border-radius: 0 0 12px 12px;
+  background: repeating-linear-gradient(180deg, transparent 0 27px, color-mix(in srgb, var(--c-calma) 16%, transparent) 27px 28px), var(--panel); }
+@media (max-width: 860px) { .cad-capa .cad-nome { font-size: 12px; } .cad-capa { gap: 6px; padding-left: 24px; } .cad-capa .cad-btns { margin-right: 30px; } .cad-elastico { right: 14px; } .cad-folhas { margin: -4px 0 0 6px; padding: 14px 6px 8px; } }
+
+/* v10.24 BULLET JOURNAL no quadradinho (pedido do dono): • a fazer · × feita · > adiada · < pro MEU DIA · ― cancelada · ○ ritual,
+   desenhados como traço de caneta (SVG em ui.js, bjSvg). O quadradinho vira papel com a tinta por cima. */
+.check.bj { background: color-mix(in srgb, var(--panel) 80%, transparent); color: var(--ink); border-style: solid; border-width: 1.5px; border-color: color-mix(in srgb, var(--ink) 35%, transparent); border-radius: 5px 7px 6px 4px; }
+.check.bj .bj-i { width: 78%; height: 78%; display: block; }
+.check.bj:hover { background: color-mix(in srgb, var(--c-ok) 14%, var(--panel)); }
+.check.bj:hover .bj-i path[fill="currentColor"] { opacity: .35; }
+.task.done .check.bj { background: color-mix(in srgb, var(--c-ok) 16%, var(--panel)); color: var(--c-ok); }
+.task.cancel .check.bj { background: transparent; color: var(--dim); }
+.check.bj[data-bj="adia"] { color: var(--c-quase); }
+.check.bj[data-bj="dia"] { color: var(--c-calma); }
+.task.cancel .txt { text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.ag-ck { display: grid; place-items: center; padding: 0; color: var(--ink); }
+.ag-ck .bj-i { width: 70%; height: 70%; }
+.ag-ck.rit { color: var(--c-calma); }
+.bj-fiz .bj-i { width: 14px; height: 14px; vertical-align: -2px; }
+
+/* v10.24 CONFORTO (pedido do dono: "menos bruto, mais conforto"): nada pula nem quica, e mais respiro entre as coisas */
+.modal { animation: modal-in .2s cubic-bezier(.2, .8, .3, 1); }
+@media (max-width: 860px) { .overlay:has(.mform) .modal { animation: sheet-up .22s cubic-bezier(.2, .8, .3, 1); } }
+li.task.sel-on.sel-pop { animation-timing-function: cubic-bezier(.2, .8, .3, 1); }
+@keyframes popcheck { 50% { transform: scale(1.1); } }
+@keyframes sprite-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.task { padding-top: 7px; padding-bottom: 7px; line-height: 1.45; }
+.mcols, .mcol { gap: 18px; }
+@media (max-width: 860px) { .task { min-height: 40px; } .task .txt { font-size: 15px; } }

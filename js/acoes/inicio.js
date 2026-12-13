@@ -336,6 +336,9 @@ const APP_FEITOS = [
   'tmxgrfp28amnk', 'tmxi59sng040x', 'tmxfcxycasfza',
   // v10.22 e v10.23 (bloco APP de 11/12): fita adesiva, pincelada de tinta, domingo primeiro, mexer na SEMANA/MÊS/ANO, bloco congelado, topo fixo da AGENDA, organizar os blocos
   'tmxjajz0xyaz4', 'tmxjaelh9hdm1', 'tmxjan4rkiceb', 'tmxjayf6z63tm', 'tmxjb06cian1r', 'tmxjb39egiwr9', 'tmxjb5nogh6dj',
+  // v10.24
+  'tmxkd5tt9qu06', 'tmxkd6n6rh3m4', 'tmxker00w7i1d', 'tmxkerqd2do7m', 'tmxketi2aomnl', 'tmxkevmzd6bud', 'tmxlxid76zgvu', 'tmxlxkkh002kh', 'tmxlxpsyt7gmj', 'tmxlxsxf7atsn',
+  'tmxlxv3eij4kv', 'tmxlxx0zlig81', 'tmxlycmdly8ne', 'tmxlydw3jtj8a', 'tmxlyeybs2c7v', 'tmxlyga2lz8au', 'tmxlyhzph657e', 'tmxlyj5vte2kz', 'tmxlyqkgozrzh', 'tmxlyseljfaa6',
 ];
 // ───────────────────────── v4.3: a VILA saiu (o XP e o gold das obras voltam pro saldo) ─────────────────────────
 function dropVillage() {

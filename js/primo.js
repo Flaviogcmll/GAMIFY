@@ -12,7 +12,7 @@ import { sfx } from './audio.js';
 import { confetti } from './fx.js';
 import { drawPortrait, drawMascot, PW, PH } from './pdraw.js';
 import { walkPos, artOn, drawPortraitNew, drawFace, drawMascotNew, sceneUrl } from './pnew.js';
-import { primoLine, lastExpr, bankSize, pragaLine } from './falas.js';
+import { primoLine, lastExpr, bankSize, pragaLine, prazoLine } from './falas.js';
 import { GROUPS, saberCount } from './saber.js';
 import * as PS from './pstate.js';
 import { say, bond } from './voz.js';
@@ -56,16 +56,13 @@ const curExpr = () => {
   return baseExpr();
 };
 // v6: de vez em quando o PRIMO dá uma dica de como usar o app (no banner do QUESTS)
-const TIPS = ['Dica, sô: nas ANOTAÇÕES, Enter cola o post-it e Shift+Enter pula linha.', 'Toca de novo na janela aberta que eu te mostro o relógio. Memento mori, uai.',
-  'Arrasta uma tarefa da fila da AGENDA até um dia pra mudar o prazo dela.', 'No celular: segura o dedo numa tarefa e arrasta por cima das outras pra concluir várias, sô.',
-  'Fixa um bloco no 📌 e ele vira post-it em todas as abas. Bom pra anotar ideia, sô.', 'Escreve 3000$ no título do bloco que eu entendo que ele vale dinheiro.',
-  'Toca na bolinha do lado da tarefa que eu te levo até o bloco dela.', 'Errou? O ↩ lá em cima desfaz. Sem drama, uai.', 'No FILTRO, toca nos quadrinhos de cima que ele já filtra.',
-  'Botão direito no quadradinho cancela a tarefa sem punição. Largar também é decidir.', 'O 🎯 FOCO AGORA escolhe UMA pra você. Não precisa pensar, só fazer.',
-  'Na AGENDA, o azul é ritual. Não deixa a amizade esfriar, sô.'];
+// v10.24 (pedido do dono: "simplificar ao máximo os tutoriais"): dicas curtas e só do que existe hoje
+const TIPS = ['Errou? O ↩ desfaz.', 'Botão direito no ☐ cancela sem castigo.', 'Shift + clique escolhe várias.',
+  'O alfinete prende o bloco no começo.', 'Arraste pra uma hora no MEU DIA.', 'Travou? Toca em mim.'];
 function ambient() {
   const now = Date.now();
   const pl = pragaLine(); if (pl && Math.random() < 0.75) return { text: pl, expr: R.praga(S).noite ? 'preocupado' : 'suspeito', at: now }; // v7.3: paranoico (medo só na PRAGA)
-  if (!amb || now - amb.at > 3 * 60000) { const tip = Math.random() < 0.45, text = tip ? TIPS[Math.floor(Math.random() * TIPS.length)] : primoLine('auto'); amb = { text, expr: tip ? 'piscada' : lastExpr(), at: now, shownAt: now, typed: false }; }
+  if (!amb || now - amb.at > 3 * 60000) { const pz = Math.random() < 0.5 ? prazoLine() : ''; if (pz) { amb = { text: pz, expr: 'suspeito', at: now }; return amb; } /* v10.24: fala mais dos prazos perto */ const tip = Math.random() < 0.2, text = tip ? TIPS[Math.floor(Math.random() * TIPS.length)] : primoLine('auto'); amb = { text, expr: tip ? 'piscada' : lastExpr(), at: now, shownAt: now, typed: false }; }
   return amb;
 }
 /** o PRIMO reage a algo (tarefa feita, compra, carinho…): muda o rosto e fala */
@@ -268,9 +265,9 @@ export function primoMood() {
  *  4º grupo MANUTENÇÃO (REVISAR, ATUALIZAR, BACKUP), também 3 botões. */
 const CMD_GROUPS = [
   ['TRAVEI', [['comecar-agora', '▶', '5 MIN', 'Só começar: 5 minutos no SAPO (ou na primeira pra hoje). Vale +XP'], ['focus', '🔥', 'FOCO', 'Fogueira de foco (pomodoro)'], ['sos', '🆘', 'SOS', 'Travou? Começa pelo menor pedaço']]],
-  ['ORGANIZAR', [['plan-change', '🔀', 'PLANO', 'Mudou o plano: mexer no HOJE e no AMANHÃ de uma vez'], ['distribute', '📅', 'ESPALHAR', 'Distribuir: dá dias novos às atrasadas e às sem prazo, pelo seu ritmo'], ['listas', '📝', 'LISTA', 'Lista rápida: mercado, mala, o que levar… e manda pro WhatsApp']]],
+  ['ORGANIZAR', [['plan-tomorrow', '🌙', 'AMANHÃ', 'Planejar amanhã: dar hora pro que importa (com o resumo da noite)'], ['distribute', '📅', 'ESPALHAR', 'Distribuir: dá dias novos às atrasadas e às sem prazo, pelo seu ritmo'], ['listas', '📝', 'LISTA', 'Lista rápida: mercado, mala, o que levar… e manda pro WhatsApp']]],
   ['DIA DIFERENTE', [['rest-day', '🏕', 'DESCANSO', 'Doença ou dia puxado: os hábitos de hoje viram folga'], ['trip', '✈', 'VIAGEM', 'Viagem ou visitas: congela o jogo enquanto você está fora'], ['saber', '📚', 'ME CONTA', 'Uma curiosidade verdadeira, com fonte']]],
-  ['MANUTENÇÃO', [['review', '☀', 'REVISAR', 'O PRIMO revisa o dia com você (também fica na caixinha 📬)'], ['archive-now', '🔄', 'ATUALIZAR', 'Arquiva o que já foi feito e recalcula tudo'], ['backup-download', '⬇', 'BACKUP', 'Baixa um arquivo com todos os seus dados']]],
+  ['MANUTENÇÃO', [['plan-change', '🔀', 'REVISAR', 'Revisar numa janela só: atrasadas, hoje, amanhã e hábitos'], ['archive-now', '🔄', 'ATUALIZAR', 'Arquiva o que já foi feito e recalcula tudo'], ['backup-download', '⬇', 'BACKUP', 'Baixa um arquivo com todos os seus dados']]],
 ];
 function cmdsHtml(trip) {
   const btn = ([k, i, l, t]) => `<button class="btn sm ${k === 'trip' && trip ? 'pri' : ''}" data-act="pcmd" data-k="${k}" title="${esc(t)}"><span>${i}</span>${k === 'trip' && trip ? 'VOLTEI' : l}</button>`;

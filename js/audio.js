@@ -13,6 +13,8 @@ function ensure() {
   master = ctx.createDynamicsCompressor();
   master.connect(ctx.destination);
   for (const k of ['sfx', 'music', 'fire']) { bus[k] = ctx.createGain(); bus[k].connect(master); }
+  // v10.24 (pedido do dono: "sons menos secos"): os efeitos passam por um filtro macio que tira o chiado agudo
+  try { bus.sfx.disconnect(); const soft = ctx.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 3400; soft.Q.value = 0.5; bus.sfx.connect(soft).connect(master); } catch { /* fica sem o filtro */ }
   // "fita" do lo-fi: corta os agudos
   const tape = ctx.createBiquadFilter(); tape.type = 'lowpass'; tape.frequency.value = 2300; // v6: um pouco mais abafado = mais aconchegante
   bus.musicIn = ctx.createGain(); bus.musicIn.connect(tape); tape.connect(bus.music);
@@ -34,7 +36,7 @@ function ensure() {
 export function applyVolumes() {
   if (!ctx) return;
   const t = ctx.currentTime;
-  bus.sfx.gain.setTargetAtTime(prefs.sfx, t, 0.05);
+  bus.sfx.gain.setTargetAtTime(prefs.sfx * 0.75, t, 0.05); // v10.24: um pouco mais baixo
   bus.music.gain.setTargetAtTime(running ? prefs.music * 0.55 : 0, t, 0.3);
   bus.fire.gain.setTargetAtTime(running ? prefs.fire * 0.6 : 0, t, 0.3);
 }
@@ -363,9 +365,18 @@ export function salGrosso() {
   [84, 88, 91, 96].forEach((m, i) => tone(mtof(m), t + 0.5 + i * 0.12, 1.6, { type: 'sine', vol: 0.07 - i * 0.01 }));
   noise(t + 1.2, 1.2, { type: 'lowpass', freq: 600, vol: 0.06 }); // o "ufa"
 }
+/** v10.24 ROINC 8-bit: onda quadrada que sobe e desce (o "roinc"), com um ronco rápido no volume e um filtro que tira o chiado */
+function roinc(t, k = 1, vol = 0.07) {
+  const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter(), l = ctx.createOscillator(), lg = ctx.createGain(), d = 0.15;
+  o.type = 'square'; f.type = 'lowpass'; f.frequency.value = 1700; f.Q.value = 0.7;
+  o.frequency.setValueAtTime(230 * k * detune, t); o.frequency.linearRampToValueAtTime(400 * k * detune, t + d * 0.35); o.frequency.linearRampToValueAtTime(250 * k * detune, t + d);
+  l.type = 'square'; l.frequency.value = 38; lg.gain.value = vol * 0.45; l.connect(lg).connect(g.gain);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.015); g.gain.setValueAtTime(vol, t + d * 0.7); g.gain.linearRampToValueAtTime(0.0001, t + d);
+  o.connect(f).connect(g).connect(bus.sfx); o.start(t); o.stop(t + d + 0.03); l.start(t); l.stop(t + d + 0.03);
+}
 /** a voz de cada um do ELENCO (toque no personagem do banner) */
 const VOZES = {
-  primo: (t) => { voice(t, 0.16, { f0: [130, 110], f1: [500, 400], f2: [1100, 900], vol: 0.13, q: 6 }); voice(t + 0.2, 0.22, { f0: [125, 95], f1: [520, 380], f2: [1000, 850], vol: 0.12, q: 6 }); }, // ronc ronc
+  primo: (t) => { roinc(t, 1); roinc(t + 0.2, 1.12); }, // v10.24 (pedido do dono): roinc roinc de videogame 8-bit
   brasinha: (t) => { for (let i = 0; i < 3; i++) tone(mtof(91 + i * 3), t + i * 0.09, 0.08, { type: 'sine', vol: 0.08, slide: 1.25 }); for (let i = 0; i < 6; i++) noise(t + Math.random() * 0.4, 0.02, { freq: 2500, vol: 0.06 }); },
   cajulina: (t) => miau(t, 1.25), rosemia: (t) => { miau(t, 1.05); [96, 100, 103].forEach((m, i) => tone(mtof(m), t + 0.45 + i * 0.07, 0.5, { type: 'sine', vol: 0.03 })); },
   'tia-mia': (t) => voice(t, 0.8, { f0: [380, 520, 330], f1: [380, 800, 400], f2: [2100, 1150, 760], vol: 0.09, vib: 22 }), // miau de vó, tremido
