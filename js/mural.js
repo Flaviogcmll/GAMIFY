@@ -6,22 +6,40 @@ import * as A from './actions.js';
 import { sfx } from './audio.js';
 import { arrastoOn, arrastoOff } from './util.js';
 
-const GAP = 16;
+const GAP = 24; // v11: 24 (cabe a bolinha do alfinete em cima da fita)
 export const muralPc = () => matchMedia('(min-width: 900px) and (pointer: fine)').matches;
 
 /** coloca cada post-it no lugar dele; quem ainda não tem lugar (bloco novo) entra embaixo de todos, em duas colunas */
 export function layoutMural(root = document) {
   for (const m of root.querySelectorAll('.mural')) place(m);
 }
+/** v11 (pedido do dono: "quando abro um bloco, os de baixo acompanham"): cada post-it lembra a altura que tinha quando a posição foi
+ *  gravada (b.pos.h; sem ela, a 1ª altura vista nesta sessão). Quem estava EMBAIXO dele (e na mesma faixa) desce o quanto ele cresceu
+ *  e sobe de volta quando ele fecha, em cascata. Sobrepor de propósito continua valendo: só anda quem estava embaixo da borda dele. */
+const H0 = new Map();
 function place(m) {
   if (!muralPc()) { m.style.height = ''; return; }
   const W = m.clientWidth, w = (W - GAP) / 2, items = [...m.querySelectorAll(':scope > .mitem')];
-  let fundo = 0;
+  const ps = [];
   for (const it of items) {
     it.style.width = w + 'px';
     if (it.dataset.x == null) continue;
-    it.style.left = Math.max(0, Math.min(W - w, +it.dataset.x * W)) + 'px'; it.style.top = +it.dataset.y + 'px';
-    fundo = Math.max(fundo, +it.dataset.y + it.offsetHeight);
+    const id = it.dataset.bid || '', h = it.offsetHeight;
+    if (!H0.has(id)) H0.set(id, +it.dataset.h || h);
+    ps.push({ it, x: Math.max(0, Math.min(W - w, +it.dataset.x * W)), y: +it.dataset.y, h, h0: +it.dataset.h || H0.get(id), off: 0 });
+  }
+  ps.sort((a, z) => a.y - z.y);
+  // posição antiga sem altura gravada: supõe que, quando foi posta, ela não cobria o post-it de baixo (o dono viu eles se cobrindo depois que cresceram)
+  ps.forEach((p, i) => { if (+p.it.dataset.h) return; const nx = ps.slice(i + 1).find((k) => Math.abs(k.x - p.x) < w - 24 && k.y > p.y + 24); if (nx) p.h0 = Math.max(40, Math.min(p.h0, nx.y - p.y - GAP)); });
+  ps.forEach((p, i) => {
+    const em = ps.slice(0, i).filter((k) => Math.abs(k.x - p.x) < w - 24 && p.y >= k.y + k.h0 - 12);
+    if (em.length) p.off = Math.max(...em.map((k) => k.off + k.h - k.h0));
+  });
+  let fundo = 0;
+  for (const p of ps) {
+    const top = Math.max(0, p.y + p.off);
+    p.it.style.left = p.x + 'px'; p.it.style.top = top + 'px';
+    fundo = Math.max(fundo, top + p.h);
   }
   const col = [fundo ? fundo + GAP : 0, fundo ? fundo + GAP : 0];
   for (const it of items) {
@@ -30,7 +48,11 @@ function place(m) {
     it.style.left = c * (w + GAP) + 'px'; it.style.top = col[c] + 'px'; col[c] += it.offsetHeight + GAP;
   }
   altura(m);
-  if (!m._ro) { m._ro = new ResizeObserver(() => altura(m)); items.forEach((it) => m._ro.observe(it)); }
+  if (!m._ro) {
+    // imagem que carrega, bloco que abre/fecha sem redesenho: refaz as posições (menos durante um arrasto)
+    let raf = 0; m._ro = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (!mv && m.isConnected) place(m); }); });
+    items.forEach((it) => m._ro.observe(it));
+  }
 }
 const altura = (m) => { m.style.height = Math.max(160, ...[...m.querySelectorAll(':scope > .mitem')].map((it) => it.offsetTop + it.offsetHeight)) + 40 + 'px'; };
 
@@ -39,7 +61,7 @@ function congela(cols) {
   const base = cols.getBoundingClientRect(), W = cols.clientWidth;
   const its = [...cols.querySelectorAll('.mitem')].map((it) => { const r = it.getBoundingClientRect(); return [it, r.left - base.left, r.top - base.top]; });
   cols.classList.replace('mcols', 'mural');
-  for (const [it, x, y] of its) { it.classList.add('mcol'); it.dataset.bid ||= it.querySelector('article.block[data-drop-block]')?.dataset.dropBlock || ''; it.dataset.x = x / W; it.dataset.y = Math.round(y); it.style.order = ''; cols.appendChild(it); }
+  for (const [it, x, y] of its) { it.classList.add('mcol'); it.dataset.bid ||= it.querySelector('article.block[data-drop-block]')?.dataset.dropBlock || ''; it.dataset.x = x / W; it.dataset.y = Math.round(y); it.dataset.h = it.offsetHeight; it.style.order = ''; cols.appendChild(it); }
   cols.querySelectorAll(':scope > .mcol[data-col]').forEach((c) => c.remove());
   place(cols);
   return cols;
@@ -86,7 +108,7 @@ function soltaMural(e) {
   const W = d.m.clientWidth, its = [...d.m.querySelectorAll(':scope > .mitem[data-bid]')];
   // as camadas ficam 1, 2, 3… na ordem de agora (o que foi mexido por último no topo)
   const ord = [...its].sort((a, b) => (+a.style.zIndex || 1) - (+b.style.zIndex || 1));
-  A.setBlockPos(its.map((it) => ({ id: it.dataset.bid, x: it.offsetLeft / W, y: it.offsetTop, z: ord.indexOf(it) + 1 })));
+  A.setBlockPos(its.map((it) => ({ id: it.dataset.bid, x: it.offsetLeft / W, y: it.offsetTop, h: it.offsetHeight, z: ord.indexOf(it) + 1 })));
   sfx('drop');
 }
 document.addEventListener('pointerup', soltaMural, true);

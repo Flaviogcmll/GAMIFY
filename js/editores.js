@@ -1,4 +1,4 @@
-// Editores de PERKS AND RULES: XP e multiplicadores, itens e preços da loja, e o cartão de visual e voz.
+// Editores de LIVRO: XP e multiplicadores, itens e preços da loja, e o cartão de visual e voz.
 // (veio do v4.js e do v35.js na faxina técnica)
 import { S } from './store.js';
 import * as R from './rules.js';
@@ -13,7 +13,7 @@ const ls = {
   get: (k, d = null) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
   set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* sem armazenamento */ } },
 };
-// ───────────────────────── EDITORES (PERKS AND RULES) ─────────────────────────
+// ───────────────────────── EDITORES (LIVRO) ─────────────────────────
 export function rulesEditor() {
   const custom = Object.keys(S.core.settings?.rules || {}).length;
   return `<div class="card c12" data-gk="xp-regras"><header><h2>⚙ XP e multiplicadores</h2><button class="btn sm ghost" data-act="rules-reset" ${custom ? '' : 'disabled'}>↺ VOLTAR AO PADRÃO${custom ? ` (${custom})` : ''}</button></header>
@@ -33,13 +33,13 @@ export function shopEditor() {
     <div class="srows">${fer.map((it) => `<div class="srow">${fld('ferreiro', it, 'icon', { w: '54px' })}${fld('ferreiro', it, 'name')}${fld('ferreiro', it, 'cat', { w: '110px' })}${fld('ferreiro', it, 'nv', { type: 'number', w: '62px' })}<label class="chk" title="recorrente"><input type="checkbox" ${it.repeat ? 'checked' : ''} data-v4item="ferreiro" data-id="${it.id}" data-f="repeat"> ↻</label><button class="icon-btn" data-act="shop-del" data-kind="ferreiro" data-id="${it.id}" aria-label="Apagar ${esc(it.name)}">🗑</button></div>`).join('')}</div></div>`;
 }
 
-/** cartão de visual, voz e atalhos (PERKS AND RULES) */
+/** cartão de visual, voz e atalhos (LIVRO) */
 export function settingsVisual() {
   const v = voiceMode();
   return `<div class="card c12"><header><h2>🎨 Visual, voz e integrações</h2></header>
     <div class="grid3">
       <div><label class="lbl">O que cada cor quer dizer</label><div class="colormean">${COLOR_MEANING.map(([c, n, d]) => `<div><i style="background:var(${c})"></i><b>${n}</b> <span class="meta">${d}</span></div>`).join('')}</div></div>
-      <div><label class="lbl" for="v35-voice">Voz do ${esc(R.companion(S).name)}</label><select class="inp" id="v35-voice" data-v35="voice"><option value="blip" ${v === 'blip' ? 'selected' : ''}>vozinha (bips de RPG)</option><option value="fala" ${v === 'fala' ? 'selected' : ''}>voz real do aparelho (pt-BR)</option><option value="mudo" ${v === 'mudo' ? 'selected' : ''}>mudo</option></select>
+      <div><label class="lbl" for="v35-voice">Voz do ${esc(R.companion(S).name)}</label><select class="inp" id="v35-voice" data-v35="voice"><option value="blip" ${v === 'blip' ? 'selected' : ''}>roinc de porquinho (8-bit)</option><option value="fala" ${v === 'fala' ? 'selected' : ''}>voz real do aparelho (pt-BR)</option><option value="mudo" ${v === 'mudo' ? 'selected' : ''}>mudo</option></select>
         <div class="speech" id="voice-test" style="margin-top:8px">Oi, primo!</div></div>
       <div><label class="lbl">Atalhos</label><div class="row"><button class="btn sm" data-act="brief">☀ ABERTURA DO DIA</button></div>
         <label style="display:block;margin-top:8px;font-size:12.5px"><input type="checkbox" data-v35="brief-on" ${ls.get('gamify-ui:brief-off') === '1' ? '' : 'checked'}> mostrar a abertura do dia</label></div></div></div>`;

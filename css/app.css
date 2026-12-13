@@ -1,6 +1,14 @@
 /* GAMIFY v2 — pixel art sobre papel (dia) e acampamento na fogueira (noite).
-   Fontes da planilha: Press Start 2P (títulos, números, botões) + Roboto Mono (texto).
+   Fontes: Pixelify Sans (títulos e números; v11, no lugar da Press Start 2P: desenha acento) + Roboto Mono (texto).
    Cores da PRIMOS: papel, tinta, óxido e prússia. */
+/* v11 (escolha do dono): Pixelify Sans, SIL OFL 1.1 (créditos em assets/fonts/). Mora no app (funciona sem internet).
+   size-adjust: a Press Start 2P era bem mais larga; com 135% os tamanhos antigos (7,5 px, 14 px…) continuam legíveis sem mexer em cada regra */
+@font-face { font-family: "Pixelify Sans"; font-style: normal; font-weight: 400 700; font-display: swap; size-adjust: 135%;
+  src: url("../assets/fonts/pixelify-sans-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Pixelify Sans"; font-style: normal; font-weight: 400 700; font-display: swap; size-adjust: 135%;
+  src: url("../assets/fonts/pixelify-sans-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 :root {
   /* layout: cabeçalho do herói + abas de planilha; QUESTS = quadro + painel lateral */
   --bg: #f7f5f0;
@@ -27,7 +35,7 @@
   --shadow: #141414;
   --sky-1: #e4eaf1;
   --sky-2: #f7f5f0;
-  --f-pixel: "Press Start 2P", ui-monospace, monospace;
+  --f-pixel: "Pixelify Sans", ui-monospace, monospace;
   --f-mono: "Roboto Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
   --s1: 8px; --s2: 13px; --s3: 21px; --s4: 34px;
   color-scheme: light;
@@ -2743,12 +2751,12 @@ body:has(.overlay) #vila-bark { display: none; } /* v10.13: o balão da vila nã
 .natu-o { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border: 2px solid var(--line); border-radius: 999px; font: 700 12px/1 var(--f-mono); cursor: var(--cur-hand, pointer); background: var(--panel); }
 .natu-o input { position: absolute; opacity: 0; pointer-events: none; }
 .natu-o.on { border-color: var(--ink); background: var(--panel-2); }
-.natu-o.plano.on { border-color: var(--c-ok); background: color-mix(in srgb, var(--c-ok) 14%, var(--panel)); }
+.natu-o.plano.on { border-color: var(--c-neutro); background: color-mix(in srgb, var(--c-neutro) 14%, var(--panel)); }
 .natu-o:has(input:focus-visible) { outline: 2px solid var(--c-acao); }
 .natu-mes { display: none; align-items: center; gap: 6px; }
 .mform.is-plano .natu-mes { display: inline-flex; }
 .mform.is-plano label[for="t-due"], .mform.is-plano label[for="t-due"] + .row, .mform.is-plano label[for="b-due"], .mform.is-plano label[for="b-due"] + .row { display: none; }
-.chip.plano, .plano-chip { display: inline-flex; align-items: center; gap: 3px; font: 700 11px/1 var(--f-mono); padding: 2px 7px; border-radius: 999px; border: 1px dashed var(--c-ok); color: var(--c-ok); background: color-mix(in srgb, var(--c-ok) 8%, transparent); white-space: nowrap; }
+.chip.plano, .plano-chip { display: inline-flex; align-items: center; gap: 3px; font: 700 11px/1 var(--f-mono); padding: 2px 7px; border-radius: 999px; border: 1px dashed var(--c-neutro); color: var(--c-neutro); background: color-mix(in srgb, var(--c-neutro) 8%, transparent); white-space: nowrap; }
 /* v10.16 🗓 MÊS e 🗺 ANO (o caderno: Monthly Log e Future Log) */
 .dia-seg { flex-wrap: wrap; }
 .cal-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 10px; align-items: start; }
@@ -2766,7 +2774,7 @@ body:has(.overlay) #vila-bark { display: none; } /* v10.13: o balão da vila nã
 .cal-p[data-color="green"] { border-left-color: var(--c-ok); }
 .cal-p[data-color="purple"] { border-left-color: var(--c-espera); }
 .cal-p.blk { font-weight: 700; }
-.cal-p.plano { border: 1px dashed var(--c-ok); border-left: 3px solid var(--c-ok); background: color-mix(in srgb, var(--c-ok) 8%, var(--panel)); }
+.cal-p.plano { border: 1px dashed var(--c-neutro); border-left: 3px solid var(--c-neutro); background: color-mix(in srgb, var(--c-neutro) 8%, var(--panel)); }
 .cal-p[data-podre] { background: color-mix(in srgb, var(--c-urg) 10%, var(--panel)); }
 .cal-p.picked { box-shadow: 0 0 0 2px var(--c-acao); }
 .cal-p.short { font-size: 10.5px; padding: 2px 5px; }
@@ -2807,7 +2815,7 @@ img.ag-primo { width: 84px; height: auto; flex: none; }
 .ag-h { font: 700 20px/1.25 var(--f-mono); margin: 0 0 4px; }
 .ag-prox { padding: 8px 12px; border-radius: var(--rad, 12px); background: color-mix(in srgb, var(--c-calma) 12%, var(--panel)); border: 1px solid color-mix(in srgb, var(--c-calma) 40%, transparent); font-size: 14px; }
 .ag-sec { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: var(--rad, 12px); background: var(--panel); border: 1px solid var(--line); }
-.ag-sec.plano { border-style: dashed; border-color: var(--c-ok); background: color-mix(in srgb, var(--c-ok) 7%, var(--panel)); }
+.ag-sec.plano { border-style: dashed; border-color: var(--c-neutro); background: color-mix(in srgb, var(--c-neutro) 7%, var(--panel)); }
 .ag-s { font: 700 12px/1 var(--f-mono); letter-spacing: .06em; margin: 0 0 4px; color: var(--muted); }
 .ag-row { display: flex; align-items: flex-start; gap: 10px; }
 .ag-ck { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--c-calma); background: var(--panel); cursor: var(--cur-hand, pointer); margin-top: 2px; }
@@ -3149,7 +3157,7 @@ img.ag-primo { width: 84px; height: auto; flex: none; }
 
 /* v10.24 (pedido do dono: "por que o CARRO está circulado de branco?"): bloco sem cor gravava data-color="undefined" e a borda virava a cor da tinta
    (clara à noite). Agora: 🌱 PLANO = verde tracejado; sem prazo = cinza neutro */
-.block[data-color="plano"] { --bc: var(--c-ok); } .block[data-color="none"] { --bc: var(--c-neutro); }
+.block[data-color="plano"] { --bc: var(--c-neutro); } .block[data-color="none"] { --bc: var(--c-neutro); }
 article.block[data-color="plano"] { border-style: dashed !important; }
 /* v10.24 🔀 REVISAR (REVISAR + MUDANÇA DE PLANOS numa janela só) */
 .planos .pc-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -3164,20 +3172,16 @@ article.block[data-color="plano"] { border-style: dashed !important; }
 @media (min-width: 700px) { .mform .macts > .btn { flex: 0 0 auto; } }
 .mform .swatches { align-items: center; } /* v10.24: as bolinhas AGUARDANDO/PARADO não esticam no celular */
 
-/* ───────── v10.24 📍 FIXAR: ALFINETE FINCADO no post-it (no lugar da fita) ───────── */
-.mitem > .alfinete { position: absolute; top: -13px; left: 14px; z-index: 4; width: 28px; height: 30px; padding: 0; border: 0; background: none; cursor: var(--cur-hand, pointer); }
-.alfinete i, .mini-alf { position: relative; display: block; }
-.alfinete i { width: 16px; height: 16px; margin: 0 auto; border-radius: 50%;
-  background: radial-gradient(circle at 34% 30%, #f3b0a2 0 18%, #c9483a 42%, #8a2a22 100%);
-  box-shadow: 0 2px 0 rgba(46, 36, 48, .35), 2px 4px 5px rgba(78, 52, 96, .28); }
-.alfinete i::after { content: ''; position: absolute; left: 7px; top: 13px; width: 2px; height: 12px; border-radius: 1px; background: linear-gradient(90deg, #8f8a86, #e4e0da 45%, #7a7570); rotate: 18deg; transform-origin: top center; z-index: -1; }
-.alfinete::after { content: ''; position: absolute; left: 50%; top: 27px; width: 8px; height: 3px; margin-left: -2px; border-radius: 50%; background: rgba(46, 36, 48, .25); filter: blur(1px); } /* o furinho no papel */
-.alfinete:hover i { scale: 1.08; }
-.mitem:has(> .alfinete) > article.block { box-shadow: 0 0 0 1px color-mix(in srgb, #c9483a 30%, transparent), 3px 4px 0 var(--shadow, rgba(78, 52, 96, .24)); }
-.mini-alf { width: 11px; height: 11px; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #f3b0a2 0 18%, #c9483a 45%, #8a2a22 100%); }
-.mini-alf::after { content: ''; position: absolute; left: 5px; top: 9px; width: 1.5px; height: 7px; background: #8f8a86; rotate: 18deg; transform-origin: top; }
-.fixar-btn:not(.on) .mini-alf { filter: grayscale(.9) opacity(.55); }
-.mcols.fixos { margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px dashed color-mix(in srgb, var(--ink) 22%, transparent); }
+/* ───────── 📍 FIXAR: ALFINETE (v10.24; v11 = bolinha em cima da fita) ───────── */
+/* v11 ALFINETE (pedido do dono): bolinha pequena logo ACIMA da fita (a fita nunca some); apagadinha = solto, vermelha fincada na fita = fixado */
+.mitem > .alfinete { position: absolute; top: -24px; left: 50%; z-index: 4; width: 22px; height: 22px; margin-left: -11px; padding: 0; border: 0; background: none; cursor: var(--cur-hand, pointer); }
+.mitem:nth-child(3n+2) > .alfinete { left: 40%; } .mitem:nth-child(3n) > .alfinete { left: 58%; }
+.alfinete i { position: relative; display: block; width: 10px; height: 10px; margin: 6px auto 0; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #e8e2da 0 18%, #b9b1a8 50%, #8f8780 100%); opacity: .55; transition: opacity .15s, scale .15s; }
+.alfinete:hover i, .alfinete:focus-visible i { opacity: .95; scale: 1.15; }
+.alfinete.on i { width: 15px; height: 15px; margin-top: 3px; opacity: 1; background: radial-gradient(circle at 34% 30%, #f3b0a2 0 18%, #c9483a 45%, #8a2a22 100%); box-shadow: 0 1px 2px rgba(46, 36, 48, .35); }
+.alfinete.on i::after { content: ''; position: absolute; left: 6.5px; top: 12px; width: 2px; height: 11px; border-radius: 1px; background: linear-gradient(90deg, #8f8a86, #e4e0da 45%, #7a7570); rotate: 14deg; transform-origin: top; }
+.mitem:has(> .alfinete.on) > article.block { box-shadow: 0 0 0 1px color-mix(in srgb, #c9483a 30%, transparent), 3px 4px 0 var(--shadow, rgba(78, 52, 96, .24)); }
+@media (pointer: coarse) { .mitem > .alfinete { top: -36px; width: 30px; height: 30px; margin-left: -15px; } .alfinete i { margin-top: 10px; } .alfinete.on i { margin-top: 7px; } }
 
 /* ───────── v10.24 📒 CADERNETA: capa de couro com elástico e pesponto; abre como um banner ───────── */
 .caderneta { margin: 0 0 14px; }
@@ -3221,5 +3225,39 @@ li.task.sel-on.sel-pop { animation-timing-function: cubic-bezier(.2, .8, .3, 1);
 @keyframes popcheck { 50% { transform: scale(1.1); } }
 @keyframes sprite-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .task { padding-top: 7px; padding-bottom: 7px; line-height: 1.45; }
-.mcols, .mcol { gap: 18px; }
+.mcols, .mcol { gap: 24px; } /* v11: cabe a bolinha do alfinete em cima da fita */
+@media (pointer: coarse) { .mcols, .mcol { gap: 30px; } }
 @media (max-width: 860px) { .task { min-height: 40px; } .task .txt { font-size: 15px; } }
+
+/* ═════════════ v11 (bloco APP de 13/12) ═════════════ */
+/* SUB-ABAS (pedido do dono: juntar SOBREVIVÊNCIA na AGENDA e ARQUIVO no LIVRO): duas divisórias de fichário no topo da aba */
+.subtabs { display: flex; gap: 6px; margin: 0 0 14px; border-bottom: 2px solid color-mix(in srgb, var(--ink) 30%, transparent); padding: 0 4px; }
+.subtabs a { display: inline-flex; align-items: center; gap: 7px; padding: 9px 16px 8px; margin-bottom: -2px; border: 2px solid color-mix(in srgb, var(--ink) 30%, transparent); border-bottom: 0; border-radius: var(--rad) var(--rad) 0 0;
+  background: color-mix(in srgb, var(--panel) 70%, var(--bg)); color: var(--muted); text-decoration: none; font: 700 12px/1 var(--f-mono); letter-spacing: .04em; cursor: var(--cur-hand, pointer); transition: background .15s, color .15s; }
+.subtabs a:hover { color: var(--ink); background: var(--panel); }
+.subtabs a.on { background: var(--panel); color: var(--ink); border-color: color-mix(in srgb, var(--ink) 45%, transparent); box-shadow: inset 0 3px 0 var(--c-premio); }
+@media (max-width: 860px) { .subtabs a { flex: 1 1 0; justify-content: center; padding: 11px 6px 10px; font-size: 11.5px; } }
+/* FONTE (v11): Pixelify Sans nos títulos; NÚMEROS em Roboto Mono negrito (o "5" da Pixelify parece um "S" pequeno: XP 521 lia "S21") */
+.num, .lv b, .coin b, .stat b, .tiles .stat b, .tl td.n, .float-xp, .levelup .big, .daystrip .day .n, .arq-daycard .ad-n, #combo-pill b, .alb-sum b, .nt-p > b, .vitrine .nt-big > b, #selbar .sel-n {
+  font-family: var(--f-mono); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+/* ARQUIVO = ARQUIVO DE ESCRITÓRIO (pedido do dono): cada dia é uma PASTA de papel pardo com a orelha da data em cima e a folha das tarefas dentro.
+   Cores tiradas do papel que o ARQUIVO já usava (#f1dfb4 e #8a6a3a); recolhida, a pasta fica fechada (só a orelha e a borda) */
+.arq-daycard { --kraft: color-mix(in srgb, #f1dfb4 72%, #8a6a3a); position: relative; display: block; overflow: visible; margin-top: 30px; padding: 10px 12px 12px; border: 2px solid var(--edge); border-radius: 4px 12px 12px 12px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--kraft) 88%, #fffaf1) 0 3px, var(--kraft) 3px) !important; box-shadow: 3px 4px 0 var(--shadow); }
+:root[data-mode="night"] .arq-daycard { --kraft: color-mix(in srgb, #8a6a3a 55%, var(--panel)); }
+.arq-daycard .arq-day { position: absolute; left: -2px; bottom: 100%; flex-direction: row; align-items: center; gap: 10px; min-width: 210px; max-width: calc(100% - 40px); padding: 6px 14px 4px; border: 2px solid var(--edge); border-bottom: 0; border-radius: 10px 14px 0 0;
+  background: var(--kraft) !important; background-image: none !important; font: inherit; }
+.arq-daycard .ad-n { font-size: 20px; line-height: 1; color: var(--ink); }
+.arq-daycard .ad-m { font: 700 10px/1.25 var(--f-mono); color: var(--muted); }
+.arq-daycard .ad-s { margin-left: auto; font-size: 11px; line-height: 1.25; text-align: right; }
+.arq-daycard .ad-s br { display: none; } .arq-daycard .ad-s .gold { margin-left: 6px; }
+.arq-daycard > .list { margin: 0; padding: 6px 14px 8px; border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); border-radius: 3px; background-color: var(--panel);
+  background-image: repeating-linear-gradient(transparent 0 31px, color-mix(in srgb, var(--c-calma) 16%, transparent) 31px 32px); box-shadow: 0 2px 0 color-mix(in srgb, var(--ink) 10%, transparent); rotate: -.25deg; }
+.arq-daycard:nth-child(even) > .list { rotate: .3deg; }
+.arq-daycard.shut { padding: 0; height: 16px; } .arq-daycard.shut .arq-day { opacity: 1; }
+@media (max-width: 600px) { .arq-daycard .arq-day { min-width: 0; right: 30px; max-width: none; } .arq-daycard .ad-s { font-size: 10.5px; } }
+/* O PRIMO SUGERE: uma linha por tarefa com o dia proposto; no celular os botões vão pra baixo */
+.sug-row { align-items: center; gap: 8px; }
+.sug-row .lt small b { color: var(--c-calma); }
+.sug-acts { gap: 6px; flex-wrap: nowrap; }
+@media (max-width: 600px) { .li.sug-row { grid-template-columns: 1fr; } .sug-acts { justify-content: flex-end; } }

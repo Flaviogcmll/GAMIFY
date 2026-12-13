@@ -254,17 +254,23 @@ export function setWeekBoss(id, ws = weekStart(today())) {
 /** v10.19 MURAL (PC): posição livre dos post-its. list = [{ id, x (fração da largura), y (px), z }] */
 export function setBlockPos(list) {
   return commit(['quests'], () => {
-    for (const p of list || []) { const b = B(p.id); if (!b) continue; b.pos = { x: Math.round(Math.max(0, Math.min(1, +p.x || 0)) * 1e4) / 1e4, y: Math.max(0, Math.round(+p.y || 0)) }; if (p.z) b.z = p.z; }
+    for (const p of list || []) { const b = B(p.id); if (!b) continue; b.pos = { x: Math.round(Math.max(0, Math.min(1, +p.x || 0)) * 1e4) / 1e4, y: Math.max(0, Math.round(+p.y || 0)) }; if (p.h > 0) b.pos.h = Math.round(p.h); /* v11: a altura na hora de gravar (os de baixo acompanham quando ele abre) */ if (p.z) b.z = p.z; }
   }, { label: 'mover post-it' });
 }
-/** ▦ ARRUMAR: os post-its desta janela voltam pras colunas */
+/** ▦ ARRUMAR: os post-its desta janela voltam pras colunas.
+ *  v11 (bug do dono: "deixa todos do lado direito"): a coluna antiga (b.col) prendia todos num lado; agora a ordem segue o mural
+ *  (de cima pra baixo, da esquerda pra direita) e as colunas se alternam de novo */
 export function clearBlockPos(ids) {
-  return commit(['quests'], () => { for (const id of ids || []) { const b = B(id); if (b) { delete b.pos; delete b.z; } } return { msg: '▦ Post-its arrumados em colunas. ↩ desfaz.' }; });
+  return commit(['quests'], () => {
+    const bs = (ids || []).map(B).filter(Boolean), ords = bs.map((b) => b.ord || 0).sort((a, z) => a - z);
+    bs.sort((a, z) => (a.pos?.y ?? 1e9) - (z.pos?.y ?? 1e9) || (a.pos?.x ?? 0) - (z.pos?.x ?? 0)).forEach((b, i) => { b.ord = ords[i]; delete b.pos; delete b.z; delete b.col; });
+    return { msg: '▦ Post-its arrumados em colunas. ↩ desfaz.' };
+  });
 }
-/** v10.24 📍 FIXAR (pedido do dono): o bloco fixado fica no começo da janela, mesmo com ≡ ORDENAR, e não sai do lugar (alfinete no lugar da fita) */
+/** v11 📍 FIXAR (pedido do dono): o bloco fixado fica no lugar em que estava, mesmo com ≡ ORDENAR; continua arrastável pela fita */
 export function toggleFixo(id) {
   const b = B(id); if (!b) return;
-  return commit(['quests'], () => { if (b.fixo) delete b.fixo; else { b.fixo = true; delete b.pos; delete b.z; } return { msg: b.fixo ? '📍 Fixado no começo da janela.' : 'Alfinete tirado: o bloco volta a andar.' }; }, { label: 'fixar bloco' });
+  return commit(['quests'], () => { if (b.fixo) delete b.fixo; else b.fixo = true; return { msg: b.fixo ? '📍 Fixado neste lugar (mesmo ordenando).' : 'Alfinete tirado: o bloco volta a andar.' }; }, { label: 'fixar bloco' });
 }
 // v10.24 📒 CADERNETAS (pedido do dono): agrupam blocos de um tema dentro de uma janela das MISSÕES e recolhem como um banner.
 // Moram em S.quests.cadernetas = [{ id, name, win }] (win = a chave da janela: 'bd', 'tr'… ou 'w:<id>'); o bloco guarda b.cad = id.

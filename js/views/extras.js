@@ -138,7 +138,7 @@ export function viewConquistas(ui) {
     ${strip}${alb}${body}`;
 }
 
-// ───────────── PERKS AND RULES (tutorial + regras + ajustes) ─────────────
+// ───────────── LIVRO (tutorial + regras + ajustes) ─────────────
 // v10.24 (pedido do dono: "simplificar ao máximo os tutoriais"): a legenda e a referência antiga viraram UMA cola curta
 const COLA = () => [
   ['☐', 'conclui · toque no texto abre'],

@@ -54,10 +54,13 @@ function sortBlocks(list, mode, td = today()) {
 // v9.2 (resposta do dono, 11): 3 colunas sempre; os blocos ficaram maiores na VERTICAL (linhas mais altas e letra um pouco maior, no CSS)
 const NCOL = () => 2; // v10 (pedido do dono): 2 colunas, 3 ficava apertado pra ler
 const colOf = (b, i, n = NCOL(), solto) => (!solto && Number.isInteger(b?.col) && b.col >= 0 ? b.col % n : i % n);
-/** v10.22 (pedido do dono): o post-it se arrasta pela FITA ADESIVA de cima (no lugar do ⠿) */
-const fita = (b) => (!b ? '' : b.fixo ? alfinete(b) : `<span class="fita" data-handle="block" data-id="${b.id}" title="Segure a fita e arraste o post-it" aria-label="Arrastar o bloco"></span>`);
-/** v10.24 📍 FIXAR (pedido do dono: "o ícone é um alfinete fincado em cima do adesivo"): bloco fixado não tem fita, tem alfinete; tocar solta */
-const alfinete = (b) => `<button type="button" class="alfinete" data-act="fixar" data-id="${b.id}" title="Fixado no começo da janela (toque no alfinete pra soltar)" aria-label="Soltar o alfinete"><i></i></button>`;
+/** v10.22 (pedido do dono): o post-it se arrasta pela FITA ADESIVA de cima (no lugar do ⠿).
+ *  v11 (pedido do dono): a fita NUNCA some; o ALFINETE é uma bolinha logo acima dela (apagadinha = solto; vermelha fincada = fixado) */
+const fita = (b, boss) => (!b ? '' : `<span class="fita" data-handle="block" data-id="${b.id}" title="Segure a fita e arraste o post-it" aria-label="Arrastar o bloco"></span>${boss || b.st === 'done' ? '' : alfinete(b)}`);
+/** v11 📍 FIXAR: o bloco fixado fica no LUGAR em que estava (mesmo com ≡ ORDENAR) e continua arrastável pela fita */
+const alfinete = (b) => `<button type="button" class="alfinete ${b.fixo ? 'on' : ''}" data-act="fixar" data-id="${b.id}" title="${b.fixo ? 'Fixado com alfinete: fica neste lugar mesmo ordenando (toque pra soltar)' : 'Fixar com alfinete: o post-it fica neste lugar mesmo ordenando'}" aria-label="${b.fixo ? 'Soltar o alfinete' : 'Fixar com alfinete'}"><i></i></button>`;
+/** v11: ordenado (≡), os fixados ficam no lugar deles e só os soltos se reordenam nas outras vagas */
+const pinSort = (orig, sorted) => { const pins = new Set(orig.filter((b) => b.fixo)); if (!pins.size) return sorted; const rest = sorted.filter((b) => !pins.has(b)); return orig.map((b) => (pins.has(b) ? b : rest.shift())); };
 const cols3 = (items, blocks = [], ordenado = false) => {
   const n = NCOL(), cs = Array.from({ length: n }, () => []);
   // v10.24: ordenado (≡) ignora a coluna guardada, mas a FITA continua (antes sumia: o dono achou que ela não existia no PC)
@@ -67,11 +70,8 @@ const cols3 = (items, blocks = [], ordenado = false) => {
 /** v10.19 MURAL (pedido do dono): no PC, se algum bloco desta janela já tem lugar (b.pos), os post-its ficam soltos (mural.js posiciona);
  *  senão, as colunas de sempre (o 1º arrasto do ⠿ congela as colunas e vira mural). Ordenado (≡) sempre usa colunas. */
 function board(htmls, blocks, key, qs) {
-  // v10.24: os FIXADOS (alfinete) moram numa faixa própria no começo, fora do mural e fora do ≡ ORDENAR
-  const fx = blocks.map((b, i) => (b?.fixo ? i : -1)).filter((i) => i >= 0).sort((a, z) => (blocks[a].ord || 0) - (blocks[z].ord || 0));
-  if (fx.length) { const keep = (i) => !fx.includes(i); return `<div class="mcols fixos">${cols3(fx.map((i) => htmls[i]), fx.map((i) => blocks[i]), true)}</div>${fx.length < blocks.length ? board(htmls.filter((h, i) => keep(i)), blocks.filter((b, i) => keep(i)), key, qs) : ''}`; }
   if (!(muralPc() && !qs && blocks.some((b) => b?.pos))) return `<div class="mcols" data-mural-key="${key}">${cols3(htmls, blocks, !!qs)}</div>`;
-  return `<div class="mural" data-mural-key="${key}">${htmls.map((h, i) => { const b = blocks[i], p = b?.pos; return `<div class="mitem mcol" ${b ? `data-bid="${b.id}"` : ''} ${p ? `data-x="${p.x}" data-y="${p.y}"` : ''} style="z-index:${b?.z || 1}">${fita(b)}${h}</div>`; }).join('')}</div>`;
+  return `<div class="mural" data-mural-key="${key}">${htmls.map((h, i) => { const b = blocks[i], p = b?.pos; return `<div class="mitem mcol" ${b ? `data-bid="${b.id}"` : ''} ${p ? `data-x="${p.x}" data-y="${p.y}"${p.h ? ` data-h="${p.h}"` : ''}` : ''} style="z-index:${b?.z || 1}">${fita(b)}${h}</div>`; }).join('')}</div>`;
 }
 /** ▦ ARRUMAR: aparece no PC quando os post-its estão soltos; volta tudo pras colunas */
 const muralArrumar = (blocks) => (muralPc() && blocks.some((b) => b?.pos) ? `<button class="btn sm" data-act="mural-arrumar" data-ids="${blocks.filter((b) => b?.pos).map((b) => b.id).join(',')}" title="Os post-its soltos voltam pras colunas (dá pra desfazer no ↩)">▦ ARRUMAR</button>` : '');
@@ -125,7 +125,7 @@ function blockCard(b, ui, opts = {}) {
   return `<article class="block ${closed ? 'closed' : ''} ${boss ? 'boss-b' : ''} ${paused ? 'paused' : ''} ${shut ? 'collapsed' : ''} ${rev ? 'reviewed' : ''}" data-color="${b.st === 'wait' ? 'purple' : boss ? 'red' : b.color === 'black' ? 'black' : b.plano ? 'plano' : b.color || 'none'}" data-drop-block="${b.id}">
     <div class="bh"><div class="stripe"></div>
       <button class="icon-btn bchev" data-act="collapse" data-k="b:${b.id}" aria-label="Recolher bloco"><span class="chev">${shut ? '▸' : '▾'}</span></button><div class="bt" data-act="${boss ? 'edit-boss' : 'edit-block'}" data-id="${boss ? boss.id : b.id}">${head}</div>
-      <div class="bbtns">${boss ? `<button class="icon-btn" data-act="boss-toggle" data-id="${boss.id}" aria-label="${bdone ? 'Reabrir' : 'Resolver'} boss" title="${bdone ? 'Reabrir' : 'Resolver na hora'}">${bdone ? '↺' : '⚔'}</button>` : ''}${!closed && open.length ? `<button class="icon-btn done-all" data-act="done-all" data-id="${b.id}" title="Concluir todas as tarefas deste bloco" aria-label="Concluir tudo">✓</button>` : ''}${!closed && !boss ? `<button class="icon-btn cancel-all" data-act="cancel-block" data-id="${b.id}" title="Cancelar o bloco inteiro (sem XP; dá pra desfazer)" aria-label="Cancelar bloco">✕</button>` : ''}<button class="icon-btn" data-act="sort" data-block="${b.id}" title="Organizar por data">⇅</button>${boss ? '' : `<button class="icon-btn fixar-btn ${b.fixo ? 'on' : ''}" data-act="fixar" data-id="${b.id}" title="${b.fixo ? 'Tirar o alfinete (volta a andar com o ≡ ORDENAR)' : 'Fixar com alfinete no começo da janela (não sai do lugar, nem com o ≡ ORDENAR)'}" aria-label="Fixar bloco"><i class="mini-alf"></i></button>`}<button class="icon-btn ${pinned.includes(b.id) ? 'on' : ''}" data-act="pin-block" data-id="${b.id}" title="${pinned.includes(b.id) ? 'Tirar o post-it da tela' : 'Virar post-it na tela (fica sempre à mão, em qualquer aba)'}" aria-label="Post-it na tela">🗒</button></div>
+      <div class="bbtns">${boss ? `<button class="icon-btn" data-act="boss-toggle" data-id="${boss.id}" aria-label="${bdone ? 'Reabrir' : 'Resolver'} boss" title="${bdone ? 'Reabrir' : 'Resolver na hora'}">${bdone ? '↺' : '⚔'}</button>` : ''}${!closed && open.length ? `<button class="icon-btn done-all" data-act="done-all" data-id="${b.id}" title="Concluir todas as tarefas deste bloco" aria-label="Concluir tudo">✓</button>` : ''}${!closed && !boss ? `<button class="icon-btn cancel-all" data-act="cancel-block" data-id="${b.id}" title="Cancelar o bloco inteiro (sem XP; dá pra desfazer)" aria-label="Cancelar bloco">✕</button>` : ''}<button class="icon-btn" data-act="sort" data-block="${b.id}" title="Organizar por data">⇅</button><button class="icon-btn ${pinned.includes(b.id) ? 'on' : ''}" data-act="pin-block" data-id="${b.id}" title="${pinned.includes(b.id) ? 'Tirar o post-it da tela' : 'Virar post-it na tela (fica sempre à mão, em qualquer aba)'}" aria-label="Post-it na tela">🗒</button></div>
     </div>
     ${shut && !closed ? addLine('shut-add') : ''}
     <div class="bbody">${closed || shut ? '' : addLine('')}
@@ -152,7 +152,7 @@ function cadsHtml(key, active, ui) {
 /** `g` = tipo-base (bd, tr, cap, gs). `win` = janela criada pelo dono (só os blocos guardados nela) */
 function group(g, ui, win = null) {
   const blocks = R.tabBlocks(S, win ? 'w:' + win.id : g).sort(sortOrd);
-  const qs = qsortOf(ui, win ? 'w:' + win.id : g), active = sortBlocks(blocks.filter(stalledOff(ui)), qs); // v7.7: ordenado = em sequência nas 3 colunas (a coluna guardada vale sem ordenar)
+  const qs = qsortOf(ui, win ? 'w:' + win.id : g), active = pinSort(blocks.filter(stalledOff(ui)), sortBlocks(blocks.filter(stalledOff(ui)), qs)); // v7.7: ordenado = em sequência nas 3 colunas (a coluna guardada vale sem ordenar)
   // v9.5 (pedido do dono): toda janela tem no topo a linha de escrever (pergunta o dia e o bloco), o ORGANIZAR e o 🔥 das urgentes
   const cads = A.cadernetas(win ? 'w:' + win.id : g), cadIds = new Set(cads.map((c) => c.id)), solto = active.filter((b) => !cadIds.has(b.cad));
   const key = win ? 'w:' + win.id : g, urg = S.quests.tasks.filter((t) => t.block && R.isOpen(t) && t.st !== 'wait' && t.color === 'red' && R.catOf(S, t) === key).length;
@@ -275,7 +275,7 @@ export function viewQuests(ui) {
 
 function chapterDue() {
   const ch = S.core.chapter || {}, td = today();
-  return ch.until && ch.until < td ? `<div class="banner info" style="margin-bottom:12px">📖 O capítulo <b>${esc(ch.title)}</b> venceu em ${fmtDM(ch.until)}. Em <a href="#regras">PERKS AND RULES</a> troque o número, o título, a missão e a data pra começar o próximo (a carta do capítulo é guardada).</div>` : '';
+  return ch.until && ch.until < td ? `<div class="banner info" style="margin-bottom:12px">📖 O capítulo <b>${esc(ch.title)}</b> venceu em ${fmtDM(ch.until)}. Em <a href="#regras">LIVRO</a> troque o número, o título, a missão e a data pra começar o próximo (a carta do capítulo é guardada).</div>` : '';
 }
 // v9.0 (pedido do dono): o FOCO AGORA saiu (confundia: o que fazer está na FILA DE PRAZOS e no FILTRO). As dicas do relógio do corpo viraram fala do PRIMO (primo.js → primoTip).
 /** v6 MEMENTO MORI: tocar de novo na janela aberta recolhe tudo e mostra o tempo passando (lembra de parar de procrastinar) */

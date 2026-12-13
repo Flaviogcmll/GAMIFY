@@ -1,8 +1,7 @@
 // A voz do PRIMO (letra por letra, bipinho de RPG ou voz do aparelho) e a AMIZADE com ele.
 // (veio do v35.js na faxina técnica)
-import * as R from './rules.js';
 import { S } from './store.js';
-import { blip } from './audio.js';
+import { oinc } from './audio.js';
 
 const ls = {
   get: (k, d = null) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
@@ -12,7 +11,7 @@ const ls = {
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ───────────────────────── VOZ DO PRIMO ─────────────────────────
-// blip = vozinha de bichinho (um bip por letra) · fala = voz de verdade do aparelho (pt-BR) · mudo
+// blip = roinc de porquinho 8-bit (v11; antes eram bipes de RPG; a chave 'blip' continua) · fala = voz de verdade do aparelho (pt-BR) · mudo
 export const voiceMode = () => ls.get('gamify-ui:voice', 'blip');
 export const setVoice = (m) => ls.set('gamify-ui:voice', m);
 function speakReal(text) {
@@ -39,12 +38,11 @@ export function say(el, text, { voice = true } = {}) {
   let i = 0;
   el.textContent = '';
   el.classList.add('typing');
-  const base = 210 + (R.companion(S).tier || 0) * 6;
   el._typer = setInterval(() => {
     i += 1;
     el.textContent = text.slice(0, i);
     const ch = text[i - 1];
-    if (mode === 'blip' && i % 2 === 1 && /[a-zà-ú]/i.test(ch || '')) blip(ch, base);
+    if (mode === 'blip' && i % 4 === 1 && /\p{L}/u.test(ch || '')) oinc(ch); // v11: um roinc a cada sílaba, mais ou menos
     if (i >= text.length || !el.isConnected) { clearInterval(el._typer); el.classList.remove('typing'); el.textContent = text; }
   }, 26);
 }

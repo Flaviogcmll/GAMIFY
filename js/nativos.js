@@ -216,7 +216,7 @@ function lista(el, nat) {
   el.innerHTML = `${longa ? '<input class="inp gx-q" type="search" placeholder="buscar…" aria-label="Buscar na lista" autocomplete="off">' : ''}<div class="gx-opts"></div>`;
   const box = el.querySelector('.gx-opts');
   for (const o of opts) {
-    if (o.tagName === 'OPTGROUP') { const h = document.createElement('div'); h.className = 'gx-grp'; h.textContent = plain(o.label); box.append(h); continue; }
+    if (o.tagName === 'OPTGROUP') { const h = document.createElement('div'); h.className = 'gx-grp'; h.textContent = o.label; box.append(h); continue; }
     if (o.hidden) continue;
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'gx-o' + (o.selected ? ' on' : ''); b.disabled = o.disabled;
@@ -260,7 +260,7 @@ function cal(el, nat, ym) {
     cells += `<button type="button" class="gx-d${d.slice(0, 7) !== ym ? ' fora' : ''}${d === td ? ' hoje' : ''}${d === nat.value ? ' on' : ''}${d < td ? ' passou' : ''}${fer ? ' fer' : ''}" data-v="${d}"${okDia(nat, d) ? '' : ' disabled'}${tip ? ` data-tip="${tip}"` : ''}>${+d.slice(8)}${c ? `<i class="gx-c" data-tone="${c.tom}"></i>` : ''}</button>`;
   }
   el.dataset.min = 268;
-  el.innerHTML = `<header class="gx-h"><button type="button" class="gx-nav" data-m="${prevM}" aria-label="Mês anterior">◄</button><b>${plain(R.MESES_LONGO[m - 1])} ${y}</b><button type="button" class="gx-nav" data-m="${nextM}" aria-label="Próximo mês">►</button></header>
+  el.innerHTML = `<header class="gx-h"><button type="button" class="gx-nav" data-m="${prevM}" aria-label="Mês anterior">◄</button><b>${R.MESES_LONGO[m - 1]} ${y}</b><button type="button" class="gx-nav" data-m="${nextM}" aria-label="Próximo mês">►</button></header>
     <div class="gx-atalhos">${atalhos.map(([t, d]) => `<button type="button" class="gx-a${d === nat.value ? ' on' : ''}" data-v="${d}"${okDia(nat, d) ? '' : ' disabled'}>${t}</button>`).join('')}${nat.required ? '' : '<button type="button" class="gx-a gx-limpa" data-v="">SEM DATA</button>'}</div>
     <div class="gx-sem">${['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((x) => `<span>${x}</span>`).join('')}</div>
     <div class="gx-grade">${cells}</div>

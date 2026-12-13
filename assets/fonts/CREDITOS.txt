@@ -1,0 +1,5 @@
+Pixelify Sans
+Copyright 2021 The Pixelify Sans Project Authors (https://github.com/eifetx/Pixelify-Sans)
+Licença: SIL Open Font License 1.1 (texto completo em OFL.txt, nesta pasta).
+Arquivos: pixelify-sans-latin.woff2 e pixelify-sans-latin-ext.woff2 (subconjuntos latino e latino estendido, sem modificação, do Google Fonts).
+Uso no GAMIFY: títulos e números (v11).

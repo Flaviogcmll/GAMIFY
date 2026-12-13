@@ -28,7 +28,7 @@ function one(id, i) {
   el.classList.toggle('min', min);
   el.style.setProperty('--pi', i);
   el.innerHTML = `<header class="pi-h" title="Arraste por aqui"><b>📌 ${esc(b.title.replace(/\s*\(\d+\s*XP\)/i, ''))}</b><span class="meta">${items.length}</span>
-      <button class="icon-btn" data-pi="min" aria-label="${min ? 'Abrir' : 'Recolher'} post-it" title="${min ? 'Abrir' : 'Recolher'}">${min ? '▴' : '▾'}</button><button class="icon-btn" data-act="pin-block" data-id="${b.id}" aria-label="Guardar post-it" title="Guardar (tirar da tela)">×</button></header>
+      <button class="icon-btn" data-act="jump-block" data-id="${b.id}" aria-label="Ir até o bloco" title="📍 Ir até o bloco nas MISSÕES">📍</button><button class="icon-btn" data-pi="min" aria-label="${min ? 'Abrir' : 'Recolher'} post-it" title="${min ? 'Abrir' : 'Recolher'}">${min ? '▴' : '▾'}</button><button class="icon-btn" data-act="pin-block" data-id="${b.id}" aria-label="Guardar post-it" title="Guardar (tirar da tela)">×</button></header>
     ${min ? '' : `<ul class="tasks">${items.map((t) => taskRow(t)).join('') || '<div class="empty">vazio: anote abaixo.</div>'}</ul>`}
     <form class="addline" data-form="add-task" data-block="${b.id}" autocomplete="off"><input class="inp" name="text" placeholder="+ anotar aqui (Enter)" aria-label="Anotar no post-it"></form>`; // v8.3: dá pra anotar mesmo recolhido
   // v8.3: o post-it fica preso pela parte de BAIXO (left + bottom): abrir, recolher ou ganhar tarefa faz ele crescer pra cima,

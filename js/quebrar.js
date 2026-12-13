@@ -4,7 +4,7 @@
 //      como fichinhas: tocar = "essa é um marco" (ele faz muito bloco com subtarefa, então aproveita o que já existe).
 //   3. O 1º PASSO do 1º marco, com DIA e HORA (intenção de implementação), e até mais 2 passos.
 // Ao salvar (A.breakGoal, um ↩ desfaz tudo), o 1º marco já nasce com um passo feito ("quebrar a meta"): começar com um pedaço andado.
-// Funciona em qualquer bloco e nos BOSSES (o boss mora num bloco). Método completo: PERKS → 📚 CIÊNCIA.
+// Funciona em qualquer bloco e nos BOSSES (o boss mora num bloco). Método completo: LIVRO → 📚 CIÊNCIA.
 import { S } from './store.js';
 import * as R from './rules.js';
 import * as A from './actions.js';
