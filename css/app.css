@@ -3308,3 +3308,31 @@ li.task { font-size: 14.5px; }
 .esp-row .lt small b { color: var(--c-espera, var(--c-calma)); }
 .esp-acts { gap: 6px; flex-wrap: nowrap; align-items: center; }
 @media (max-width: 600px) { .li.esp-row { grid-template-columns: 1fr; } .esp-acts { justify-content: flex-end; flex-wrap: wrap; } }
+
+/* ───── v11.2 (pedido do dono: "a AGENDA encaixar melhor na tela, menos rolar") ───── */
+.ag-fixo .ag-acts { display: inline-flex; gap: 6px; flex-wrap: nowrap; }
+#main[data-route="agenda"] .agenda-main .vit-h { height: 84px !important; min-height: 0 !important; aspect-ratio: auto !important; max-height: none !important; padding: 10px 16px; }
+#main[data-route="agenda"] .agenda-main .vit-host img.elenco { height: 92px; width: auto; }
+.dia-grid.rot-look .dia-h:not(.has) { min-height: 26px; padding-top: 1px; padding-bottom: 1px; }
+.dia-grid.rot-look .dia-h:not(.has) .dia-rot { padding-top: 3px; padding-bottom: 3px; }
+@media (max-width: 700px) {
+  .ag-fixo .dia-nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .ag-fixo .dia-nav::-webkit-scrollbar { display: none; }
+  .ag-fixo .dia-nav > * { flex: 0 0 auto; }
+  #main[data-route="agenda"] .agenda-main .vit-h { height: 62px !important; padding: 8px 12px; }
+  #main[data-route="agenda"] .agenda-main .vit-host img.elenco { height: 68px; }
+  .dia-top { gap: 6px 8px; padding: 6px 8px; }
+  .dia-top .btn { margin-left: 0; }
+  .dia-top .dia-prox { flex: 1 1 100%; order: -1; }
+  .dia-trens img.elenco, .dia-trens img.elenco:nth-child(2n) { height: 52px; }
+  .dia-grid.rot-look .dia-h:not(.has) { min-height: 24px; }
+}
+/* SEMANA: "font: 11px/1.2 inherit" era inválido (o navegador jogava fora e o cartão ficava com letra grande, esticando as horas) */
+.sem-t { font-family: var(--f-mono); font-size: 11px; line-height: 1.2; padding: 2px 5px; }
+.sem-c { min-height: 28px; }
+/* MEU DIA no celular: o ＋ (horas picadas) fica AO LADO do cartão, não numa linha só pra ele; os passos continuam embaixo */
+@media (max-width: 700px) {
+  .dia-fam:not(.cont):not(.solto-f) { display: grid; grid-template-columns: minmax(0, max-content) auto; justify-content: start; align-items: start; }
+  .dia-fam:not(.cont):not(.solto-f) > :not(.dia-t):not(.dia-plus) { grid-column: 1 / -1; justify-self: start; }
+  .dia-fam:not(.cont):not(.solto-f) > .dia-plus { align-self: center; justify-self: start; }
+}

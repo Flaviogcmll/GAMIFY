@@ -170,7 +170,7 @@ export function diaCard(ui, shut = false) {
     .map(({ t, n }, i) => `<button type="button" class="dia-trem-b" data-act="edit-task" data-id="${t.id}" title="${esc(NOMES['trem-' + n])}: ${esc(clean(t.text).replace(/^\s*(↳|>)\s*/, '').slice(0, 60))}${origTip(t)}${t.rs ? ` · adiada ${t.rs}x` : ''}${podreTip(t, td)}">${fig('trem-' + n, (i % 3) + 1, 'dia-trem', '')}</button>`).join('');
   const resumo = [nT[2] && `${nT[2]} TRAPAIADO`, nT[1] && `${nT[1]} CUSTOSO`, nT[0] && `${nT[0]} FEI`].filter(Boolean).join(' · ');
   const nTot = nT[0] + nT[1] + nT[2], hordaH = d === td && nTot >= HORDA_MIN ? `<div class="horda">${fig('primo', 4, 'horda-primo', 'PRIMO', true)}<p class="horda-say">${esc(HORDA_FALA(nTot, nT[2]))}</p><button type="button" class="btn sm pri" data-act="horda">⚔ ENFRENTAR A HORDA</button></div>` : '';
-  const nav = `<!--agnav--><div class="row dia-nav"><button class="btn sm" data-act="ag-dia" data-dir="-1" aria-label="Dia anterior">◄</button><span class="meta dia-n"><b>${dayName(d)}</b> ${fmtDM(d)}</span><button class="btn sm" data-act="ag-dia" data-dir="1" aria-label="Próximo dia">►</button>${ui.agDay ? '<button class="btn sm ghost" data-act="ag-dia" data-dir="0">HOJE</button>' : ''}<span class="grow"></span>${semToggle(false)}<button class="btn sm" data-act="plan-tomorrow">🌙 PLANEJAR AMANHÃ</button><button class="btn sm" data-act="plan-change">🔀 REVISAR</button></div><!--/agnav-->`;
+  const nav = `<!--agnav--><div class="row dia-nav"><button class="btn sm" data-act="ag-dia" data-dir="-1" aria-label="Dia anterior">◄</button><span class="meta dia-n"><b>${dayName(d)}</b> ${fmtDM(d)}</span><button class="btn sm" data-act="ag-dia" data-dir="1" aria-label="Próximo dia">►</button>${ui.agDay ? '<button class="btn sm ghost" data-act="ag-dia" data-dir="0">HOJE</button>' : ''}<span class="grow"></span>${semToggle(false)}</div><!--/agnav-->`;
   // v10: faixa de resumo do dia (feitas, a próxima com hora, o SAPO) + 📸 COMPARTILHAR (PNG pro WhatsApp)
   const feitasD = S.quests.tasks.filter((t) => t.st === 'done' && t.doneAt === d).length, totD = feitasD + timed.length + loose.length + tucked.length;
   const nowHM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
@@ -262,22 +262,31 @@ const toHM = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${Strin
 /** v10.15 D: mudou a hora principal = as horas a mais andam junto (a duração não quebra) */
 const shiftHoras = (hs, from, to) => { const dl = toMin(to) - toMin(from); return [...new Set((hs || []).map((h) => toMin(h) + dl).filter((m) => m >= 0 && m < 1440).map(toHM))].filter((h) => h !== to).sort((a, b) => toMin(a) - toMin(b)); };
 /** v9.1: soltar numa zona: AMANHÃ (o caminho único de remarcar) ou FEITA. key = id da tarefa ou 'r:<id>' do ritual */
+/** v11.2: zona presa embaixo, vinda do DIA: as mesmas regras das zonas do cartão (CANCELAR usa o menuzinho da SEMANA) */
+function zonaDia(key, z) { if (z === 'cancel') agDo(key, 'cancel', null); else dropZone(key, z); }
 async function dropZone(key, z) {
-  picked = null;
+  picked = null; pickedDia = false; agZonas(false);
   const ui = window.__ui || {}, d = addDays(today(), ui.agDay || 0), nx = addDays(d, 1);
   if (key.startsWith('b:')) { blkZone(key.slice(2), d, z, nx); window.__render?.(); return; }
   if (key.startsWith('r:') && z === 'sem') { toast('Ritual não fica sem data: ele repete sozinho. Use → AMANHÃ.'); window.__render?.(); return; }
   if (key.startsWith('r:')) { const id = key.slice(2); if (z === 'feita') { A.ritualDone(id); sfx('ready'); } else { A.planRitual(id, nx); sfx('drop'); toast(`📅 Ritual pro dia ${fmtDM(nx)}.`); } window.__render?.(); return; }
-  if (z === 'feita') { A.setStatus(key, 'done'); window.__render?.(); return; }
+  if (z === 'feita') { window.__soConcluir = Date.now(); A.setStatus(key, 'done'); window.__render?.(); return; }
   if (await viaDias(key, d, z === 'sem' ? null : nx)) { window.__render?.(); return; }
   if (z === 'sem') { if (await setDue(key, '')) toast('⏸ Ficou sem data.'); window.__render?.(); return; }
   await setDue(key, nx); window.__render?.();
 }
+/** v11.2 (pedido do dono: "arrasto pra FEITA e aparece janela em vez de só concluir"): bloco solto em FEITA conclui tudo dele direto
+ *  (um commit só, o ↩ desfaz). Só abre a janela se o bloco não tiver nenhuma tarefa aberta (aí não tem o que concluir por aqui). */
+function blkFeito(id) {
+  const n = S.quests.tasks.filter((t) => t.block === id && R.isOpen(t)).length;
+  if (!n) { ACTS?.['edit-block']?.({ id }); return; }
+  window.__soConcluir = Date.now(); A.doneAll(id); sfx('ready');
+}
 /** v10.13: bloco solto numa zona do MEU DIA. AMANHÃ: se ele veio por ◆ ＋ BLOCO passa o dia; se veio pelo prazo, empurra o prazo do bloco.
- *  FEITA abre o bloco (concluir um bloco inteiro pede confirmação lá). SEM DATA tira do dia (ou do prazo). */
+ *  FEITA conclui o bloco inteiro direto (blkFeito). SEM DATA tira do dia (ou do prazo). */
 function blkZone(id, d, z, nx) {
   const b = S.quests.blocks.find((x) => x.id === id); if (!b) return;
-  if (z === 'feita') { ACTS?.['edit-block']?.({ id }); return; }
+  if (z === 'feita') { blkFeito(id); return; }
   const viaDia = (b.dias || []).includes(d) && !(b.due && (d === today() ? b.due <= d : b.due === d));
   if (viaDia) { let ds = b.dias.filter((x) => x !== d); if (z === 'amanha' && !ds.includes(nx)) ds = [...ds, nx].sort(); A.updateBlock(id, { dias: ds.length ? ds : undefined }); sfx('drop'); toast(z === 'amanha' ? `◆ Bloco pro dia ${fmtDM(nx)}.` : '◆ Bloco saiu deste dia.'); return; }
   A.updateBlock(id, { due: z === 'amanha' ? nx : null }); sfx('drop'); toast(z === 'amanha' ? `◆ Prazo do bloco → ${fmtDM(nx)}.` : '◆ Bloco ficou sem prazo.');
@@ -296,6 +305,7 @@ async function viaDias(id, d, nx) {
 }
 /** encaixa a tarefa (ou o ritual, 'r:<id>') numa hora (ou tira a hora, h = '') */
 function placeAt(id, h, rep = null) {
+  pickedDia = false; agZonas(false); // v11.2
   const at = hhmm(h) || undefined;
   // v10.10: horas a mais (a tarefa CONTINUA ali). rep = a hora a mais que está sendo arrastada (ou 'novo', pelo ⧉)
   if (!id.startsWith('r:') && (id.startsWith('rep:') || rep)) { // v10.18: ritual não entra aqui (o Alt + arrastar de ritual caía aqui e não fazia nada)
@@ -336,7 +346,7 @@ function onClip(e) {
   e.preventDefault(); placeAt(hourOf(t) ? 'rep:' + clip : clip, row.dataset.diaH);
 }
 // arrastar com o mouse (no celular: tocar e depois tocar na hora; o dedo continua rolando a tela normalmente)
-let drag = null;
+let drag = null, pickedDia = false; // pickedDia: a tarefa foi escolhida (toque) no DIA, não na SEMANA/MÊS
 // v9.4 (sugestão 13): no celular, SEGURAR o dedo meio segundo "pega" a tarefa (vibra) e aí dá pra arrastar até a hora ou a zona
 /** o clique que vem logo depois de soltar não pode abrir a tarefa; se ele não vier, a trava sai sozinha (antes ficava presa e comia o próximo clique) */
 function eatClick() { const f = (c) => { c.stopPropagation(); c.preventDefault(); removeEventListener('click', f, true); }; addEventListener('click', f, true); setTimeout(() => removeEventListener('click', f, true), 350); }
@@ -351,7 +361,7 @@ addEventListener('pointercancel', () => { if (!drag) return; clearTimeout(drag.t
 function onMove(e) {
   if (!drag) return;
   if (drag.touch && !drag.armed) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) { clearTimeout(drag.timer); drag = null; } return; } // mexeu antes: é rolagem
-  if (!drag.on) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return; drag.on = true; arrastoOn(); drag.ghost = drag.el.cloneNode(true); drag.ghost.classList.add('dia-ghost'); { const r = drag.el.getBoundingClientRect(); drag.ghost.style.width = Math.min(r.width, 260) + 'px'; drag.ghost.style.height = Math.min(r.height, 120) + 'px'; } document.body.appendChild(drag.ghost); /* v10.19 (pedido do dono): a sombra tem o tamanho do cartão (solta no body, ela esticava até a borda da tela) */ drag.el.classList.add('dragging'); closeAgMenu(); if (inAg(drag.el)) agZonas(true); }
+  if (!drag.on) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return; drag.on = true; arrastoOn(); drag.ghost = drag.el.cloneNode(true); drag.ghost.classList.add('dia-ghost'); { const r = drag.el.getBoundingClientRect(); drag.ghost.style.width = Math.min(r.width, 260) + 'px'; drag.ghost.style.height = Math.min(r.height, 120) + 'px'; } document.body.appendChild(drag.ghost); /* v10.19 (pedido do dono): a sombra tem o tamanho do cartão (solta no body, ela esticava até a borda da tela) */ drag.el.classList.add('dragging'); closeAgMenu(); agZonas(true); } /* v11.2: no DIA também (as zonas do cartão ficavam lá em cima, fora da tela no celular) */
   drag.ghost.classList.toggle('copy', !!e.altKey && !drag.id.startsWith('b:')); // v10.11: Alt = copiar pra outra hora
   drag.ghost.style.left = e.clientX + 8 + 'px'; drag.ghost.style.top = e.clientY + 8 + 'px';
   document.querySelectorAll('.dia-h.over,.dia-mess.over,.dia-zone.over,.sem-c.over,[data-cal-drop].over,.ag-z.over').forEach((x) => x.classList.remove('over'));
@@ -363,7 +373,7 @@ function onUp(e) {
   arrastoOff(); d.ghost.remove(); d.el.classList.remove('dragging'); document.querySelectorAll('.dia-h.over,.dia-mess.over,.dia-zone.over,.sem-c.over,[data-cal-drop].over').forEach((x) => x.classList.remove('over'));
   const tgt = document.elementFromPoint(e.clientX, e.clientY), cell = tgt?.closest?.('[data-sem-d]'), cal = tgt?.closest?.('[data-cal-drop]'), az = tgt?.closest?.('[data-ag-zone]');
   agZonas(false);
-  if (az) { eatClick(); agDo(d.id, az.dataset.agZone, d.el.dataset.semFrom || null); return; } // v10.23: zonas da SEMANA/MÊS/ANO
+  if (az) { eatClick(); if (inAg(d.el)) agDo(d.id, az.dataset.agZone, d.el.dataset.semFrom || null); else zonaDia(d.id, az.dataset.agZone); return; } // v10.23: zonas da SEMANA/MÊS/ANO
   if (cal) { eatClick(); calDrop(d.id, d.el.dataset.semFrom || null, { kind: cal.dataset.calDrop, d: cal.dataset.d, m: cal.dataset.m }); return; } // v10.16 MÊS/ANO
   if (cell) { eatClick(); semDrop(d.id, d.el.dataset.semFrom || null, cell.dataset.semD, cell.dataset.semH); return; } // v10.15: SEMANA
   const row = tgt?.closest?.('[data-dia-h]'), mess = tgt?.closest?.('[data-dia-mess]'), zone = tgt?.closest?.('[data-dia-zone]');
@@ -393,7 +403,7 @@ function openAgMenu(el, key, from) {
   const b = (k, t, tip, cls = '') => `<button type="button" class="btn sm ${cls}" data-agm="${k}" title="${esc(tip)}">${t}</button>`;
   const pop = document.createElement('div'); pop.className = 'ag-menu etq'; pop.setAttribute('role', 'menu');
   pop.innerHTML = `<b class="ag-m-t" data-full="${esc(name)}">${isB ? '◆ ' : isR ? '🔁 ' : ''}${esc(name.slice(0, 60))}</b>
-    <div class="ag-m-row">${b('feita', '✓ CONCLUIR', isB ? 'Abre o bloco pra concluir (bloco inteiro pede confirmação)' : 'Marcar como feita', 'good')}${isR || boss ? '' : b('cancel', '✕ CANCELAR', isB ? 'Cancelar o bloco inteiro (as tarefas abertas também)' : 'Cancelar: não vale mais (sem castigo)', 'danger')}</div>
+    <div class="ag-m-row">${b('feita', '✓ CONCLUIR', isB ? 'Conclui o bloco inteiro (o ↩ desfaz)' : 'Marcar como feita', 'good')}${isR || boss ? '' : b('cancel', '✕ CANCELAR', isB ? 'Cancelar o bloco inteiro (as tarefas abertas também)' : 'Cancelar: não vale mais (sem castigo)', 'danger')}</div>
     <small class="meta">${pl ? '🌱 plano: dar um dia é de graça' : isR ? '🔁 remarcar o ritual' : '📅 remarcar (adiar cobra como sempre)'}</small>
     <div class="ag-m-row">${b('amanha', '→ AMANHÃ', 'Para ' + fmtDM(tm))}${b('mais7', '+7', 'Para ' + fmtDM(mais7))}<label class="ag-m-dia"><input class="inp" type="date" data-agm-dia min="${td}" value="" placeholder="outro dia" aria-label="Outro dia"></label>${pl || isR ? '' : b('sem', '⏸ SEM DATA', 'Tirar o prazo (conta como adiar)')}</div>
     <div class="ag-m-row">${coarse() ? b('mover', '✋ MOVER', 'Depois toque no dia (ou na hora) de destino', 'ghost') : ''}${b('abrir', 'ABRIR', 'Abrir a janela', 'ghost')}</div>`;
@@ -422,11 +432,11 @@ async function agDia(key, from, day) {
 }
 async function agDo(key, k, from, v) {
   const { isB, isR, id, x, name } = agKey(key); if (!x) return;
-  picked = null; pickedFrom = null; agZonas(false);
+  picked = null; pickedFrom = null; pickedDia = false; agZonas(false);
   const td = today(), done = () => { sfx('drop'); window.__render?.(); };
   if (k === 'abrir') { if (isB) ACTS?.['edit-block']?.({ id }); else if (isR) ACTS?.['jump-rit']?.({ id }); else ACTS?.['edit-task']?.({ id }); return; }
   if (k === 'mover') { picked = key; pickedFrom = from || null; agZonas(true); toast('✋ Agora toque no dia (ou na hora) de destino, ou numa zona lá embaixo.'); window.__render?.(); return; }
-  if (k === 'feita') { if (isB) { ACTS?.['edit-block']?.({ id }); return; } if (isR) A.ritualDone(id); else A.setStatus(id, 'done'); sfx('ready'); window.__render?.(); return; }
+  if (k === 'feita') { if (isB) { blkFeito(id); window.__render?.(); return; } if (isR) A.ritualDone(id); else { window.__soConcluir = Date.now(); A.setStatus(id, 'done'); } sfx('ready'); window.__render?.(); return; }
   if (k === 'cancel') {
     if (isR) return;
     if (isB) { if (x.group === 'bs') { toast('BOSS não se cancela: abra ele pra mudar.'); return; } if (!(await ask('✕ Cancelar o bloco inteiro?', `"${name.slice(0, 60)}": as tarefas abertas dele também saem (sem castigo).`, 'CANCELAR BLOCO', true, quem('boi-nilton', 1, 'Obra parada de vez? Então a gente desmonta o andaime.'), 'VOLTAR'))) return; A.cancelBlock(id); toast('✕ Bloco cancelado.'); return done(); }
@@ -553,8 +563,8 @@ export function extendPlanos(ACTIONS, FORMS) {
       const key = d.id || (d.rit ? 'r:' + d.rit : 'b:' + d.blk);
       if (inAg(el) && !d.rep) { picked = null; pickedFrom = null; agZonas(false); openAgMenu(el, key, d.semFrom || null); return; } // v10.23: SEMANA/MÊS/ANO = menuzinho
       const open = () => (d.blk ? ACTIONS['edit-block']?.({ id: d.blk }) : d.rit ? ACTIONS['jump-rit']?.({ id: d.rit }) : ACTIONS['edit-task']?.({ id: d.id }));
-      if (!coarse() || picked === key || d.rep) { picked = null; pickedFrom = null; open(); return; }
-      picked = key; pickedFrom = d.semFrom || null; sfx('tab'); window.__render?.();
+      if (!coarse() || picked === key || d.rep) { picked = null; pickedFrom = null; pickedDia = false; agZonas(false); open(); return; }
+      picked = key; pickedFrom = d.semFrom || null; pickedDia = true; agZonas(true); sfx('tab'); window.__render?.();
     },
     // v10.10: ▸ N passos dentro do cartão da tarefa no MEU DIA
     'dia-kids': (d) => { const o = kidsOpen(); o.has(d.id) ? o.delete(d.id) : o.add(d.id); ls.set(KIDS_KEY, JSON.stringify([...o].slice(-60))); sfx('tab'); window.__render?.(); },
@@ -608,7 +618,7 @@ export function extendPlanos(ACTIONS, FORMS) {
   // celular: com uma tarefa escolhida na bagunça, tocar numa hora encaixa ela ali
   document.addEventListener('click', (e) => {
     if (!picked) return;
-    const az = e.target.closest?.('[data-ag-zone]'); if (az) { e.stopPropagation(); e.preventDefault(); const k = picked, fr = pickedFrom; agDo(k, az.dataset.agZone, fr); return; } // v10.23
+    const az = e.target.closest?.('[data-ag-zone]'); if (az) { e.stopPropagation(); e.preventDefault(); const k = picked, fr = pickedFrom; if (pickedDia) zonaDia(k, az.dataset.agZone); else agDo(k, az.dataset.agZone, fr); return; } // v10.23
     if (/^r?rep:/.test(picked)) { const row = e.target.closest?.('[data-dia-h]'); if (!row || e.target.closest('.dia-t, .dia-plus')) return; e.stopPropagation(); const k = picked; if (k.startsWith('rrep:')) placeAt('r:' + k.slice(5), row.dataset.diaH, 'novo'); else placeAt(k, row.dataset.diaH); picked = k; window.__render?.(); return; } // v10.18: horas picadas
     const cal = e.target.closest?.('[data-cal-drop]'); if (cal && !e.target.closest('.dia-drag')) { e.stopPropagation(); e.preventDefault(); const k = picked, fr = pickedFrom; picked = null; pickedFrom = null; calDrop(k, fr, { kind: cal.dataset.calDrop, d: cal.dataset.d, m: cal.dataset.m }); return; } // v10.16 MÊS/ANO
     const cell = e.target.closest?.('[data-sem-d]'); if (cell && !e.target.closest('.sem-t.dia-drag')) { e.stopPropagation(); e.preventDefault(); semDrop(picked, pickedFrom, cell.dataset.semD, cell.dataset.semH); return; }
