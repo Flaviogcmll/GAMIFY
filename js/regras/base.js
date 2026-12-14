@@ -285,7 +285,7 @@ export { holidayName };
 // "coma nos mesmos horários" (comida é sinal para o relógio do corpo) e "não deixe a dopamina mimada".
 // Tudo liga/desliga em PERKS (settings.neuro). Os horários são do dono.
 export const NEURO_DEFAULT = { clock: true, curfew: true, calm: true, ladder: true, wake: '07:00', bed: '23:00', meals: ['08:00', '12:30', '19:30'],
-  // v5.16: Bullet Journal e praticidade (cada um liga/desliga em LIVRO → 🧠)
+  // v5.16: Bullet Journal e praticidade (cada um liga/desliga em REGRAS → 🧠)
   mig: true, why: true, box: true, cheio: true, pato: true, quick: true, swipe: true, proc: true, foco: true, praga: true };
 export const neuro = (s) => ({ ...NEURO_DEFAULT, ...(s.core?.settings?.neuro || {}) });
 export const neuroOn = (s, k) => neuro(s)[k] !== false;
@@ -325,7 +325,7 @@ export function bodyClock(s, now = new Date()) {
   const since = (t - wake + 1440) % 1440, awake = (bed - wake + 1440) % 1440 || 960, toBed = awake - since;
   const key = since >= awake ? 'sono' : toBed <= 60 ? 'recolher' : toBed <= 180 ? 'desacelerar' : since < 60 ? 'despertar' : since < 300 ? 'foco' : since < 480 ? 'vale' : 'pico2';
   const meal = (n.meals || []).map(hm).map((m) => ({ at: m, in: (m - t + 1440) % 1440 })).filter((m) => m.in <= 180).sort((a, b) => a.in - b.in)[0];
-  // v10.18 (pedido do dono, horários 22h/6h): cada fase diz as horas DELA, calculadas pelos horários do dono (LIVRO → 🧠)
+  // v10.18 (pedido do dono, horários 22h/6h): cada fase diz as horas DELA, calculadas pelos horários do dono (REGRAS → 🧠)
   const W = { despertar: [wake, wake + 60], foco: [wake + 60, wake + 300], vale: [wake + 300, wake + 480], pico2: [wake + 480, bed - 180], desacelerar: [bed - 180, bed - 60], recolher: [bed - 60, bed], sono: [bed, wake] }[key];
   const when = `${hhmm(W[0])} às ${hhmm(W[1])}`;
   return { key, ...PHASES[key], when, tip: `${PHASES[key].tip} (Pros seus horários: das ${when}.)`, toBed: key === 'sono' ? 0 : toBed, bed: n.bed, wake: n.wake, sleepH: Math.round(((wake - bed + 1440) % 1440) / 6) / 10,
@@ -335,7 +335,7 @@ export function bodyClock(s, now = new Date()) {
 // A) MIGRAÇÃO DO MÊS: "se não vale reescrever, não vale fazer". Candidatas: tarefas das LISTAS abertas, sem prazo
 // ou antigas (criadas há 30+ dias e com prazo a mais de 7 dias). Atrasadas ficam com a revisão de "o que ficou pra trás".
 export const ym = (d = today()) => d.slice(0, 7);
-/** v9: moscas = podridão ("onde tem mosca, tem coisa podre"). Os dias de cada nível são do dono (LIVRO → 🧠, settings.neuro):
+/** v9: moscas = podridão ("onde tem mosca, tem coisa podre"). Os dias de cada nível são do dono (REGRAS → 🧠, settings.neuro):
  *  `mosca1` = 1 mosca (TREM FEI) quando faltam até N dias (mais que isso = em dia, 0 moscas) · `mosca2` = 2 moscas (TREM CUSTOSO)
  *  quando faltam até N dias (0 = só hoje, 1 = hoje e amanhã) · `podre` = dias de atraso como TREM TRAPAIADO (3 moscas); passou disso,
  *  apodreceu: LAMBEHOMI (auréola de 2 moscas). O `podre` também decide quando a Praga chega na fase 4. */
@@ -377,7 +377,7 @@ export function ritualRepete(r) {
 }
 // ───────────────────────── v9.5: COR AUTOMÁTICA PELO PRAZO (pedido do dono) ─────────────────────────
 /** a cor de uma tarefa (ou bloco) sai do prazo: vence até amanhã (ou atrasada) = URGENTE · até 7 dias = ESQUENTANDO · mais longe = ESTÁVEL ·
- *  sem prazo = sem cor. AGUARDANDO (st 'wait') e PARADO (cor preta) são escolhas suas e ficam. Os dias são os mesmos das moscas (LIVRO → 🧠). */
+ *  sem prazo = sem cor. AGUARDANDO (st 'wait') e PARADO (cor preta) são escolhas suas e ficam. Os dias são os mesmos das moscas (REGRAS → 🧠). */
 export function autoCor(s, due, td = today()) {
   if (!due) return '';
   const cfg = moscaCfg(s), left = diffDays(td, due);

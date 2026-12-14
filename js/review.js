@@ -178,7 +178,7 @@ export function openReview(gap = 0, prev = null, only = null) {
   st = { gap, prev: prev || today(), steps: buildSteps(gap, only), i: 0, said: '', only };
   window.__rvShown = true; // v10: já abriu nesta visita (os hábitos não abrem a entrevista de novo)
   mig = { skip: new Set() };
-  if (st.steps.includes('mes')) A.markMigrated(); // oferecida uma vez por mês (dá pra abrir de novo em LIVRO → 🧠)
+  if (st.steps.includes('mes')) A.markMigrated(); // oferecida uma vez por mês (dá pra abrir de novo em REGRAS → 🧠)
   if (st.steps.includes('boss')) ls.set(BOSS_NUDGE, today());
   mountReview();
 }

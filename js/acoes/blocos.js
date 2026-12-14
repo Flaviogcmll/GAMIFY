@@ -3,7 +3,7 @@ import { S } from '../store.js';
 import * as R from '../rules.js';
 import { uid, today, addDays, diffDays, weekStart, fmtDM, esc } from '../util.js';
 import { commit, unArrow, blockTo, fallbackDest, rehomeBlocks } from './nucleo.js';
-import { T, B, maxOrd, container, normalizeMoney, normalizeText, reopenBlock, updateTask, descendants } from './tarefas.js';
+import { T, B, maxOrd, container, normalizeMoney, normalizeText, reopenBlock, updateTask, descendants, ensureBosses } from './tarefas.js';
 
 // ───────────────────────── MISSÕES DO DIA ─────────────────────────
 
@@ -24,6 +24,7 @@ export function addBlock(group, title, extra = {}) {
   return commit(['quests'], () => {
     const b = { id: uid('k'), group, title, color: extra.color || (group === 'tr' ? 'yellow' : 'green'), st: '', due: extra.due || null, created: today(), ord: maxOrd() + 1 };
     if (extra.win) b.win = extra.win; // bloco criado dentro de uma janela sua
+    if (extra.cad && (S.quests.cadernetas || []).some((c) => c.id === extra.cad)) b.cad = extra.cad; // v11.4: criado já dentro da caderneta
     S.quests.blocks.push(b);
     return { block: b };
   });
@@ -296,6 +297,31 @@ export function setBlockCad(ids, cad) {
   const c = cad && (S.quests.cadernetas || []).find((x) => x.id === cad);
   if (cad && !c) return;
   return commit(['quests'], () => { for (const id of ids || []) { const b = B(id); if (!b) continue; if (c) { b.cad = c.id; delete b.pos; delete b.z; } else delete b.cad; } return { msg: c ? `📒 Guardado na caderneta ${c.name}.` : '📒 Saiu da caderneta.' }; }, { label: 'caderneta' });
+}
+/** v11.4 (pedido do dono: selecionar vários blocos com Ctrl e mover de uma vez). dest = 'cad:<id>' (guarda na caderneta, na janela dela)
+ *  ou a chave da janela ('bd' | 'tr' | 'cap' | 'gs' | 'bs' | 'w:<id>'; sai da caderneta). Um commit só: o ↩ desfaz tudo. */
+export function moveBlocks(ids, dest) {
+  const c = dest?.startsWith('cad:') && (S.quests.cadernetas || []).find((x) => 'cad:' + x.id === dest);
+  const key = c ? c.win : dest;
+  if (!key) return;
+  const win = key.startsWith('w:') ? R.windows(S).find((w) => 'w:' + w.id === key) : null;
+  if (key.startsWith('w:') && !win) return;
+  const group = win ? win.base : key;
+  return commit(['quests'], () => {
+    let n = 0;
+    for (const id of ids || []) {
+      const b = B(id); if (!b || b.st === 'done') continue;
+      const wasBoss = b.group === 'bs';
+      b.group = group; if (win) b.win = win.id; else delete b.win;
+      if (c) b.cad = c.id; else delete b.cad;
+      delete b.pos; delete b.z; delete b.col;
+      if (wasBoss && group !== 'bs') S.quests.bosses = S.quests.bosses.filter((x) => x.block !== b.id || x.st === 'done');
+      n++;
+    }
+    if (group === 'bs') ensureBosses();
+    const where = c ? `na caderneta ${c.name}` : `pra ${win ? win.name : R.GROUPS[group]?.name || group}`;
+    return { msg: `📦 ${n} bloco${n > 1 ? 's' : ''} ${c ? 'guardado' + (n > 1 ? 's' : '') : 'foi' + (n > 1 ? 'ram' : '')} ${esc(where)}. ↩ desfaz.` };
+  }, { label: 'mover blocos' });
 }
 export function dropBlock(id, { group, before, col, peers, cad }) {
   const b = B(id);

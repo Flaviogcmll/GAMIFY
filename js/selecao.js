@@ -3,15 +3,19 @@
 // No celular: segure numa tarefa e passe o dedo por cima das outras.
 // Com tarefas selecionadas aparece a barra de baixo: ✓ CONCLUIR, 📅 DATA (v11.3: a mesma data pra todas), 📦 MOVER PRA, ↳ VIRAR PASSO DE, ✨ VIRAR BLOCO, 📅 AMANHÃ.
 // E arrastar (⠿) uma das selecionadas leva TODAS juntas (arrastar.js). Cada ação é um ↩ só (A.batch).
+// v11.4 (pedido do dono): BLOCOS também: Ctrl/⌘ + clique na FITA põe ou tira o bloco da seleção; a barra vira a dos blocos
+// (📦 MOVER pra uma caderneta ou janela, 📅 DATA, ✓ CONCLUIR, 💥 EXPLODIR). Tarefas e blocos não se misturam: escolher um limpa o outro.
 import { S } from './store.js';
 import * as R from './rules.js';
 import * as A from './actions.js';
 import { esc, today, addDays } from './util.js';
-import { openModal, closeModal, toast } from './ui.js';
+import { openModal, closeModal, toast, ask } from './ui.js';
 import { sfx } from './audio.js';
 import { destOptions, destBlock } from './organiza.js';
 
-const SEL = new Set();
+const SEL = new Set(), BSEL = new Set();
+const BL = (id) => S.quests?.blocks.find((b) => b.id === id);
+const bOpen = (id) => { const b = BL(id); return b && b.st !== 'done'; };
 const T = (id) => S.quests?.tasks.find((t) => t.id === id);
 /** a ordem da tela (de cima pra baixo) */
 const screenOrder = () => [...document.querySelectorAll('#main li.task[data-id]')].map((li) => li.dataset.id);
@@ -29,7 +33,7 @@ export function selIds() {
 }
 export const selHas = (id) => SEL.has(id);
 export const selCount = () => SEL.size;
-export function selAdd(id) { if (id && T(id) && R.isOpen(T(id))) SEL.add(id); }
+export function selAdd(id) { if (id && T(id) && R.isOpen(T(id))) { SEL.add(id); BSEL.clear(); } }
 export function selToggle(id) { if (SEL.has(id)) SEL.delete(id); else selAdd(id); selPaint(true); }
 /** Shift + clique: do `from` até o `to`, na ordem que a tela tinha (`boxes`) */
 export function selRange(from, to, boxes) {
@@ -39,7 +43,10 @@ export function selRange(from, to, boxes) {
   for (const id of boxes.slice(Math.min(i, j), Math.max(i, j) + 1)) selAdd(id);
   sfx('pick'); selPaint(true);
 }
-export function selClear() { SEL.clear(); selPaint(); }
+export function selClear() { SEL.clear(); BSEL.clear(); selPaint(); }
+/** v11.4: Ctrl/⌘ + clique na fita */
+export function bselToggle(id) { if (BSEL.has(id)) BSEL.delete(id); else if (bOpen(id)) { BSEL.add(id); SEL.clear(); } selPaint(true); }
+const bselIds = () => [...BSEL].filter(bOpen);
 
 /** depois de cada redesenho: marca as linhas e mostra/esconde a barra */
 export function selPaint(pop) {
@@ -47,7 +54,11 @@ export function selPaint(pop) {
   document.querySelectorAll('li.task.sel-on').forEach((li) => { if (!SEL.has(li.dataset.id)) li.classList.remove('sel-on'); });
   let k = 0;
   for (const id of SEL) document.querySelectorAll(`li.task[data-id="${id}"]`).forEach((li) => { if (!li.classList.contains('sel-on')) { li.classList.add('sel-on'); if (pop) { li.style.setProperty('--sel-i', k++); li.classList.add('sel-pop'); } } });
+  for (const id of [...BSEL]) if (!bOpen(id)) BSEL.delete(id);
+  document.querySelectorAll('.mitem.bsel-on').forEach((m) => { if (!BSEL.has(m.querySelector(':scope > .fita')?.dataset.id)) m.classList.remove('bsel-on'); });
+  for (const id of BSEL) document.querySelectorAll(`.fita[data-id="${id}"]`).forEach((f) => { const m = f.closest('.mitem'); if (m && !m.classList.contains('bsel-on')) { m.classList.add('bsel-on'); if (pop) m.classList.add('sel-pop'); } });
   let bar = document.getElementById('selbar');
+  if (BSEL.size) return blockBar(bar, pop);
   if (!SEL.size) { if (bar) { bar.classList.add('out'); setTimeout(() => { if (!SEL.size) bar.remove(); }, 220); } document.body.classList.remove('has-sel'); return; }
   document.body.classList.add('has-sel');
   if (!bar) { bar = document.createElement('div'); bar.id = 'selbar'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'tarefas selecionadas'); document.body.appendChild(bar); }
@@ -66,6 +77,29 @@ export function selPaint(pop) {
   if (pop) { bar.classList.remove('bump'); void bar.offsetWidth; bar.classList.add('bump'); }
 }
 
+/** v11.4: a barra de baixo quando há BLOCOS selecionados */
+function blockBar(bar, pop) {
+  document.body.classList.add('has-sel');
+  if (!bar) { bar = document.createElement('div'); bar.id = 'selbar'; bar.setAttribute('role', 'toolbar'); document.body.appendChild(bar); }
+  bar.setAttribute('aria-label', 'blocos selecionados'); bar.classList.remove('out');
+  const ids = bselIds(), n = ids.length, abertas = ids.some((id) => S.quests.tasks.some((t) => t.block === id && R.isOpen(t))), soBoss = ids.every((id) => BL(id)?.group === 'bs');
+  bar.innerHTML = `<b class="sel-n" title="blocos selecionados">${n}</b><span class="sel-l">bloco${n > 1 ? 's' : ''}</span>
+    <button class="btn sm pri" data-act="bsel-move" title="Guarda numa caderneta ou manda pra outra janela">📦 MOVER</button>
+    <button class="btn sm" data-act="bsel-date" title="Dá o mesmo prazo pra todos">📅 DATA</button>
+    ${abertas ? '<button class="btn sm" data-act="bsel-done" title="Conclui todas as tarefas abertas deles (↩ desfaz)">✓ CONCLUIR</button>' : ''}
+    ${abertas && !soBoss ? '<button class="btn sm" data-act="bsel-explode" title="Cada tarefa aberta vira um bloco; os blocos escolhidos são concluídos e somem">💥 EXPLODIR</button>' : ''}
+    <button class="btn sm ghost" data-act="sel-clear" title="Tirar a seleção (Esc)">✕</button>
+    <small class="sel-dica">Ctrl + clique na fita põe ou tira</small>`;
+  if (pop) { bar.classList.remove('bump'); void bar.offsetWidth; bar.classList.add('bump'); }
+}
+/** destinos do MOVER dos blocos: as cadernetas (por janela) e as janelas soltas */
+function blockDests() {
+  const wins = [...R.assuntos(S).slice(1), ['bs', '👹 BOSSES']];
+  const cads = S.quests.cadernetas || [];
+  return `<optgroup label="Solto na janela">${wins.map(([k, nm]) => `<option value="${k}">${esc(nm)}</option>`).join('')}</optgroup>`
+    + (cads.length ? `<optgroup label="Numa caderneta">${cads.map((c) => `<option value="cad:${c.id}">📒 ${esc(c.name)} · ${esc((wins.find(([k]) => k === c.win) || [, ''])[1])}</option>`).join('')}</optgroup>` : '');
+}
+const bdone = (msg) => { BSEL.clear(); sfx('drop'); selPaint(); if (msg) toast(msg, 'good'); };
 // ───── o que fazer com as selecionadas ─────
 const done = (msg) => { SEL.clear(); sfx('drop'); selPaint(); if (msg) toast(msg, 'good'); };
 /** tarefas abertas que podem receber passos: as dos mesmos blocos primeiro */
@@ -138,7 +172,38 @@ export function extendSelecao(ACTIONS, FORMS) {
       f?.due.addEventListener('change', conta); f?.due.addEventListener('input', conta); conta();
     },
   });
+  Object.assign(ACTIONS, {
+    // v11.4: BLOCOS selecionados
+    'bsel-move': () => {
+      const ids = bselIds(); if (!ids.length) return;
+      openModal(`<form data-form="bsel-move" autocomplete="off"><h2>📦 mover ${ids.length} bloco${ids.length > 1 ? 's' : ''}</h2>
+        <label class="lbl" for="bm-d">Pra onde</label><select class="inp" id="bm-d" name="dest">${blockDests()}</select>
+        <div class="actions"><button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">📦 MOVER</button></div></form>`);
+    },
+    'bsel-date': () => {
+      const ids = bselIds(); if (!ids.length) return;
+      openModal(`<form data-form="bsel-date" autocomplete="off"><h2>📅 prazo pra ${ids.length} bloco${ids.length > 1 ? 's' : ''}</h2>
+        <label class="lbl" for="bd-d">Novo prazo</label><input class="inp" type="date" id="bd-d" name="due" value="${addDays(today(), 7)}">
+        <p class="muted" style="margin-top:8px">Muda só o prazo dos blocos (as tarefas de dentro ficam como estão).</p>
+        <div class="actions"><button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">📅 DAR O PRAZO</button></div></form>`);
+    },
+    'bsel-done': () => {
+      const ids = bselIds().filter((id) => S.quests.tasks.some((t) => t.block === id && R.isOpen(t))); if (!ids.length) return;
+      A.batch('concluir blocos', () => { for (const id of ids) A.doneAll(id); });
+      BSEL.clear(); sfx('ready'); selPaint(); toast(`✓ ${ids.length} bloco${ids.length > 1 ? 's' : ''} concluído${ids.length > 1 ? 's' : ''}. ↩ desfaz.`, 'good');
+    },
+    'bsel-explode': () => {
+      const ids = bselIds().filter((id) => BL(id)?.group !== 'bs' && S.quests.tasks.some((t) => t.block === id && R.isOpen(t))); if (!ids.length) return;
+      ask('💥 Explodir os blocos?', `${ids.length} bloco(s): cada tarefa aberta vira um bloco novo e eles são concluídos e somem. Dá pra desfazer no ↩.`, '💥 EXPLODIR', false).then((ok) => {
+        if (!ok) return;
+        sfx('explode'); A.batch('explodir blocos', () => { for (const id of ids) A.explodeBlock(id); });
+        bdone(`💥 ${ids.length} bloco(s) explodido(s). ↩ desfaz.`);
+      });
+    },
+  });
   Object.assign(FORMS, {
+    'bsel-move': (f) => { const ids = bselIds(), dest = f.dest.value; closeModal(); if (!ids.length || !dest) return; A.moveBlocks(ids, dest); bdone(); },
+    'bsel-date': (f) => { const ids = bselIds(), due = f.due.value || null; closeModal(); if (!ids.length) return; A.batch('prazo pra vários blocos', () => { for (const id of ids) A.updateBlock(id, { due }); }); bdone(`📅 ${ids.length} bloco(s) ${due ? `com prazo ${due.slice(8)}/${due.slice(5, 7)}` : 'sem prazo'}. ↩ desfaz.`); },
     'sel-date': (f) => {
       const ids = selIds(), due = f.due.value || null; if (!ids.length || !due) return;
       const c = custoData(ids, due), bal = R.totals(S).balance;
@@ -161,7 +226,13 @@ export function extendSelecao(ACTIONS, FORMS) {
       done(`✨ Bloco novo <b>${esc(name)}</b> com ${ids.length} tarefa(s). ↩ desfaz.`);
     },
   });
-  addEventListener('keydown', (e) => { if (e.key === 'Escape' && SEL.size && !document.querySelector('.modal-bg')) selClear(); });
+  // v11.4: Ctrl/⌘ + clique na fita de um bloco = seleciona (o arrastar ignora o Ctrl: arrastar.js e mural.js)
+  document.addEventListener('click', (e) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    const f = e.target.closest?.('.fita[data-handle="block"][data-id]'); if (!f) return;
+    e.preventDefault(); e.stopPropagation(); bselToggle(f.dataset.id); sfx('pick');
+  }, true);
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && (SEL.size || BSEL.size) && !document.querySelector('.overlay')) selClear(); });
 }
 /** arrastar várias (arrastar.js): soltar num bloco / antes de uma tarefa */
 export function dropMany(ids, { block, before }) {

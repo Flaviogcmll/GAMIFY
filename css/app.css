@@ -3390,3 +3390,43 @@ li.task { font-size: 14.5px; }
 }
 /* selos de prazo (HOJE, AMANHÃ, EM 2d, ATRASADO…) em letra de número: na Pixelify o E e o 2 viravam desenho */
 .chip { font-family: var(--f-mono); font-weight: 700; letter-spacing: .2px; }
+
+/* ═══ v11.4 (pedido do dono: "as janelas das MISSÕES com a mesma estética das janelinhas da AGENDA") ═══
+   A fileira das janelas vira ABAS DE PAPEL iguais às sub-abas (.subtabs): papel claro, cantinho redondo em cima,
+   a aberta na frente com o fio dourado. A linha de baixo é desenhada no fundo da faixa (a fileira rola no celular). */
+.band.qbar { background: linear-gradient(to top, color-mix(in srgb, var(--ink) 30%, transparent) 2px, var(--bg) 2px) !important; color: var(--ink) !important;
+  border: 0 !important; border-radius: 0 !important; padding: 6px 4px 0 !important; align-items: end; box-shadow: 0 -8px 0 var(--bg); font-family: var(--f-mono); }
+.band.qbar > .seg { gap: 6px; align-items: flex-end; padding: 0; background: none; border: 0; box-shadow: none; }
+.qbar .seg button, .qbar .seg button.filha, .qbar .seg button.mae, .qbar .seg button[data-tab="boss"], .qbar .seg button.allrev {
+  background: color-mix(in srgb, var(--panel) 70%, var(--bg)) !important; color: var(--muted) !important;
+  border: 2px solid color-mix(in srgb, var(--ink) 30%, transparent) !important; border-bottom: 0 !important; border-radius: var(--rad) var(--rad) 0 0 !important;
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--ink) 30%, transparent) !important; padding: 9px 14px 9px; margin: 0; transition: background .15s, color .15s; }
+.qbar .seg button:hover { background: var(--panel) !important; color: var(--ink) !important; }
+.qbar .seg button.on, .qbar .seg button.filha.on, .qbar .seg button.mae.on { background: var(--panel) !important; color: var(--ink) !important;
+  border-color: color-mix(in srgb, var(--ink) 45%, transparent) !important; box-shadow: inset 0 3px 0 var(--c-premio) !important; }
+/* BOSSES: a mesma aba, com o fio e a letra vermelhos (perigo) */
+.qbar .seg button[data-tab="boss"] { color: var(--c-urg) !important; }
+.qbar .seg button[data-tab="boss"].on { box-shadow: inset 0 3px 0 var(--c-urg) !important; }
+/* todos os blocos revisados: fio verde */
+.qbar .seg button.allrev { box-shadow: inset 0 3px 0 var(--c-ok), inset 0 -2px 0 color-mix(in srgb, var(--ink) 30%, transparent) !important; }
+.qbar .seg button.allrev.on { box-shadow: inset 0 3px 0 var(--c-ok) !important; }
+.qbar .seg button.allrev::before { color: var(--c-ok); }
+.qbar .seg .qadd { background: transparent !important; color: var(--muted); border: 2px dashed color-mix(in srgb, var(--ink) 30%, transparent) !important; border-bottom: 0 !important;
+  border-radius: var(--rad) var(--rad) 0 0 !important; padding: 9px 12px; align-self: stretch; }
+.qbar .seg .qadd:hover { color: var(--ink); background: var(--panel) !important; }
+/* as ferramentas da direita (✎, RECOLHER, ≡) em papel, sem o fundo escuro */
+.band.qbar .qtools { align-self: center; padding-bottom: 6px; }
+.qbar .btn, .qbar .btn.ghost, :root[data-mode="night"] .qbar .btn { background: var(--panel); color: var(--ink); border-color: color-mix(in srgb, var(--ink) 30%, transparent); box-shadow: none; }
+.qbar .btn:hover, :root[data-mode="night"] .qbar .btn:hover { background: color-mix(in srgb, var(--c-premio) 14%, var(--panel)); }
+@media (max-width: 860px) {
+  .band.qbar > .qtools { order: -1; justify-self: end; padding-bottom: 2px; }
+  .qbar .seg button, .qbar .seg button.filha, .qbar .seg button.mae { padding: 10px 11px; flex: 0 0 auto; }
+  /* no celular: uma fileira só que rola pro lado (antes eram 4 fileiras de abas) */
+  .band.qbar > .seg { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .band.qbar > .seg::-webkit-scrollbar { display: none; }
+}
+
+/* v11.4: BLOCO selecionado (Ctrl + clique na fita) = contorno verde, igual às tarefas selecionadas */
+.mitem.bsel-on > article.block { box-shadow: 0 0 0 3px var(--c-ok), 0 6px 14px var(--shadow); }
+.mitem.bsel-on > .fita { filter: saturate(1.4); outline: 2px solid var(--c-ok); outline-offset: 1px; }
+.mitem.bsel-on.sel-pop > article.block { animation: sel-in .28s cubic-bezier(.2, .8, .3, 1) both; }

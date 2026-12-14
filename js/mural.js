@@ -71,7 +71,7 @@ function congela(cols) {
 let mv = null;
 document.addEventListener('pointerdown', (e) => {
   const h = e.target.closest?.('[data-handle="block"]');
-  if (!h || !muralPc() || e.button) return;
+  if (!h || !muralPc() || e.button || e.ctrlKey || e.metaKey) return; // v11.4: Ctrl + clique = selecionar (selecao.js)
   let m = h.closest('.mural, .mcols[data-mural-key]');
   if (!m) return;
   e.preventDefault(); e.stopImmediatePropagation(); // o arrastar de colunas (arrastar.js) não entra

@@ -68,7 +68,7 @@ export function backupBanner() {
 }
 
 let persisted = null; // o navegador prometeu não limpar os dados sozinho?
-/** bloco dentro de LIVRO → AJUSTES */
+/** bloco dentro de REGRAS → AJUSTES */
 export function backupPanel() {
   if (!local()) return '';
   const td = today(), last = ls.get(K_LAST), ds = dailies(), preAt = ls.get(PRE + 'pre') ? ls.get(K_PREAT) : null;
