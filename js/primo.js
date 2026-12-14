@@ -243,7 +243,7 @@ function sapoLine() {
 /** v10.18 FREIO DEPOIS DO PICO: ontem rendeu muito acima do seu normal → hoje o teto do dia é menor e o PRIMO avisa */
 function freioLine() {
   const f = R.freio(S); if (!f) return '';
-  return `<div class="ptip freio" data-phase="vale" title="Depois de um dia muito acima do normal costuma vir um tombo. Um dia mais leve hoje segura o ritmo (LIVRO → ⚙ A ENGRENAGEM → FREIO DEPOIS DO PICO)."><b>🛑 FREIO</b> Ontem foi pico: ${f.ontem} feitas (seu normal é ${f.media}). Hoje o teto é ${f.teto}, vai com calma.<small>descansar hoje é o que deixa amanhã render</small></div>`;
+  return `<div class="ptip freio" data-phase="vale" title="Depois de um dia muito acima do normal costuma vir um tombo. Um dia mais leve hoje segura o ritmo (REGRAS → ⚙ A ENGRENAGEM → FREIO DEPOIS DO PICO)."><b>🛑 FREIO</b> Ontem foi pico: ${f.ontem} feitas (seu normal é ${f.media}). Hoje o teto é ${f.teto}, vai com calma.<small>descansar hoje é o que deixa amanhã render</small></div>`;
 }
 function primoTip() {
   return freioLine() + primoTip0();
@@ -254,7 +254,7 @@ function primoTip0() {
   const h = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}` : `${m} min`);
   const meta = [c.key === 'sono' ? `acordar ${c.wake}` : `dormir ${c.bed} (faltam ${h(c.toBed)})`, c.meal ? `comer ${c.meal.at}${c.meal.in ? ` (em ${h(c.meal.in)})` : ' (agora)'}` : '', ['despertar', 'foco', 'vale'].includes(c.key) ? `café até ${c.coffeeUntil}` : '', ['vale', 'pico2'].includes(c.key) ? `treino até ${c.trainUntil}` : ''].filter(Boolean).join(' · ');
   const curto = c.tip.split(/(?<=[.!?])\s/)[0];
-  return sapoLine() + `<div class="ptip" data-phase="${c.key}" title="Relógio do corpo (LIVRO → 🧠): ${esc(c.tip)}"><b>${c.icon} ${esc(c.name)}</b> ${esc(curto)}<small>${esc(meta)}</small></div>`;
+  return sapoLine() + `<div class="ptip" data-phase="${c.key}" title="Relógio do corpo (REGRAS → 🧠): ${esc(c.tip)}"><b>${c.icon} ${esc(c.name)}</b> ${esc(curto)}<small>${esc(meta)}</small></div>`;
 }
 export function primoMood() {
   const g = R.dailyGoal(S), st = R.dayStatus(S, today());

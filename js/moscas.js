@@ -1,7 +1,7 @@
 // v9 (guia de interface, etapa 1): PODRIDÃO COMO INFORMAÇÃO. "Onde tem mosca, tem coisa podre."
 // Ícones em pixel desenhados na grade de 7 (7×7 pixels de arte), mostrados em escala inteira (×2 = 14 px).
 // 0 moscas = em dia · 1 = prazo correndo (TREM FEI) · 2 = vence (TREM CUSTOSO) · 3 = estourou (TREM TRAPAIADO)
-// · auréola de 2 moscas = apodreceu (LAMBEHOMI). Os dias de cada nível ficam em LIVRO → 🧠 (R.moscaCfg).
+// · auréola de 2 moscas = apodreceu (LAMBEHOMI). Os dias de cada nível ficam em REGRAS → 🧠 (R.moscaCfg).
 // Também: a MOSCA MORTA (de barriga pra cima) no que está PARADO e o objeto que cai do card no dia em que a tarefa atrasa.
 // Nada aqui é sprite de personagem: os TREM desmontados (pose 4) entram quando a arte estiver aprovada.
 

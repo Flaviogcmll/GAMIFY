@@ -4,7 +4,7 @@
 //  hábito = os CUMPADIS · e cada janela tem o seu morador (GERAL = BOI NILTON, TRABALHO = FROG, CAPTAÇÕES = ROSEMIA, GESTÃO = CAJULINA).
 // De vez em quando (sem você fazer nada) um morador comenta o estado da vila (a mesma fala do dono da aba, vozes.js).
 // Regras pra não virar barulho: um balão por vez, some sozinho em 5 s, tocar = ouvir a voz; tarefa comum fala só às vezes;
-// nada com "reduzir movimento"? (o balão aparece, só não pula). Desliga junto com os sons? Não: é texto. Desliga em LIVRO → 🧠 (settings.neuro.vila).
+// nada com "reduzir movimento"? (o balão aparece, só não pula). Desliga junto com os sons? Não: é texto. Desliga em REGRAS → 🧠 (settings.neuro.vila).
 import { S } from './store.js';
 import * as R from './rules.js';
 import { esc } from './util.js';

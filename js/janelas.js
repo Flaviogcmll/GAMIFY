@@ -269,7 +269,7 @@ export function windowModal(id) {
 function modelosBar(t) {
   const ms = S.core.modelos || [], kids = S.quests.tasks.filter((x) => x.parent === t.id && x.st !== 'cancel');
   if (!ms.length && !kids.length) return `<p class="meta" style="margin:8px 0 0">🧩 Passos que se repetem? <button type="button" class="btn sm ghost" data-act="modelo-edit">＋ CRIAR UM MODELO</button></p>`;
-  return `<div class="modelos"><label class="lbl">🧩 Modelos de passos <span class="meta">· passos que se repetem (mudança, viagem, obra…)</span> <button type="button" class="btn sm ghost" data-act="modelos-open" title="Ver, criar e editar todos os modelos (LIVRO → 🧩 MODELOS)">✎ TODOS OS MODELOS</button></label>
+  return `<div class="modelos"><label class="lbl">🧩 Modelos de passos <span class="meta">· passos que se repetem (mudança, viagem, obra…)</span> <button type="button" class="btn sm ghost" data-act="modelos-open" title="Ver, criar e editar todos os modelos (REGRAS → 🧩 MODELOS)">✎ TODOS OS MODELOS</button></label>
     ${ms.length ? `<div class="mod-list">${ms.map((m) => `<span class="mod"><button type="button" class="btn sm" data-act="modelo-use" data-id="${t.id}" data-m="${m.id}" title="${esc(m.passos.join(' · '))}">＋ ${esc(m.name)} <small>${m.passos.length}</small></button><button type="button" class="dia-x" data-act="modelo-del" data-id="${t.id}" data-m="${m.id}" aria-label="Apagar o modelo ${esc(m.name)}" title="Apagar o modelo">×</button></span>`).join('')}</div>` : ''}
     ${kids.length ? `<button type="button" class="btn sm ghost" data-act="modelo-save" data-id="${t.id}" title="Guardar os ${kids.length} passos desta tarefa pra usar em outras">💾 GUARDAR OS ${kids.length} PASSOS COMO MODELO</button>` : ''}</div>`;
 }

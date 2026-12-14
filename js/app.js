@@ -67,7 +67,7 @@ const ROUTES = [
   ['agenda', 'AGENDA', 'agenda', viewAgenda, 'a'], ['quests', 'MISSÕES', 'quests', viewQuests, 'q'], ['survival', 'SOBREVIVÊNCIA', 'survival', viewSurvival, 's'], // v10.24 (pedido do dono): a AGENDA (MEU DIA) é a 1ª aba e abre o app
   ['shop', 'FEIRA', 'shop', viewShop, 'l'], ['domingo', 'REFLEXÃO', 'domingo', (u) => { setTimeout(() => { history.replaceState(null, '', '#survival'); openUp(['c:survival:ritmo']); render(); setTimeout(() => document.getElementById('v-ritmo')?.scrollIntoView({ block: 'start' }), 120); }, 80); return viewSurvival(u); }, 'b'], ['conquistas', 'CONQUISTAS', 'conquistas', viewConquistas, ''],
   ['filtro', 'FILTRO', 'filtro', (u) => { setTimeout(() => history.replaceState(null, '', '#agenda'), 80); return viewAgenda(u); }, 'f'], ['rotina', 'ROTINA', 'rotina', (u) => { setTimeout(() => { history.replaceState(null, '', '#survival'); document.getElementById('v-rotina')?.scrollIntoView({ block: 'start' }); }, 80); return viewSurvival(u); }, 'r'],
-  ['arquivo', 'ARQUIVO', 'arquivo', viewArquivo, ''], ['regras', 'LIVRO', 'regras', viewRegras, 'p'], // v10.2: a ordem segue o caminho do dia (pedido do dono): MISSÕES → SOBREVIVÊNCIA → AGENDA → FEIRA → CONQUISTAS → ARQUIVO → PERKS
+  ['arquivo', 'ARQUIVO', 'arquivo', viewArquivo, ''], ['regras', 'REGRAS', 'regras', viewRegras, 'p'], // v10.2: a ordem segue o caminho do dia (pedido do dono): MISSÕES → SOBREVIVÊNCIA → AGENDA → FEIRA → CONQUISTAS → ARQUIVO → PERKS
   // v8.5: a FILA DE PRAZOS sozinha numa tela (atalho do app instalado: segure o ícone no celular, ou clique com o direito na barra do PC)
   ['fila', 'FILA', 'agenda', () => `<div class="page-title"><div><h1><em>fila de prazos</em>.</h1></div></div>${filaCard(today())}`, ''],
   // v10 (pedido do dono: "um gadget mostrando meu dia"): página leve só com o MEU DIA de hoje (atalho no ícone do app: segure o ícone → Meu dia)
@@ -76,10 +76,10 @@ const ROUTES = [
 /** a ordem das abas de cima é sua: arraste uma aba sobre outra */
 const HIDDEN_TABS = ['agora', 'filtro', 'fila', 'hoje', 'domingo', 'rotina', 'survival', 'arquivo']; // v11: SOBREVIVÊNCIA e ARQUIVO viraram sub-abas (SUBS) // v9.5: a ROTINA mora dentro da SOBREVIVÊNCIA
  // v6.1: o FILTRO mora dentro da AGENDA · v8.5: a FILA é só pelo atalho
-/** v11 (pedido do dono: juntar abas): 5 abas em cima; a AGENDA tem AGENDA | SOBREVIVÊNCIA e o LIVRO tem LIVRO | ARQUIVO.
+/** v11 (pedido do dono: juntar abas): 5 abas em cima; a AGENDA tem AGENDA | SOBREVIVÊNCIA e o LIVRO tem LIVRO | ARQUIVO. v11.4 (pedido do dono): o LIVRO se chama REGRAS (aba e sub-aba).
  *  As rotas #survival e #arquivo continuam existindo (atalhos, IR ATÉ, links antigos): só não têm aba própria.
  *  A aba de cima lembra a última sub-aba aberta (gamify-ui:sub:<aba>). */
-const SUBS = { agenda: [['agenda', 'AGENDA', 'agenda'], ['survival', 'SOBREVIVÊNCIA', 'survival']], regras: [['regras', 'LIVRO', 'regras'], ['arquivo', 'ARQUIVO', 'arquivo']] };
+const SUBS = { agenda: [['agenda', 'AGENDA', 'agenda'], ['survival', 'SOBREVIVÊNCIA', 'survival']], regras: [['regras', 'REGRAS', 'regras'], ['arquivo', 'ARQUIVO', 'arquivo']] };
 const mainOf = (k) => Object.keys(SUBS).find((m) => SUBS[m].some(([s]) => s === k)) || k;
 const subHref = (m) => { try { const s = localStorage.getItem('gamify-ui:sub:' + m); return SUBS[m]?.some(([k]) => k === s) ? s : m; } catch { return m; } };
 const subBar = (cur) => { const m = mainOf(cur); if (!SUBS[m]) return ''; try { localStorage.setItem('gamify-ui:sub:' + m, cur); } catch { /* */ } return `<nav class="subtabs" aria-label="Sub-abas">${SUBS[m].map(([k, n, ic]) => `<a href="#${k}" class="${k === cur ? 'on' : ''}" ${k === cur ? 'aria-current="page"' : ''}>${px(ic, 12)}${n}</a>`).join('')}</nav>`; };
@@ -207,13 +207,13 @@ function render() {
   document.getElementById('top').innerHTML = header(); window.__drivePill?.();
   document.getElementById('tabs').innerHTML = tabOrder().map(([k, n, ic]) => `<a href="#${SUBS[k] ? subHref(k) : k}" draggable="true" data-tabk="${k}" class="${k === mainOf(cur) ? 'on' : ''}">${px(ic, 12)}${n}</a>`).join('');
   const bn = (k, n, ic, cls = '') => `<a href="#${SUBS[k] ? subHref(k) : k}" class="${cls} ${k === mainOf(cur) ? 'on' : ''}">${px(ic, 18)}${n}</a>`;
-  document.getElementById('bottom').innerHTML = bn('agenda', 'AGENDA', 'agenda') + bn('quests', 'MISSÕES', 'quests') + bn('shop', 'FEIRA', 'shop', 'primo-btn') + bn('conquistas', 'CONQUISTAS', 'conquistas') + bn('regras', 'LIVRO', 'regras');
+  document.getElementById('bottom').innerHTML = bn('agenda', 'AGENDA', 'agenda') + bn('quests', 'MISSÕES', 'quests') + bn('shop', 'FEIRA', 'shop', 'primo-btn') + bn('conquistas', 'CONQUISTAS', 'conquistas') + bn('regras', 'REGRAS', 'regras');
   const banners = [];
   const calma = cur === 'agora'; // v10.16 TELA DO AGORA: sem avisos de backup, viagem e Praga por cima (eles continuam nas outras abas)
   if (status.error) banners.push(`<div class="banner bad">${esc(status.error)}</div>`);
   if (status.stale) banners.push('<div class="banner info">Ainda não consegui confirmar os dados com o servidor. Pode estar desatualizado.</div>');
   if (status.mode === 'local' && !localStorage.getItem('gamify-ui:localok')) setTimeout(() => { try { localStorage.setItem('gamify-ui:localok', '1'); } catch { /* */ } }, 20000);
-  if (status.mode === 'local' && !status.error && !calma && !localStorage.getItem('gamify-ui:localok')) banners.push(typeof window.claude === 'undefined' ? '<div class="banner info">📱 Dados só neste aparelho. Drive: LIVRO → AJUSTES.<button class="btn sm ghost" data-act="local-ok">ENTENDI</button></div>' : '<div class="banner info">Modo local: os dados ficam só neste navegador. Abra pelo link do claude.ai pra sincronizar celular e PC.</div>');
+  if (status.mode === 'local' && !status.error && !calma && !localStorage.getItem('gamify-ui:localok')) banners.push(typeof window.claude === 'undefined' ? '<div class="banner info">📱 Dados só neste aparelho. Drive: REGRAS → AJUSTES.<button class="btn sm ghost" data-act="local-ok">ENTENDI</button></div>' : '<div class="banner info">Modo local: os dados ficam só neste navegador. Abra pelo link do claude.ai pra sincronizar celular e PC.</div>');
   if (!status.error && !calma) banners.push(backupBanner());
   if (!calma) banners.push(tripBanner());
   try { pragaPaint(); if (!calma) banners.push(pragaBanner()); } catch (err) { console.error(err); }

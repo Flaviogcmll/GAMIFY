@@ -60,6 +60,7 @@ function blockTarget(el, x, y) {
 document.addEventListener('pointerdown', (e) => {
   const h = e.target.closest('[data-handle]');
   if (!h || (h.dataset.handle !== 'task' && h.dataset.handle !== 'block')) return;
+  if (h.dataset.handle === 'block' && (e.ctrlKey || e.metaKey)) return; // v11.4: Ctrl + clique na fita = selecionar o bloco (selecao.js)
   e.preventDefault();
   if (drag) limpaArrasto(); // sobrou um arrasto de antes (o soltar se perdeu): começa limpo
   const src = h.dataset.handle === 'task' ? h.closest('li.task') : h.closest('article.block') || h.closest('.mitem')?.querySelector(':scope > article.block'); // v10.22: a FITA mora fora do bloco

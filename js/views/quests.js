@@ -143,7 +143,7 @@ function cadsHtml(key, active, ui) {
     return `<section class="caderneta ${open ? 'open' : ''}" data-cad="${c.id}">
       <header class="cad-capa" data-cad-drop="${c.id}" data-act="collapse" data-k="cadopen:${c.id}" title="Toque pra ${open ? 'fechar' : 'abrir'} a caderneta · arraste um bloco pela fita até aqui pra guardar">
         <span class="cad-elastico" aria-hidden="true"></span><span class="chev">${open ? '▾' : '▸'}</span><b class="cad-nome">${esc(c.name)}</b><small class="cad-n">${bs.length} bloco${bs.length === 1 ? '' : 's'}${urg ? ` · <span class="bad">${urg} pra hoje</span>` : ''}</small>
-        <span class="cad-btns"><button type="button" class="icon-btn" data-act="cad-rename" data-id="${c.id}" title="Renomear" aria-label="Renomear caderneta">✎</button><button type="button" class="icon-btn" data-act="cad-del" data-id="${c.id}" title="Explodir a caderneta: os blocos ficam soltos na janela" aria-label="Explodir caderneta">💥</button></span></header>
+        <span class="cad-btns"><button type="button" class="icon-btn" data-act="cad-rename" data-id="${c.id}" title="Renomear" aria-label="Renomear caderneta">✎</button><button type="button" class="icon-btn cad-mais" data-act="cad-bloco" data-id="${c.id}" title="Bloco novo já dentro desta caderneta" aria-label="Novo bloco na caderneta">＋</button><button type="button" class="icon-btn" data-act="cad-del" data-id="${c.id}" title="Explodir a caderneta: os blocos ficam soltos na janela" aria-label="Explodir caderneta">💥</button></span></header>
       ${open ? `<div class="cad-folhas">${bs.length ? `<div class="mcols">${cols3(bs.map((b) => blockCard(b, ui)), bs)}</div>` : '<div class="empty">caderneta vazia: arraste um bloco pela fita até a capa.</div>'}</div>` : ''}</section>`;
   }).join('');
 }
@@ -267,14 +267,14 @@ export function viewQuests(ui) {
             <small class="qpop-h">MOSTRAR</small>
             <button class="btn sm ${ui.showDone ? 'pri' : 'ghost'}" data-act="toggle-done">${ui.showDone ? '☑' : '☐'} FEITAS</button>
             <button class="btn sm ${ui.showStalled ? 'pri' : 'ghost'}" data-act="toggle-stalled" title="⬛ parados: blocos e tarefas com a cor PARADO">${ui.showStalled ? '☑' : '☐'} PARADOS</button>
-            <small class="qpop-h">Dica: Shift + clique no ☐ seleciona várias (Ctrl + clique: uma por uma) e aí dá pra mover, virar passo ou arrastar juntas${matchMedia('(pointer: coarse)').matches ? ' · no celular: segure numa tarefa e passe o dedo nas outras' : ''}</small></div></details></div></div>
+            <small class="qpop-h">Dica: Ctrl + clique no ☐ escolhe tarefas uma por uma (Shift: um trecho inteiro) e Ctrl + clique na fita escolhe blocos; aí dá pra mover, dar data ou concluir juntos${matchMedia('(pointer: coarse)').matches ? ' · no celular: segure numa tarefa e passe o dedo nas outras' : ''}</small></div></details></div></div>
       ${ui.mm ? mementoCard(ui) : `${chapterDue()}${mudanca}${topStrip()}${body}`}
     </div>${sidePanel(ui)}</div>`;
 }
 
 function chapterDue() {
   const ch = S.core.chapter || {}, td = today();
-  return ch.until && ch.until < td ? `<div class="banner info" style="margin-bottom:12px">📖 O capítulo <b>${esc(ch.title)}</b> venceu em ${fmtDM(ch.until)}. Em <a href="#regras">LIVRO</a> troque o número, o título, a missão e a data pra começar o próximo (a carta do capítulo é guardada).</div>` : '';
+  return ch.until && ch.until < td ? `<div class="banner info" style="margin-bottom:12px">📖 O capítulo <b>${esc(ch.title)}</b> venceu em ${fmtDM(ch.until)}. Em <a href="#regras">REGRAS</a> troque o número, o título, a missão e a data pra começar o próximo (a carta do capítulo é guardada).</div>` : '';
 }
 // v9.0 (pedido do dono): o FOCO AGORA saiu (confundia: o que fazer está na FILA DE PRAZOS e no FILTRO). As dicas do relógio do corpo viraram fala do PRIMO (primo.js → primoTip).
 /** v6 MEMENTO MORI: tocar de novo na janela aberta recolhe tudo e mostra o tempo passando (lembra de parar de procrastinar) */
@@ -316,6 +316,15 @@ function cadNome(name, win, id = '') {
 }
 export function extendQuests(ACTIONS, FORMS, render) {
   FORMS['cad-nome'] = (f) => { const r = A.saveCaderneta({ id: f.dataset.id || null, name: f.name.value, win: f.dataset.win }); if (r?.error) { toast(esc(r.error), 'bad'); return; } closeModal(); if (r?.cad) { toggleCollapse('cadopen:' + r.cad); render(); } if (r?.msg) toast(esc(r.msg), 'good'); sfx('upgrade'); };
+  FORMS['cad-bloco'] = (f) => {
+    const c = (S.quests.cadernetas || []).find((x) => x.id === f.dataset.id), name = f.name.value.trim(); if (!c || !name) return;
+    const w = c.win.startsWith('w:') ? R.windows(S).find((x) => 'w:' + x.id === c.win) : null;
+    closeModal();
+    const r = A.addBlock(w ? w.base : c.win, name, { win: w?.id, cad: c.id });
+    if (!r?.block) return;
+    if (!isCollapsed('cadopen:' + c.id)) { toggleCollapse('cadopen:' + c.id); render(); }
+    toast(`＋ Bloco <b>${esc(R.blockName(r.block))}</b> na caderneta ${esc(c.name)}.`, 'good'); sfx('upgrade');
+  };
   window.__weeklyPick = () => ACTIONS['weekly-pick']();
   Object.assign(ACTIONS, {
     qtab: (d) => { const ui = window.__ui; if ((document.querySelector('.qbar .seg button.on')?.dataset.tab || ui.qtab || 'listas') === d.tab && !ui.mm) ui.mm = true; else { ui.mm = false; ui.qtab = d.tab; } render(); sfx('tab'); }, // v6: tocar de novo na janela aberta = memento mori
@@ -323,6 +332,11 @@ export function extendQuests(ACTIONS, FORMS, render) {
     // v10.24 📍 FIXAR e 📒 CADERNETAS (pedidos do dono)
     fixar: (d) => { const r = A.toggleFixo(d.id); if (r?.msg) toast(esc(r.msg)); sfx('tab'); },
     'cad-new': (d) => cadNome('', d.win),
+    // v11.4 (pedido do dono): criar um bloco JÁ DENTRO da caderneta (botão ＋ na capa, entre o ✎ e o 💥)
+    'cad-bloco': (d) => { const c = (S.quests.cadernetas || []).find((x) => x.id === d.id); if (!c) return;
+      openModal(`<form data-form="cad-bloco" data-id="${c.id}" autocomplete="off"><h2>＋ bloco novo em 📒 ${esc(c.name)}</h2>
+        <input class="inp" name="name" maxlength="80" required autofocus placeholder="nome do bloco" aria-label="Nome do bloco">
+        <div class="actions"><button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">＋ CRIAR</button></div></form>`); },
     'cad-rename': (d) => { const c = (S.quests.cadernetas || []).find((x) => x.id === d.id); if (c) cadNome(c.name, c.win, c.id); },
     'cad-del': (d) => { const c = (S.quests.cadernetas || []).find((x) => x.id === d.id); if (!c) return; ask('💥 Explodir a caderneta?', `"${esc(c.name)}" some e os blocos dela ficam soltos na janela (nada é apagado). Dá pra desfazer no ↩.`, '💥 EXPLODIR', false).then((ok) => { if (!ok) return; const el = document.querySelector(`.caderneta[data-cad="${c.id}"]`), n = S.quests.blocks.filter((b) => b.cad === c.id && b.st !== 'done').length; explosao(el, n, () => { const r = A.explodeCaderneta(c.id); if (r?.msg) toast(esc(r.msg), 'good'); }); }); },
     explodir: (d) => { const b = R.findBlock(S, d.id); if (!b) return; const n = S.quests.tasks.filter((t) => t.block === b.id && (R.isOpen(t) || t.st === 'sent') && !(t.parent && S.quests.tasks.some((p) => p.id === t.parent && p.block === b.id && R.isOpen(p)))).length;

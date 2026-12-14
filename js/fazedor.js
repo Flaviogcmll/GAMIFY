@@ -1,7 +1,7 @@
 // v10.3 (dos livros que o dono mandou pra ler: "do aprendedor ao fazedor"): consumir conteúdo dá sensação de progresso,
 // mas o que vira habilidade é aplicar. Quando você conclui uma tarefa de ESTUDO (aula, curso, livro, leitura…), o FROG LIPÊ
 // pergunta: "e o que você vai FAZER com isso?". Uma linha e um dia: vira uma tarefa 🔨 no mesmo bloco. Dá pra pular.
-// Liga/desliga em LIVRO → ⚙ A ENGRENAGEM (settings.neuro.fazedor).
+// Liga/desliga em REGRAS → ⚙ A ENGRENAGEM (settings.neuro.fazedor).
 import { S } from './store.js';
 import * as R from './rules.js';
 import * as A from './actions.js';

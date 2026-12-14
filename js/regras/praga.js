@@ -12,7 +12,7 @@ import { ritualStatus } from './rituais.js';
 // Cura (BANHO DE SAL GROSSO): resolver, remarcar (custa o de sempre) ou cancelar. Limpar NÃO dá XP. Sem CORPO FECHADO e sem vacina.
 export const PRAGA_POP_MS = 7 * 60e3;
 export const PRAGA_NAMES = ['', 'TREM TRAPAIADO', 'TREM TRAPAIADO', 'TREM TRAPAIADO', 'LAMBEHOMI']; // v8: compare sempre pelo NÚMERO da fase, nunca pelo nome
-/** v8: quantas tarefas no LAMBEHOMI ao mesmo tempo viram PRAGA. Ajustável em LIVRO → 🧠. */
+/** v8: quantas tarefas no LAMBEHOMI ao mesmo tempo viram PRAGA. Ajustável em REGRAS → 🧠. */
 export const NOITE_N = 3;
 export const noiteN = (s) => Math.max(1, Math.min(10, Math.round(+(s.core?.settings?.neuro?.noiteN) || NOITE_N)));
 export function praga(s, td = today()) {
@@ -81,7 +81,7 @@ export function pragaDay(s, due, phase = 4) {
   if (!due) return null;
   const rests = s.core?.rests || [], born = s.core?.praga?.start || today();
   let d = due < born ? addDays(born, -1) : due, n = 0;
-  const need = phase >= 4 ? moscaCfg(s).podre + 1 : phase; // v9: o LAMBEHOMI chega depois de `podre` dias (LIVRO → 🧠)
+  const need = phase >= 4 ? moscaCfg(s).podre + 1 : phase; // v9: o LAMBEHOMI chega depois de `podre` dias (REGRAS → 🧠)
   for (let i = 0; i < 40 && n < need; i++) { d = addDays(d, 1); if (!holidayName(d) && !rests.includes(d) && !tripDay(s, d)) n++; }
   return d;
 }

@@ -22,7 +22,7 @@ export function perksGo(i) {
   setTimeout(() => { const again = [...document.querySelectorAll('main .grid > .card > header > h2, main .grid .sitem > .card > header > h2')][+i]?.closest('.card'); again?.scrollIntoView({ behavior: 'smooth', block: 'start' }); again?.classList.add('flash'); }, 60);
 }
 
-// ───── v6 (5C) CURSOR PRÓPRIO: pincel mágico ou patinha do porquinho (escolha em LIVRO → Ajustes; fica neste aparelho) ─────
+// ───── v6 (5C) CURSOR PRÓPRIO: pincel mágico ou patinha do porquinho (escolha em REGRAS → Ajustes; fica neste aparelho) ─────
 // desenhados em pixel art aqui mesmo (originais): cada letra é uma cor, "." é transparente. A ponta (onde o clique acontece) é o canto de cima à esquerda.
 const CUR_PAL = { K: '#3d2a20', W: '#fff4ce', C: '#e8c49a', k: '#2b1d14', w: '#fff7e0', y: '#f2c14e', o: '#e8793a', b: '#8a5a2b', d: '#5a3a1e', g: '#cfd6dd', p: '#f4a7b9', P: '#d9788f', s: '#ffe98a' };
 const CURSORS = {
