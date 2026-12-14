@@ -24,6 +24,8 @@ export function enhance(root, route) {
     // cartões só de consulta (referência e legenda) e o editor da loja (v5.16: o mais pesado) começam recolhidos; depois vale a sua escolha
     const gk = card.dataset.gk;
     if ((gk === 'ref' || gk === 'legenda' || gk === 'loja-itens') && !ls.get('gamify-ui:cinit:' + gk)) { ls.set('gamify-ui:cinit:' + gk, '1'); if (!isCollapsed(key)) toggleCollapse(key); }
+    // v11.3 (pedido do dono: "rolar menos"): cada BARRACA do FERREIRO começa recolhida (uma vez por barraca; depois vale a sua escolha)
+    if (gk === 'barraca' && !ls.get('gamify-ui:cinit:' + key)) { ls.set('gamify-ui:cinit:' + key, '1'); if (!isCollapsed(key)) toggleCollapse(key); }
     h.dataset.act = 'collapse'; h.dataset.k = key; h.classList.add('colh');
     h.insertAdjacentHTML('afterbegin', `<span class="chev">${isCollapsed(key) ? '▸' : '▾'}</span> `);
     card.classList.toggle('collapsed', isCollapsed(key));

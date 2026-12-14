@@ -1,7 +1,7 @@
 // v10.7 (pedido do dono): SELECIONAR VÁRIAS, igual arquivo no computador.
 // Shift + clique no ☐ seleciona do último clicado até este (não conclui mais); Ctrl/⌘ + clique põe ou tira uma.
 // No celular: segure numa tarefa e passe o dedo por cima das outras.
-// Com tarefas selecionadas aparece a barra de baixo: ✓ CONCLUIR, 📦 MOVER PRA, ↳ VIRAR PASSO DE, ✨ VIRAR BLOCO, 📅 AMANHÃ.
+// Com tarefas selecionadas aparece a barra de baixo: ✓ CONCLUIR, 📅 DATA (v11.3: a mesma data pra todas), 📦 MOVER PRA, ↳ VIRAR PASSO DE, ✨ VIRAR BLOCO, 📅 AMANHÃ.
 // E arrastar (⠿) uma das selecionadas leva TODAS juntas (arrastar.js). Cada ação é um ↩ só (A.batch).
 import { S } from './store.js';
 import * as R from './rules.js';
@@ -16,6 +16,12 @@ const T = (id) => S.quests?.tasks.find((t) => t.id === id);
 /** a ordem da tela (de cima pra baixo) */
 const screenOrder = () => [...document.querySelectorAll('#main li.task[data-id]')].map((li) => li.dataset.id);
 /** as selecionadas na ordem da tela; sem as que são passo de outra também selecionada (o passo já vai junto com o pai) */
+/** v11.3: quantas das selecionadas vão pra DEPOIS do prazo que tinham (é adiar: custa e junta mosca) e o preço somado */
+function custoData(ids, due) {
+  let adia = 0, xp = 0;
+  for (const id of ids) { const t = T(id); if (!t || !t.due || (due && due <= t.due)) continue; adia++; xp += A.reschedCost(t, due) || 0; }
+  return { adia, xp };
+}
 export function selIds() {
   const ord = screenOrder(), list = [...SEL].filter((id) => T(id) && R.isOpen(T(id)));
   const inSel = (t) => { for (let p = t.parent && T(t.parent), n = 0; p && n < 20; p = p.parent && T(p.parent), n++) if (SEL.has(p.id)) return true; return false; };
@@ -49,6 +55,7 @@ export function selPaint(pop) {
   const n = SEL.size, hoje = [...SEL].some((id) => T(id)?.due === today());
   bar.innerHTML = `<b class="sel-n" title="tarefas selecionadas">${n}</b><span class="sel-l">selecionada${n > 1 ? 's' : ''}</span>
     <button class="btn sm pri" data-act="sel-done" title="Conclui todas (↩ desfaz)">✓ CONCLUIR</button>
+    <button class="btn sm" data-act="sel-date" title="Dá a mesma data pra todas de uma vez">📅 DATA</button>
     <button class="btn sm" data-act="sel-move" title="Leva todas pra outro bloco (os passos ↳ vão junto)">📦 MOVER</button>
     <button class="btn sm" data-act="sel-step" title="Todas viram passos ↳ de uma tarefa">↳ PASSO DE</button>
     ${[...SEL].some((id) => S.quests.tasks.find((t) => t.id === id)?.parent) ? '<button class="btn sm" data-act="sel-unnest" title="As que são passo ↳ viram tarefas normais">↰ TAREFA</button>' : ''}
@@ -118,8 +125,29 @@ export function extendSelecao(ACTIONS, FORMS) {
         <div class="actions"><button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">↳ VIRAR PASSOS</button></div></form>`);
     },
     'sel-block': () => blockModal(),
+    // v11.3 (pedido do dono): "selecionar várias com Shift e dar a mesma data pra todas de uma vez"
+    'sel-date': () => {
+      const ids = selIds(); if (!ids.length) return;
+      const td = today(), tm = addDays(td, 1);
+      openModal(`<form data-form="sel-date" autocomplete="off"><h2>📅 data pra ${ids.length} tarefa${ids.length > 1 ? 's' : ''}</h2>
+        <label class="lbl" for="sd-d">Nova data</label><input class="inp" type="date" id="sd-d" name="due" value="${tm}" min="${td}">
+        <p class="muted sd-cost" style="margin-top:8px"></p>
+        <div class="actions"><button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">📅 DAR A DATA</button></div></form>`);
+      const f = document.querySelector('form[data-form="sel-date"]'), out = f?.querySelector('.sd-cost');
+      const conta = () => { const c = custoData(ids, f.due.value || null); out.innerHTML = c.adia ? `${c.adia} delas vão pra depois do prazo que tinham: custa <b>${c.xp} XP</b> e cada uma ganha uma mosca (como adiar uma por uma).` : 'Nenhuma é adiada: sem custo.'; };
+      f?.due.addEventListener('change', conta); f?.due.addEventListener('input', conta); conta();
+    },
   });
   Object.assign(FORMS, {
+    'sel-date': (f) => {
+      const ids = selIds(), due = f.due.value || null; if (!ids.length || !due) return;
+      const c = custoData(ids, due), bal = R.totals(S).balance;
+      if (c.xp > bal) { sfx('error'); toast(`Faltam ${c.xp - bal} XP pra adiar todas (custa ${c.xp} XP).`, 'bad'); return; }
+      closeModal();
+      const r = A.batch('data pra várias', () => { for (const id of ids) { const t = T(id); if (t && t.due !== due) A.updateTask(id, { due }); } });
+      if (r?.error) { sfx('error'); toast(esc(r.error), 'bad'); return; }
+      done(`📅 ${ids.length} tarefa(s) pra ${due.slice(8)}/${due.slice(5, 7)}${c.xp ? ` · −${c.xp} XP` : ''}. ↩ desfaz.`);
+    },
     'sel-move': (f) => { const b = destBlock(f.dest.value); closeModal(); moveTo(b); },
     'sel-step': (f) => { const p = f.parent.value; closeModal(); stepInto(p); },
     'sel-block': (f) => {

@@ -2,7 +2,7 @@
 import { S, save } from '../store.js';
 import * as R from '../rules.js';
 import { uid, today, addDays, diffDays } from '../util.js';
-import { feedbackFn, brasinhaTick, pragaWeek, commit, sync, syncLists } from './nucleo.js';
+import { feedbackFn, brasinhaTick, semanaAuto, pragaWeek, commit, sync, syncLists } from './nucleo.js';
 import { B, maxOrd, normalizeText, completeTask, ensureBosses, stripMarks } from './tarefas.js';
 import { pushTask, pushBoss } from './blocos.js';
 import { fillTrip } from './viagem.js';
@@ -180,6 +180,11 @@ export function startup() {
     for (const x of [...q.tasks, ...q.blocks]) if (x.st === 'wait' && !x.waitAt) { x.waitAt = desdeQuando(x); changedQ = true; }
     S.core.migrations.push('v11-espera'); changedCore = true;
   }
+  if (!S.core.migrations.includes('v11-bau-off')) { // v11.3 (pedido do dono: "remover baú de domingo dos rituais também, uma coisa a menos pra fazer")
+    const n0 = (S.core.rituals || []).length;
+    S.core.rituals = (S.core.rituals || []).filter((r) => !/ba[uú]\s+de\s+domingo/i.test(r.name || r.text || ''));
+    S.core.migrations.push('v11-bau-off'); changedCore = true; if (S.core.rituals.length !== n0) S._epoch++;
+  }
   if (ensureBosses()) changedQ = true; // v9.9: bloco nos BOSSES sem boss (mandado pra lá antes) ganha o boss dele
   if (!S.core.migrations.includes('v9-tres-off')) { delete S.core.tres; S.core.migrations.push('v9-tres-off'); changedCore = true; } // v9.9: o AS 3 DO DIA saiu (pedido do dono: usar os marcadores que já existem)
   // (v9-subdue, a herança do prazo do bloco, foi desfeita na v9.3: ver v9-subdue-off acima)
@@ -276,6 +281,7 @@ export function startup() {
   const docs = [...moved];
   if (changedQ) docs.push('quests');
   if (brasinhaTick()) changedCore = true; // v7.3b: fecha os dias da BRASINHA ao abrir
+  if (semanaAuto()) changedCore = true; // v11.3: a nota da semana que passou, sozinha (o baú saiu)
   { const d0 = []; pragaWeek(d0, R.praga(S).list.length > 0); if (d0.length) changedCore = true; } // v10.12: anota o dia com Praga mesmo sem mexer em nada (NOITE TRANQUILA e o 🎟 da semana)
   if (changedCore || changedCoreV4 || extra.changed) docs.push('core');
   if (S._lojaChanged) { docs.push('loja'); S._lojaChanged = false; }
@@ -362,6 +368,8 @@ const APP_FEITOS = [
   // v11.1
   'tmxmcce2eg0ze', 'tmxmcdo6szkc1', 'tmxmcfoacavdc', 'tmxmck05cowfy', 'tmxmcox9atacc', 'tmxmcqmhhxuqe', 'tmxmcsd904e7g', 'tmxmcu5aiybqb', 'tmxmcvavept8b', 'tmxmcw9qq797p', 'tmxmcx9w10wgk', 'tmxmczftz8jwz', 'tmxmczpeoyc3q',
   'tmxmczvlsena3', 'tmxmd0b3s4toz', 'tmxmd115zdk5j', 'tmxmd1k93tro4', 'tmxmd1s4m23sw', 'tmxmd3659hd4p', 'tmxmd3ytp1lug', 'tmxmd45mlgtqi', 'tmxmd4mrojsxw', 'tmxmd4xd03hos', 'tmxmd51nw2rj0', 'tmxmd672k72ty', 'tmxmd747f6e8p',
+  // v11.3
+  'tmxmgxkknoua0', 'tmxmh5t2aw0vp', 'tmxn8erzr5hza', 'tmxn8f7f3th0x', 'tmxn8jzf9z9za', 'tmxn8ken1qhse', 'tmxn9dhfn4gxv', 'tmxn9fhjea3cw', 'tmxn9ngvbvv9g', 'tmxncxwbh60py',
 ];
 // ───────────────────────── v4.3: a VILA saiu (o XP e o gold das obras voltam pro saldo) ─────────────────────────
 function dropVillage() {

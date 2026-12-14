@@ -266,7 +266,7 @@ export function oinc(ch, vol = 0.05) {
     if (!ensure()) return;
     if (ctx.state === 'suspended') ctx.resume();
     const semi = VOWEL[ch?.toLowerCase?.()] ?? 0;
-    roinc(ctx.currentTime + 0.005, 2 ** ((semi + (Math.random() - 0.5) * 2) / 12), vol, 0.09 + Math.random() * 0.03);
+    roinc(ctx.currentTime + 0.005, 2 ** ((semi * 0.6 + (Math.random() - 0.5) * 2) / 12), vol, 0.1 + Math.random() * 0.04);
   } catch { /* sem som */ }
 }
 /** um bip de voz. `base` = altura da voz em Hz; `ch` = a letra (vogais mudam o tom) */
@@ -395,18 +395,29 @@ export function salGrosso() {
   [84, 88, 91, 96].forEach((m, i) => tone(mtof(m), t + 0.5 + i * 0.12, 1.6, { type: 'sine', vol: 0.07 - i * 0.01 }));
   noise(t + 1.2, 1.2, { type: 'lowpass', freq: 600, vol: 0.06 }); // o "ufa"
 }
-/** v10.24 ROINC 8-bit: onda quadrada que sobe e desce (o "roinc"), com um ronco rápido no volume e um filtro que tira o chiado */
+/** v11.3 ROINC de PORQUINHO (pedido do dono: "não parece sonzinho de porco"): voz grave e anasalada que sobe e cai (o "oinc"),
+ *  com o ronco rouco do focinho (volume tremendo rápido) e um fungado no começo. Antes (v10.24) era uma onda quadrada 8-bit, aguda demais. */
 function roinc(t, k = 1, vol = 0.07, d = 0.15) {
-  const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter(), l = ctx.createOscillator(), lg = ctx.createGain();
-  o.type = 'square'; f.type = 'lowpass'; f.frequency.value = 1700; f.Q.value = 0.7;
-  o.frequency.setValueAtTime(230 * k * detune, t); o.frequency.linearRampToValueAtTime(400 * k * detune, t + d * 0.35); o.frequency.linearRampToValueAtTime(250 * k * detune, t + d);
-  l.type = 'square'; l.frequency.value = 38; lg.gain.value = vol * 0.45; l.connect(lg).connect(g.gain);
-  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.015); g.gain.setValueAtTime(vol, t + d * 0.7); g.gain.linearRampToValueAtTime(0.0001, t + d);
-  o.connect(f).connect(g).connect(bus.sfx); o.start(t); o.stop(t + d + 0.03); l.start(t); l.stop(t + d + 0.03);
+  const f0 = 150 * k * detune, o = ctx.createOscillator(), g = ctx.createGain(), mix = ctx.createGain();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(f0 * 0.9, t); o.frequency.linearRampToValueAtTime(f0 * 1.45, t + d * 0.3); o.frequency.exponentialRampToValueAtTime(f0 * 0.75, t + d);
+  // o nariz: duas ressonâncias (o "o" e o "i" do oinc) e um corte do chiado
+  const n1 = ctx.createBiquadFilter(), n2 = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter();
+  n1.type = 'bandpass'; n1.Q.value = 5; n1.frequency.setValueAtTime(650, t); n1.frequency.linearRampToValueAtTime(1050, t + d * 0.4); n1.frequency.linearRampToValueAtTime(700, t + d);
+  n2.type = 'bandpass'; n2.Q.value = 8; n2.frequency.value = 2300;
+  lp.type = 'lowpass'; lp.frequency.value = 2600;
+  const g2 = ctx.createGain(); g2.gain.value = 0.35;
+  o.connect(n1).connect(mix); o.connect(n2).connect(g2).connect(mix);
+  // o ronco rouco: o volume treme ~55 vezes por segundo
+  const l = ctx.createOscillator(), lg = ctx.createGain(); l.type = 'triangle'; l.frequency.value = 52 + Math.random() * 8; lg.gain.value = vol * 1.6; l.connect(lg).connect(g.gain);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol * 2.2, t + 0.02); g.gain.setValueAtTime(vol * 2.2, t + d * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  mix.connect(lp).connect(g).connect(bus.sfx);
+  o.start(t); o.stop(t + d + 0.03); l.start(t); l.stop(t + d + 0.03);
+  noise(t, Math.min(0.05, d * 0.35), { type: 'bandpass', freq: 1300, vol: vol * 0.5 }); // o fungado
 }
 /** a voz de cada um do ELENCO (toque no personagem do banner) */
 const VOZES = {
-  primo: (t) => { roinc(t, 1); roinc(t + 0.2, 1.12); }, // v10.24 (pedido do dono): roinc roinc de videogame 8-bit
+  primo: (t) => { roinc(t, 1, 0.07, 0.2); roinc(t + 0.26, 1.1, 0.07, 0.17); }, // v11.3: oinc oinc de porquinho
   brasinha: (t) => { for (let i = 0; i < 3; i++) tone(mtof(91 + i * 3), t + i * 0.09, 0.08, { type: 'sine', vol: 0.08, slide: 1.25 }); for (let i = 0; i < 6; i++) noise(t + Math.random() * 0.4, 0.02, { freq: 2500, vol: 0.06 }); },
   cajulina: (t) => miau(t, 1.25), rosemia: (t) => { miau(t, 1.05); [96, 100, 103].forEach((m, i) => tone(mtof(m), t + 0.45 + i * 0.07, 0.5, { type: 'sine', vol: 0.03 })); },
   'tia-mia': (t) => voice(t, 0.8, { f0: [380, 520, 330], f1: [380, 800, 400], f2: [2100, 1150, 760], vol: 0.09, vib: 22 }), // miau de vó, tremido

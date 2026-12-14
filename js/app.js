@@ -1,4 +1,5 @@
 // APP — liga tudo: abas (como na planilha), dia/noite, cliques, janelas, PRIMO, SOS, arrastar e soltar, sons.
+import { layoutMural } from './mural.js';
 import { extendOrganiza, destBlock } from './organiza.js';
 import { porta, openInbox, inboxBtn } from './porta.js';
 import { extendLobo } from './lobo.js';
@@ -231,6 +232,7 @@ function render() {
   $main.innerHTML = banners.join('') + bodyHtml;
   setStick();
   scrollTo(0, y);
+  try { layoutMural($main); } catch (err) { console.error(err); } // v11.3: o MURAL voltou (post-its soltos no PC)
   flipPlay(flip);
   try { mountScenes(); } catch (err) { console.error(err); }
   deaccent(document.body);
@@ -377,7 +379,6 @@ A.onFeedback((fb) => {
   if (fb.parada) setTimeout(() => showParada(fb.parada), fb.closedBlock || fb.boss ? 1400 : 600); // v10.2 BAÚ NA PARADA (marco ⚔ ou metade do bloco)
   if (fb.closedBlock) { toast(`🏁 BLOCO FECHADO: <b>${esc(R.blockName(fb.closedBlock))}</b> · +${fb.closedBlock.xp} XP`, 'good'); confetti(60); if (fb.closedBlock.premio) setTimeout(() => { toast(`🎁 RECOMPENSA LIBERADA: <b>${esc(fb.closedBlock.premio)}</b>! Tá na SACOLA (FEIRA). Aproveita, cê mereceu.`, 'gold'); sfx('level'); confetti(80); }, 1200); }
   if (fb.boss) { toast(`👹 BOSS RESOLVIDO: <b>${esc(fb.boss.text)}</b> · +${fmtN(fb.boss.xp)} XP · +1 🎟`, 'good'); confetti(); sfx('level'); }
-  if (fb.sunday) { toast(`🎁 Baú aberto: <b>+${fb.sunday} XP</b>`, 'good'); sfx('chest'); }
   if (fb.built) sfx('ready');
   if (fb.building) sfx('upgrade');
   if (fb.autoSleep) { sfx('buy'); toast(`😴 Passou da hora e você ainda tá aqui: a loja comprou <b>DORMIR ATÉ TARDE</b> (−${fmtN(fb.autoSleep)} XP)${R.totals(S).balance < 0 ? '. Saldo negativo: você tá devendo' : ''}.`, 'bad'); fb.bought = null; }
@@ -414,6 +415,7 @@ function glow(sel, tries = 0) {
 function jumpRit(id) {
   closeModal();
   openUp(['c:survival:recorrentes']);
+  if (!isCollapsed('rit-todos')) toggleCollapse('rit-todos'); // v11.3: os rituais mais longe ficam escondidos; ir até um mostra todos
   if (route() !== 'survival') location.hash = '#survival'; else render();
   setTimeout(() => glow(`[data-rit="${CSS.escape(id)}"]`), 250);
 }
@@ -518,6 +520,7 @@ const ACTIONS = {
   'rest-day': async () => { if (await ask('Dia de descanso?', 'Doença ou dia ruim: todos os hábitos de HOJE viram folga (–), sem punição. Dia ruim passa: hoje só o essencial, nada de decisão grande, longe de notícias e álcool; um treino leve ou um chá ajudam, e dormir cedo resolve muito. Vai ficar fora mais dias? Use o botão ✈ VIAGEM.', 'DESCANSAR')) A.restDay(today()); },
   hweek: (d) => { ui.hweek = Math.min(0, (ui.hweek || 0) + +d.dir); render(); },
   'ritual-done': (d, e) => { A.ritualDone(d.id, at(e)); },
+  'mural-arrumar': (d) => { A.clearBlockPos(String(d.ids || '').split(',').filter(Boolean)); sfx('swish'); },
   'rit-sug': (d) => { try { A.setRitualRepete(d.id, JSON.parse(d.sug)); sfx('ready'); } catch { /* sugestão quebrada: não faz nada */ } }, // v10.19 MELHORES DATAS
   'rit-step': (d) => { A.ritualStep(d.id, d.s); sfx('tab'); }, // v10.13: passos do ritual
   'rit-steps': (d) => { toggleRitSteps(d.id); sfx('tab'); render(); },
@@ -822,11 +825,6 @@ const FORMS = {
   forge: (f) => { const r = A.buyFerreiro(f.dataset.id, f.gold.value); closeModal(); if (r?.error) { sfx('error'); toast(esc(r.error), 'bad'); } },
   gold: (f) => { A.addGold({ date: f.date.value, from: f.from.value, amount: f.amount.value }); sfx('coin'); },
   'gold-edit': (f) => { const p = goldByKey(f.dataset.key); if (p) A.confirmGold(p, +f.v.value); closeModal(); sfx('coin'); },
-  sunday: (f) => {
-    const notes = R.notaSemana(S, A.sundayTarget() || today()).notes; // v10.19: a nota sai sozinha das estatísticas da semana
-    const r = A.openSunday({ notes, rit: { prazos: f.prazos.checked, pessoas: f.pessoas.checked, quests: f.quests.checked }, text: f.text.value });
-    if (r?.error) { sfx('error'); toast(esc(r.error), 'bad'); } else { confetti(); setTimeout(() => window.__weeklyPick?.(), 1200); }
-  },
   chapter: (f) => { A.updateChapter({ n: f.n.value, title: f.title.value.trim().toUpperCase(), mission: f.mission.value.trim().toUpperCase(), why: f.why.value.trim().toUpperCase(), until: f.until.value }); toast('📖 Capítulo salvo', 'good'); },
   habits: (f) => {
     const list = [...f.querySelectorAll('.hrow')].map((r) => { const name = r.querySelector('[name=name]').value.trim().toUpperCase(); return { id: r.dataset.id || name.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '').slice(0, 16) || uid('h'), icon: r.querySelector('[name=icon]').value.trim() || '⭐', name }; }).filter((h) => h.name);
@@ -926,12 +924,6 @@ document.addEventListener('input', (e) => {
       if (again) { again.focus(); again.setSelectionRange(pos, pos); }
     }, 220);
     return;
-  }
-  const f = el.closest('form[data-form="sunday"]');
-  if (f) {
-    const notes = R.notaSemana(S, A.sundayTarget() || today()).notes;
-    const out = f.querySelector('#sun-preview');
-    if (out) out.textContent = R.sundayXp(notes, { prazos: f.prazos.checked, pessoas: f.pessoas.checked, quests: f.quests.checked });
   }
 });
 // ───────────────────────── ARRASTAR E SOLTAR (PC) ─────────────────────────

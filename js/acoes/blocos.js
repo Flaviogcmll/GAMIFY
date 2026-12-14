@@ -340,7 +340,7 @@ export function payDel(bid, id) { const b = B(bid); if (!b?.pay?.got) return; re
 export function payTotal(bid, v) { const b = B(bid); if (!b) return; return commit(['quests'], () => { (b.pay ||= { got: [] }); if (+v > 0) b.pay.total = +v; else delete b.pay.total; }); }
 
 /** v11.1 💥 EXPLODIR UM BLOCO (pedido do dono: "como se tivesse matado um inimigo, e é quase uma praguinha que vira várias"):
- *  o bloco morre (fecha com 0 XP, `exploded`, e as feitas/canceladas dele vão pro ARQUIVO como sempre) e cada tarefa EM ABERTO vira um bloco novo
+ *  o bloco é CONCLUÍDO e some (v11.3: conta como fechado nas conquistas; fecha com 0 XP, `exploded`, e as feitas/canceladas dele vão pro ARQUIVO como sempre) e cada tarefa EM ABERTO vira um bloco novo
  *  no mesmo lugar (mesma janela e caderneta). Os passos ↳ dela viram as tarefas do bloco novo (os passos dos passos continuam passos).
  *  Tarefa sem passos que tem andamento próprio (VAI E VOLTA, enviada, fazendo) vai junto pra dentro do bloco dela, pra não perder nada. */
 export function explodeBlock(id) {

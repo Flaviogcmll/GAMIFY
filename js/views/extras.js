@@ -8,7 +8,6 @@ import { S, status, backendKind } from '../store.js';
 
 import * as R from '../rules.js';
 import { tiles } from '../telas.js';
-import { sundayTarget } from '../actions.js';
 
 import { esc, today, fmtDM, fmtDMY, weekday, fmtN, DOW, weekStart, addDays, lightNow } from '../util.js';
 import { isCollapsed } from '../recolher.js';
@@ -54,35 +53,11 @@ function pesoCard() {
     <form data-form="weight" class="row" autocomplete="off"><input class="inp" type="date" name="d" value="${td}" aria-label="Data" style="width:auto"><input class="inp grow" name="kg" inputmode="decimal" placeholder="peso em kg (ex.: 78,4)" aria-label="Peso em kg"><button class="btn pri">ANOTAR</button></form>
     ${chart}<div class="list" style="margin-top:8px;max-height:200px;overflow:auto">${[...w].reverse().slice(0, 15).map(([d, v]) => `<div class="li"><div class="lt">${String(v).replace('.', ',')} kg<small>${DOW[weekday(d)]} ${fmtDM(d)}</small></div><button class="btn sm ghost" data-act="weight-del" data-d="${d}" aria-label="Apagar">✕</button></div>`).join('') || '<div class="empty">Anote o primeiro peso acima.</div>'}</div></div>`;
 }
-// ───────────── BAÚ DE DOMINGO (era a REFLEXÃO) ─────────────
-/** v10.19 (pedido do dono): a nota da semana sai SOZINHA das estatísticas (R.notaSemana) e o baú, o peso e o histórico
- *  moram no fim do MEU RITMO. No domingo (ou na segunda, atrasado) só falta marcar os 3 rituais e abrir. */
+// ───────────── PESO (o BAÚ DE DOMINGO saiu na v11.3) ─────────────
+/** v11.3 (pedido do dono: "remover baú de domingo e o histórico, uma coisa a menos pra fazer"): a nota da semana é automática
+ *  (fica no MEU RITMO e o domingo que passou grava ela sozinho: A.semanaAuto). Aqui sobrou só o PESO. */
 export function bauParte() {
-  const td = today();
-  const target = sundayTarget(td);
-  const already = target && S.core.sundays.some((x) => x.date === target);
-  const hist = [...S.core.sundays].sort((a, b) => (a.date < b.date ? 1 : -1));
-  const avg = (x) => { const v = Object.values(x.notes || {}).map(Number).filter((n) => !isNaN(n)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
-  const nf = (v) => (v == null ? '' : v.toFixed(1).replace('.', ','));
-  const daysTo = (7 - weekday(td)) % 7;
-  const ns = target ? R.notaSemana(S, target) : null;
-  const form = target && !already ? `<div class="card c12" data-gk="bau"><header><h2>🎁 Abrir o baú ${target !== td ? '(atrasado, de domingo)' : 'de hoje'}</h2><span class="meta">nota automática: <b>${ns.nota == null ? '–' : nf(ns.nota)}</b></span></header>
-    <form data-form="sunday" autocomplete="off">
-      <p class="muted" style="margin:0 0 6px;font-size:13.5px">A nota já saiu das estatísticas da semana (lá em cima). Marque os 3 rituais: os 3 = baú em dobro.</p>
-      <div style="display:flex;flex-direction:column;gap:6px">
-        <label><input type="checkbox" name="prazos" id="sun-prazos"> 📅 Prazos da semana distribuídos</label>
-        <label><input type="checkbox" name="pessoas" id="sun-pessoas"> 👥 Pessoas na agenda</label>
-        <label><input type="checkbox" name="quests" id="sun-quests"> 🗺 MISSÕES revisadas (o que perdeu sentido → ✖)</label>
-      </div>
-      <div style="margin-top:6px"><label class="lbl" for="sun-text">Uma frase sobre a semana (opcional)</label><input class="inp" name="text" id="sun-text"></div>
-      <div class="row" style="justify-content:space-between;margin-top:14px"><span class="muted">Baú: <b class="acc num" id="sun-preview">${R.sundayXp(ns.notes, {})}</b> XP</span><button class="btn pri">🎁 ABRIR BAÚ</button></div>
-    </form></div>`
-    : `<div class="card c12" data-gk="bau"><header><h2>🎁 Baú de domingo</h2></header>
-      <p style="font-size:16px;margin:4px 0">${already ? '✔ Baú desta semana já aberto.' : `O baú abre ${daysTo === 0 ? 'hoje' : `em ${daysTo} dia(s)`} (domingo).`}</p>
-      <p class="muted">Domingo: a nota da semana sai sozinha + os 3 rituais = abre o baú (${R.C.BAU_BASE} XP, dobra com os 3 rituais, +${R.C.BAU_NOTE} por parte com nota ≥ 8). A nota vira o buff da semana seguinte: ≥ 8 ✨ INSPIRADO (+20%), &lt; 5 😩 CANSADO (-10%).</p></div>`;
-  const table = `<div class="card c12" data-gk="hist"><header><h2>📖 Histórico dos baús</h2><span class="meta">${hist.length} baús · ${fmtN(hist.reduce((s, x) => s + (x.xp || 0), 0))} XP</span></header>
-    <div class="list bau-hist">${hist.slice(0, 12).map((x) => { const a = avg(x); return `<div class="li"><div class="lt"><b class="num">${nf(a) || '–'}</b> ${a == null ? '' : a >= 8 ? '✨' : a < 5 ? '😩' : '⚖'} · semana até ${fmtDM(x.date)}${x.text ? `<small>${esc(x.text)}</small>` : ''}</div><span class="acc num">+${x.xp} XP</span></div>`; }).join('') || '<div class="empty">nenhum baú aberto ainda.</div>'}</div></div>`;
-  return `<h3 class="rt-h rt-sep">📖 REFLEXÃO DA SEMANA</h3><div class="grid">${form}${table}${pesoCard()}</div>`;
+  return `<div class="grid">${pesoCard()}</div>`;
 }
 
 // ───────────── CONQUISTAS ─────────────

@@ -75,6 +75,20 @@ function pragaCure(before) {
  *  2) cada TREM que chega no LAMBEHOMI tira 1 fase (nunca abaixo de PINTINHO); 3) PRAGA = o lobo rouba e ela vira OVO (é fênix: renasce).
  *  v8: depois cuida do LOBO (GUARANÁ ⇄ LAMBEHOMI, regras em rules.js → lobo()).
  *  Os castigos não somam: a Praga não tira mais XP. Devolve os acontecimentos (pra tela avisar) ou null. */
+/** v11.3 (pedido do dono: "remover o BAÚ DE DOMINGO, uma coisa a menos pra fazer"): ninguém abre baú mais. Na segunda (ou na 1ª abertura
+ *  depois), o domingo que passou ganha SOZINHO a nota automática da semana (R.notaSemana), com 0 XP. Ela continua dando o buff da semana
+ *  (INSPIRADO ≥ 8 / CANSADO < 5, via lastSunday) e as notas dos distritos da vila. Devolve true se gravou. */
+export function semanaAuto() {
+  if (!S.core) return false;
+  const td = today(), w = new Date(td + 'T12:00:00').getDay(), s0 = addDays(td, -(w === 0 ? 7 : w));
+  const list = (S.core.sundays ||= []);
+  if (list.some((x) => x.date === s0) || (S.core.startDate && s0 < S.core.startDate)) return false;
+  const ns = R.notaSemana(S, s0);
+  if (!ns?.notes || !Object.keys(ns.notes).length) return false;
+  list.push({ date: s0, notes: ns.notes, rit: {}, text: '', xp: 0, auto: true });
+  S._epoch++;
+  return true;
+}
 export function brasinhaTick() {
   const b = S.core?.brasinha;
   if (!b) return null;
@@ -169,6 +183,7 @@ export function commit(docs, fn, opts = {}) {
   if (cured) docs.push('core', 'loja');
   pragaWeek(docs, pgBefore.length > 0);
   if (brasinhaTick()) docs.push('core'); // v7.3b
+  if (semanaAuto()) docs.push('core'); // v11.3: a nota da semana sozinha (o baú saiu)
   const extra = sync();
   if (extra.changed) docs.push('core');
   { // v6.4: a loja tranca com 3 atrasadas e só destranca quando não sobrar nenhuma

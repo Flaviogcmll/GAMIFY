@@ -52,7 +52,7 @@ export const CIENCIA = [
     ['Sem chicote', 'Ser gentil com você depois de falhar faz tentar de novo. Se culpar faz evitar.', 'Revisão da noite "sem culpa", o ANTÍDOTO, a costura.', 'Breines e Chen, 2012 · Wohl, Pychyl e Bennett, 2010 (perdoar-se reduz a procrastinação)'],
     ['Força de vontade não é bateria', 'A ideia de que a força de vontade "acaba" não se confirmou nos estudos grandes. O que funciona é o ambiente fazer o trabalho por você.', 'A ENGRENAGEM: lembretes, entrevista e avisos automáticos (configura uma vez).', 'Vohs e colegas, 2021 (estudo em 36 laboratórios)'],
     ['Falar de fora', 'Falar consigo mesmo pelo próprio nome ("fulano, calma") ou ouvir de outro personagem ajuda a pensar com mais calma.', 'O PRIMO e a vila falando com você.', 'Kross e colegas, 2014 (autodistanciamento)'],
-    ['Gratidão anotada', 'Anotar coisas boas da semana melhorou o humor e até o sono de quem fez.', 'BAÚ DE DOMINGO e a REFLEXÃO.', 'Emmons e McCullough, 2003'],
+    ['Gratidão anotada', 'Anotar coisas boas da semana melhorou o humor e até o sono de quem fez.', 'A NOTA DA SEMANA e as ANOTAÇÕES.', 'Emmons e McCullough, 2003'],
   ]],
 ];
 

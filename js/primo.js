@@ -59,9 +59,12 @@ const curExpr = () => {
 // v10.24 (pedido do dono: "simplificar ao máximo os tutoriais"): dicas curtas e só do que existe hoje
 const TIPS = ['Errou? O ↩ desfaz.', 'Botão direito no ☐ cancela sem castigo.', 'Shift + clique escolhe várias.',
   'O alfinete prende o bloco no começo.', 'Arraste pra uma hora no MEU DIA.', 'Travou? Toca em mim.'];
+let ampl = null;
 function ambient() {
   const now = Date.now();
-  const pl = pragaLine(); if (pl && Math.random() < 0.75) return { text: pl, expr: R.praga(S).noite ? 'preocupado' : 'suspeito', at: now }; // v7.3: paranoico (medo só na PRAGA)
+  // v11.3 (pedido do dono: "sempre que abro ou fecho bloco o PRIMO tá falando"): a fala da Praga também fica 3 min (antes era sorteada a cada redesenho)
+  if (ampl && now - ampl.at < 3 * 60000 && pragaLine()) return ampl;
+  const pl = pragaLine(); if (pl && Math.random() < 0.75) return (ampl = { text: pl, expr: R.praga(S).noite ? 'preocupado' : 'suspeito', at: now }); // v7.3: paranoico (medo só na PRAGA)
   if (!amb || now - amb.at > 3 * 60000) { const pz = Math.random() < 0.5 ? prazoLine() : ''; if (pz) { amb = { text: pz, expr: 'suspeito', at: now }; return amb; } /* v10.24: fala mais dos prazos perto */ const tip = Math.random() < 0.2, text = tip ? TIPS[Math.floor(Math.random() * TIPS.length)] : primoLine('auto'); amb = { text, expr: tip ? 'piscada' : lastExpr(), at: now, shownAt: now, typed: false }; }
   return amb;
 }
@@ -98,6 +101,7 @@ function tabLine(route) {
   return (tabCache[route] = { text: primoLine('tab:' + route), expr: lastExpr(), at: now, typed: false });
 }
 /** escreve a fala nos lugares da tela que mostram o PRIMO (cartão, central, faixa de cada aba) */
+const falou = new Map();
 export function paintSpeech() {
   const els = [...document.querySelectorAll('[data-pspeech]')];
   if (!els.length) return;
@@ -107,7 +111,9 @@ export function paintSpeech() {
     const src = kind.startsWith('saber:') ? saberSrc(el, kind.slice(6)) : live ? rx : kind.startsWith('tab:') ? tabLine(kind.slice(4)) : ambient();
     if (el.dataset.said === src.text) continue;
     el.dataset.said = src.text;
-    if (!src.typed) { src.typed = true; talkUntil = Date.now() + src.text.length * 26; say(el, src.text); } else if (!el.classList.contains('typing')) el.textContent = src.text;
+    // v11.3: redesenho (abrir/fechar bloco, trocar de aba) não faz ele falar de novo a mesma frase
+    if (!src.typed && falou.get(src.text) > Date.now() - 10 * 60000) src.typed = true;
+    if (!src.typed) { src.typed = true; falou.set(src.text, Date.now()); talkUntil = Date.now() + src.text.length * 26; say(el, src.text); } else if (!el.classList.contains('typing')) el.textContent = src.text;
   }
 }
 
