@@ -11,7 +11,7 @@ const ls = {
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ───────────────────────── VOZ DO PRIMO ─────────────────────────
-// blip = roinc de porquinho 8-bit (v11; antes eram bipes de RPG; a chave 'blip' continua) · fala = voz de verdade do aparelho (pt-BR) · mudo
+// blip = roinc de porco de verdade, arquivo CC0 (v11.3; antes bipes de RPG e roinc gerado; a chave 'blip' continua) · fala = voz de verdade do aparelho (pt-BR) · mudo
 export const voiceMode = () => ls.get('gamify-ui:voice', 'blip');
 export const setVoice = (m) => ls.set('gamify-ui:voice', m);
 function speakReal(text) {
@@ -42,7 +42,7 @@ export function say(el, text, { voice = true } = {}) {
     i += 1;
     el.textContent = text.slice(0, i);
     const ch = text[i - 1];
-    if (mode === 'blip' && i % 4 === 1 && /\p{L}/u.test(ch || '')) oinc(ch); // v11: um roinc a cada sílaba, mais ou menos
+    if (mode === 'blip' && i % 40 === 1 && /\p{L}/u.test(ch || '')) oinc(ch); // v11.3: roinc de verdade no começo da frase (e a cada ~1 s nas compridas)
     if (i >= text.length || !el.isConnected) { clearInterval(el._typer); el.classList.remove('typing'); el.textContent = text; }
   }, 26);
 }
