@@ -3336,3 +3336,57 @@ li.task { font-size: 14.5px; }
   .dia-fam:not(.cont):not(.solto-f) > :not(.dia-t):not(.dia-plus) { grid-column: 1 / -1; justify-self: start; }
   .dia-fam:not(.cont):not(.solto-f) > .dia-plus { align-self: center; justify-self: start; }
 }
+
+/* ───────────── v11.3 (bloco APP de 14/12) ───────────── */
+/* MURAL voltou (pedido do dono: "volta como estava, tava legal, bem personalizável") */
+.mural { position: relative; min-height: 160px; }
+.group .mural > .mitem, .mural > .mitem { position: absolute; display: block; min-height: 0; }
+.mural > .mitem.pi-solto > article.block { box-shadow: 0 22px 34px -14px var(--shadow, rgba(46, 36, 48, .4)); rotate: 0deg !important; }
+.mural .fita[data-handle="block"] { cursor: grab; }
+@media (max-width: 899px), (pointer: coarse) { .mural { height: auto !important; display: flex; flex-direction: column; gap: 12px; } .group .mural > .mitem, .mural > .mitem { position: static; width: auto !important; } }
+/* FEIRA mais curta (pedido do dono: "quanto menos ter que rolar, melhor"): itens mais baixos e, no celular, 2 por linha */
+.vitrine .shop, .shop { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.item { min-height: 0; padding: 10px; gap: 5px; }
+.item .ic { font-size: 28px; }
+@media (max-width: 640px) {
+  .vitrine .shop, .shop { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .item { padding: 8px 7px; gap: 4px; text-align: center; }
+  .item .ic { font-size: 24px; }
+  .item .ic .kicon { transform: scale(.75); margin: -6px auto; }
+  .item .in { font-size: 11.5px; }
+  .item .ia { justify-content: center; }
+  .item .ia .btn { padding-left: 8px; padding-right: 8px; }
+}
+/* MISSÕES no celular: as missões primeiro, o PRIMO depois (antes o painel dele vinha antes: ~1300 px até a 1ª tarefa) */
+@media (max-width: 860px) {
+  .quests > .side { order: 1; }
+}
+/* números da FEIRA em letra de número (na Pixelify o 5 parece S) */
+.item .ip { font: 700 13px/1.4 var(--f-mono); }
+/* CADERNETA em tom PASTEL (pedido do dono: "menos forte, menos contrastada, mais pastel, blend in the app"): capa de papel kraft claro,
+   letra marrom, pesponto e elástico suaves. De noite, um marrom-ameixa só um pouco mais claro que o painel. */
+.cad-capa, .todas-top .cad-novo {
+  color: #6b4a34; background: linear-gradient(180deg, #ecd9bd, #e2c9a6); background-blend-mode: normal;
+  box-shadow: inset 0 0 0 1.5px rgba(150, 110, 70, .28), inset 5px 0 0 rgba(150, 110, 70, .14), 0 2px 0 rgba(150, 110, 70, .30), 2px 4px 0 var(--shadow, rgba(78, 52, 96, .14));
+}
+.cad-capa::before, .todas-top .cad-novo::before { border-color: rgba(150, 110, 70, .35); }
+.cad-capa .cad-nome { text-shadow: none; }
+.cad-capa .cad-n .bad { color: var(--c-urg); }
+.cad-capa .cad-btns .icon-btn { color: #6b4a34; background: rgba(255, 250, 241, .45); }
+.cad-elastico { background: linear-gradient(90deg, #b8899a, #d2a8b6 50%, #b8899a); box-shadow: none; opacity: .85; }
+.todas-top .cad-novo:active { box-shadow: inset 5px 0 0 rgba(150, 110, 70, .2), 0 1px 0 rgba(150, 110, 70, .3); }
+.cad-folhas::after { opacity: .3; }
+:root[data-mode="night"] .cad-capa, :root[data-mode="night"] .todas-top .cad-novo { color: #ead7c0; background: linear-gradient(180deg, #4a3a38, #413231); box-shadow: inset 0 0 0 1.5px rgba(234, 215, 192, .14), inset 5px 0 0 rgba(0, 0, 0, .12), 0 2px 0 #1f1712; }
+:root[data-mode="night"] .cad-capa .cad-btns .icon-btn { color: #ead7c0; background: rgba(0, 0, 0, .15); }
+:root[data-mode="night"] .cad-capa::before, :root[data-mode="night"] .todas-top .cad-novo::before { border-color: rgba(234, 215, 192, .22); }
+/* LEITURA MAIS FÁCIL (pedido do dono: "app de mais fácil leitura e melhor clareza visual"): o texto apagadinho (--dim, datas, legendas,
+   "meta") tinha contraste 3:1 com o papel; agora passa de 4,5:1 (o mínimo pra letra pequena), de dia e de noite */
+:root { --dim: #7a6656; }
+:root[data-mode="night"] { --dim: #a8939e; }
+/* RITUAIS no celular: o nome e o "quando" usam a largura toda (antes ficavam espremidos ao lado dos botões, 5 linhas cada) */
+@media (max-width: 640px) {
+  .rec-rit .li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .rec-rit .li > .row { justify-content: flex-end; }
+}
+/* selos de prazo (HOJE, AMANHÃ, EM 2d, ATRASADO…) em letra de número: na Pixelify o E e o 2 viravam desenho */
+.chip { font-family: var(--f-mono); font-weight: 700; letter-spacing: .2px; }

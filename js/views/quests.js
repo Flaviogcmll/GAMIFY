@@ -15,6 +15,7 @@ import { arrange } from '../painel.js';
 import { moscasHtml, moscaMortaHtml } from '../moscas.js';
 import { soltas } from '../organiza.js';
 import { payChip } from '../pagamentos.js';
+import { muralPc } from '../mural.js';
 
 const sortOrd = (a, b) => a.ord - b.ord;
 /** v7.1: ORDENAR pelo menu ≡ (só na tela: a ordem guardada não muda). Uma escolha por janela, lembrada no aparelho.
@@ -67,9 +68,14 @@ const cols3 = (items, blocks = [], ordenado = false) => {
   items.forEach((h, i) => cs[colOf(blocks[i], i, n, ordenado)].push(`<div class="mitem" style="order:${i}">${fita(blocks[i])}${h}</div>`));
   return cs.map((c, k) => `<div class="mcol" data-col="${k}">${c.join('')}</div>`).join('');
 };
-/** v11.1 (pedido do dono: "os blocos sempre seguem um grid, tira o orgânico"): sempre as colunas; arrastar pela fita muda de coluna e de lugar
- *  (o MURAL solto da v10.19 saiu; a migração v11-grade passou a posição de cada post-it pra coluna + ordem) */
-const board = (htmls, blocks, key, qs) => `<div class="mcols" data-mural-key="${key}">${cols3(htmls, blocks, !!qs)}</div>`;
+/** v10.19 MURAL (pedido do dono; saiu na v11.1 e VOLTOU na v11.3): no PC, se algum bloco desta janela já tem lugar (b.pos), os post-its ficam
+ *  soltos (mural.js posiciona); senão, as colunas de sempre (o 1º arrasto pela fita congela as colunas e vira mural). Ordenado (≡) sempre usa colunas. */
+function board(htmls, blocks, key, qs) {
+  if (!(muralPc() && !qs && blocks.some((b) => b?.pos))) return `<div class="mcols" data-mural-key="${key}">${cols3(htmls, blocks, !!qs)}</div>`;
+  return `<div class="mural" data-mural-key="${key}">${htmls.map((h, i) => { const b = blocks[i], p = b?.pos; return `<div class="mitem mcol" ${b ? `data-bid="${b.id}"` : ''} ${p ? `data-x="${p.x}" data-y="${p.y}"${p.h ? ` data-h="${p.h}"` : ''}` : ''} style="z-index:${b?.z || 1}">${fita(b)}${h}</div>`; }).join('')}</div>`;
+}
+/** ▦ ARRUMAR: aparece no PC quando os post-its estão soltos; volta tudo pras colunas */
+const muralArrumar = (blocks) => (muralPc() && blocks.some((b) => b?.pos) ? `<button class="btn sm" data-act="mural-arrumar" data-ids="${blocks.filter((b) => b?.pos).map((b) => b.id).join(',')}" title="Os post-its soltos voltam pras colunas (dá pra desfazer no ↩)">▦ ARRUMAR</button>` : '');
 /** sem MOSTRAR FEITAS: some tudo que foi feito ou cancelado (o ↩ desfaz um clique errado) */
 const visible = (t) => R.isOpen(t) || t.st === 'sent';
 /** botão REVISADO (selo de 2 dias) no fim de uma lista ou bloco */
@@ -85,7 +91,7 @@ function bossPanel(ui) {
   const hidden = S.quests.bosses.length - list.length;
   return `<div class="group wide" data-group="bs" data-win="boss"><!-- v10.4 (pedido do dono): a faixa vermelha "BOSSES" saiu; a aba já diz onde você está -->
     <p class="bhelp">👹 Meta grande. Cada tarefa feita tira vida; zerou, ele cai.</p>
-    <form class="row" data-form="add-boss" autocomplete="off"><input class="inp grow" name="text" placeholder="+ novo boss" aria-label="Novo boss"></form>
+    <form class="row" data-form="add-boss" autocomplete="off"><input class="inp grow" name="text" placeholder="+ novo boss" aria-label="Novo boss">${bqs ? '' : muralArrumar(list.map((b) => R.findBlock(S, b.block)))}</form>
     ${list.length ? board(list.map(card), list.map((b) => R.findBlock(S, b.block)), 'boss', bqs) : '<div class="empty">nenhum boss. Dê um nome à meta grande e quebre em subtarefas.</div>'}
     ${hidden > 0 ? `<button class="more" data-act="toggle-stalled">⬛ ${hidden} parado(s) · mostrar</button>` : ''}</div>`;
 }
@@ -119,7 +125,7 @@ function blockCard(b, ui, opts = {}) {
   return `<article class="block ${closed ? 'closed' : ''} ${boss ? 'boss-b' : ''} ${paused ? 'paused' : ''} ${shut ? 'collapsed' : ''} ${rev ? 'reviewed' : ''}" data-color="${b.st === 'wait' ? 'purple' : boss ? 'red' : b.color === 'black' ? 'black' : b.plano ? 'plano' : b.color || 'none'}" data-drop-block="${b.id}">
     <div class="bh"><div class="stripe"></div>
       <button class="icon-btn bchev" data-act="collapse" data-k="b:${b.id}" aria-label="Recolher bloco"><span class="chev">${shut ? '▸' : '▾'}</span></button><div class="bt" data-act="${boss ? 'edit-boss' : 'edit-block'}" data-id="${boss ? boss.id : b.id}">${head}</div>
-      <div class="bbtns">${boss ? `<button class="icon-btn" data-act="boss-toggle" data-id="${boss.id}" aria-label="${bdone ? 'Reabrir' : 'Resolver'} boss" title="${bdone ? 'Reabrir' : 'Resolver na hora'}">${bdone ? '↺' : '⚔'}</button>` : ''}${!closed && open.length ? `<button class="icon-btn done-all" data-act="done-all" data-id="${b.id}" title="Concluir todas as tarefas deste bloco" aria-label="Concluir tudo">✓</button>` : ''}${!closed && !boss ? `<button class="icon-btn cancel-all" data-act="cancel-block" data-id="${b.id}" title="Cancelar o bloco inteiro (sem XP; dá pra desfazer)" aria-label="Cancelar bloco">✕</button>` : ''}${closed ? '' : `<button class="icon-btn rev-ic ${rev ? 'on' : ''}" data-act="review-block" data-id="${b.id}" title="${rev ? 'Revisado (o selo dura 2 dias): toque pra tirar' : 'Marcar como revisado: olhei e está tudo em ordem (o selo dura 2 dias)'}" aria-label="Revisado">👁</button>`}<button class="icon-btn" data-act="sort" data-block="${b.id}" title="Organizar por data">⇅</button><button class="icon-btn ${pinned.includes(b.id) ? 'on' : ''}" data-act="pin-block" data-id="${b.id}" title="${pinned.includes(b.id) ? 'Tirar o post-it da tela' : 'Virar post-it na tela (fica sempre à mão, em qualquer aba)'}" aria-label="Post-it na tela">🗒</button></div>
+      <div class="bbtns">${boss ? `<button class="icon-btn" data-act="boss-toggle" data-id="${boss.id}" aria-label="${bdone ? 'Reabrir' : 'Resolver'} boss" title="${bdone ? 'Reabrir' : 'Resolver na hora'}">${bdone ? '↺' : '⚔'}</button>` : ''}${!closed && open.length ? `<button class="icon-btn done-all" data-act="done-all" data-id="${b.id}" title="Concluir todas as tarefas deste bloco" aria-label="Concluir tudo">✓</button>` : ''}${!closed && !boss ? `<button class="icon-btn cancel-all" data-act="cancel-block" data-id="${b.id}" title="Cancelar o bloco inteiro (sem XP; dá pra desfazer)" aria-label="Cancelar bloco">✕</button>` : ''}${!closed && !boss && open.length ? `<button class="icon-btn explode-ic" data-act="explodir" data-id="${b.id}" title="💥 Explodir: o bloco é concluído e some, e cada tarefa vira um bloco novo aqui" aria-label="Explodir bloco">💥</button>` : ''}${closed ? '' : `<button class="icon-btn rev-ic ${rev ? 'on' : ''}" data-act="review-block" data-id="${b.id}" title="${rev ? 'Revisado (o selo dura 2 dias): toque pra tirar' : 'Marcar como revisado: olhei e está tudo em ordem (o selo dura 2 dias)'}" aria-label="Revisado">👁</button>`}<button class="icon-btn" data-act="sort" data-block="${b.id}" title="Organizar por data">⇅</button><button class="icon-btn ${pinned.includes(b.id) ? 'on' : ''}" data-act="pin-block" data-id="${b.id}" title="${pinned.includes(b.id) ? 'Tirar o post-it da tela' : 'Virar post-it na tela (fica sempre à mão, em qualquer aba)'}" aria-label="Post-it na tela">🗒</button></div>
     </div>
     ${shut && !closed ? addLine('shut-add') : ''}
     <div class="bbody">${closed || shut ? '' : addLine('')}
@@ -144,13 +150,13 @@ function cadsHtml(key, active, ui) {
 
 /** `g` = tipo-base (bd, tr, cap, gs). `win` = janela criada pelo dono (só os blocos guardados nela) */
 function group(g, ui, win = null) {
-  const blocks = R.tabBlocks(S, win ? 'w:' + win.id : g).sort(sortOrd);
+  const blocks = R.tabBlocks(S, win ? 'w:' + win.id : g).filter((b) => !b.exploded).sort(sortOrd); // v11.3 (pedido do dono): o explodido é concluído e SOME na hora (os outros fechados esperam o ATUALIZAR)
   const qs = qsortOf(ui, win ? 'w:' + win.id : g), active = pinSort(blocks.filter(stalledOff(ui)), sortBlocks(blocks.filter(stalledOff(ui)), qs)); // v7.7: ordenado = em sequência nas 3 colunas (a coluna guardada vale sem ordenar)
   // v9.5 (pedido do dono): toda janela tem no topo a linha de escrever (pergunta o dia e o bloco), o ORGANIZAR e o 🔥 das urgentes
   const cads = A.cadernetas(win ? 'w:' + win.id : g), cadIds = new Set(cads.map((c) => c.id)), solto = active.filter((b) => !cadIds.has(b.cad));
   const key = win ? 'w:' + win.id : g, urg = S.quests.tasks.filter((t) => t.block && R.isOpen(t) && t.st !== 'wait' && t.color === 'red' && R.catOf(S, t) === key).length;
   return `<div class="group" data-group="${g}" data-win="${key}">
-    <div class="todas-top"><button class="cad-novo" data-act="cad-new" data-win="${key}" title="Nova caderneta: junta os blocos de um tema e recolhe como um banner"><span class="cad-elastico" aria-hidden="true"></span>📒 + CADERNETA</button><form class="addline todas-add" data-form="win-add" data-win="${key}" autocomplete="off"><input class="inp" name="text" placeholder="+ escrever" aria-label="Nova tarefa ou bloco nesta janela"></form><button class="btn sm" data-act="organizar" title="Dar prazo pro que está sem">🗂 ORGANIZAR</button><button class="btn sm ${urg ? 'urg-n' : ''}" data-act="urg-open" title="As PRA HOJE (vencem hoje ou já passaram)">🔥 ${urg}</button></div>
+    <div class="todas-top"><button class="cad-novo" data-act="cad-new" data-win="${key}" title="Nova caderneta: junta os blocos de um tema e recolhe como um banner"><span class="cad-elastico" aria-hidden="true"></span>📒 + CADERNETA</button><form class="addline todas-add" data-form="win-add" data-win="${key}" autocomplete="off"><input class="inp" name="text" placeholder="+ escrever" aria-label="Nova tarefa ou bloco nesta janela"></form><button class="btn sm" data-act="organizar" title="Dar prazo pro que está sem">🗂 ORGANIZAR</button><button class="btn sm ${urg ? 'urg-n' : ''}" data-act="urg-open" title="As PRA HOJE (vencem hoje ou já passaram)">🔥 ${urg}</button>${qs ? '' : muralArrumar(solto)}</div>
     ${cadsHtml(key, active, ui)}
     ${solto.length ? board(solto.map((b) => blockCard(b, ui)), solto, key, qs) : cads.length ? '' : '<div class="empty">nenhum bloco.</div>'}
     ${blocks.length > active.length ? `<button class="more" data-act="toggle-stalled">⬛ ${blocks.length - active.length} parado(s) · mostrar</button>` : ''}</div>`;
@@ -320,7 +326,7 @@ export function extendQuests(ACTIONS, FORMS, render) {
     'cad-rename': (d) => { const c = (S.quests.cadernetas || []).find((x) => x.id === d.id); if (c) cadNome(c.name, c.win, c.id); },
     'cad-del': (d) => { const c = (S.quests.cadernetas || []).find((x) => x.id === d.id); if (!c) return; ask('💥 Explodir a caderneta?', `"${esc(c.name)}" some e os blocos dela ficam soltos na janela (nada é apagado). Dá pra desfazer no ↩.`, '💥 EXPLODIR', false).then((ok) => { if (!ok) return; const el = document.querySelector(`.caderneta[data-cad="${c.id}"]`), n = S.quests.blocks.filter((b) => b.cad === c.id && b.st !== 'done').length; explosao(el, n, () => { const r = A.explodeCaderneta(c.id); if (r?.msg) toast(esc(r.msg), 'good'); }); }); },
     explodir: (d) => { const b = R.findBlock(S, d.id); if (!b) return; const n = S.quests.tasks.filter((t) => t.block === b.id && (R.isOpen(t) || t.st === 'sent') && !(t.parent && S.quests.tasks.some((p) => p.id === t.parent && p.block === b.id && R.isOpen(p)))).length;
-      ask('💥 Explodir o bloco?', `"${esc(R.blockName(b))}" morre e cada tarefa em aberto vira um bloco novo aqui mesmo (${n}). Os passos delas viram as tarefas. As feitas e canceladas vão pro ARQUIVO. Dá pra desfazer no ↩.`, '💥 EXPLODIR', false).then((ok) => { if (!ok) return; closeModal(); const el = document.querySelector(`article.block[data-drop-block="${b.id}"]`)?.closest('.mitem'); explosao(el, n, () => { const r = A.explodeBlock(b.id); if (r?.error) toast(esc(r.error), 'bad'); else if (r?.msg) toast(esc(r.msg), 'good'); }); }); },
+      ask('💥 Explodir o bloco?', `"${esc(R.blockName(b))}" é concluído e some, e cada tarefa em aberto vira um bloco novo aqui mesmo (${n}). Os passos delas viram as tarefas. As feitas e canceladas vão pro ARQUIVO. Dá pra desfazer no ↩.`, '💥 EXPLODIR', false).then((ok) => { if (!ok) return; closeModal(); const el = document.querySelector(`article.block[data-drop-block="${b.id}"]`)?.closest('.mitem'); explosao(el, n, () => { const r = A.explodeBlock(b.id); if (r?.error) toast(esc(r.error), 'bad'); else if (r?.msg) toast(esc(r.msg), 'good'); }); }); },
     'weekly-pick': () => { // v10.8 (bug do dono: "as avulsas não aparecem"): entram também as AGUARDANDO e as do VAI E VOLTA enviadas
       const sunday = new Date().getDay() === 0, target = sunday ? addDays(today(), 1) : today();
       const cur = new Set(R.weeklyMissions(S, target).ids), list = [...R.openTasks(S), ...S.quests.tasks.filter((t) => t.st === 'sent')].sort((a, b) => (cur.has(b.id) - cur.has(a.id)) || (R.parse(b).star - R.parse(a).star) || (a.due || '9').localeCompare(b.due || '9'));

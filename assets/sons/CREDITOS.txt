@@ -13,3 +13,6 @@ Sons da PRAGA (v6.6). Todos CC0 (domínio público), do OpenGameArt.org. Cortado
 - k-pano.mp3 ← cloth1 · k-livro.mp3 ← bookFlip1 · k-livro-fecha.mp3 ← bookClose · k-panela1/2.mp3 ← metalPot1/3 · k-rangido.mp3 ← creak1 · k-passo.mp3 ← (Impact Sounds) footstep_grass_000
 - k-lata.mp3 ← impactTin_medium_003 · k-sino.mp3 ← impactBell_heavy_001 (Impact Sounds)
 - k-plim.mp3 ← pluck_002 (Interface Sounds)
+
+(v11.3) A voz do PRIMO (o roinc) é um porco de verdade, CC0 (domínio público), do Freesound.org. Cortado, normalizado e convertido para mp3 mono.
+- roinc.mp3 ← "Pig Oink" (qubodup)  https://freesound.org/people/qubodup/sounds/442906/ · remix de "Angry Pig Oinking" (Jofae, também CC0)  https://freesound.org/people/josepharaoh99/sounds/352698/

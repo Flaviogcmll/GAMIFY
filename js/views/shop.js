@@ -68,7 +68,7 @@ function mochila() {
 function barracas(tot, shop, ui) {
   return S.loja.cats.filter((c) => S.loja.ferreiro.some((f) => f.cat === c)).map((c) => {
     const n = S.loja.ferreiro.filter((f) => f.cat === c), open = n.filter((f) => f.nv <= tot.level && !(S.loja.purchases.some((p) => p.kind === 'ferreiro' && p.itemId === f.id) && !f.repeat)).length;
-    return `<div class="card barraca"><header><h2>${FER_ICON[c] || '⚒'} BARRACA ${esc(c)}</h2><span class="meta">${n.length} itens · ${open} no seu nível</span></header>${ferreiro(tot, shop, ui, c)}</div>`;
+    return `<div class="card barraca" data-gk="barraca"><header><h2>${FER_ICON[c] || '⚒'} BARRACA ${esc(c)}</h2><span class="meta">${n.length} itens · ${open} no seu nível</span></header>${ferreiro(tot, shop, ui, c)}</div>`;
   }).join('');
 }
 /** itens do FERREIRO de UMA categoria (v7.4: cada categoria era uma banca; v7.7: uma BARRACA, numa linha) */

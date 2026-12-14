@@ -259,15 +259,11 @@ window.addEventListener('pagehide', () => { try { ctx?.suspend(); } catch { /* *
 
 // ───── v3.5: VOZ DO PRIMO (estilo "animalese": um bip por sílaba, com a altura da vogal) ─────
 const VOWEL = { a: 0, á: 0, à: 0, ã: -1, â: 0, e: 4, é: 5, ê: 4, i: 9, í: 9, o: -3, ó: -2, ô: -3, õ: -4, u: -5, ú: -5 };
-/** v11 (pedido do dono): a FALA do PRIMO em roinc 8-bit: um roinc curtinho por sílaba, o tom muda com a vogal */
-export function oinc(ch, vol = 0.05) {
-  if (prefs.sfx <= 0) return;
-  try {
-    if (!ensure()) return;
-    if (ctx.state === 'suspended') ctx.resume();
-    const semi = VOWEL[ch?.toLowerCase?.()] ?? 0;
-    roinc(ctx.currentTime + 0.005, 2 ** ((semi + (Math.random() - 0.5) * 2) / 12), vol, 0.09 + Math.random() * 0.03);
-  } catch { /* sem som */ }
+/** v11.3 (pedido do dono: "pega um roinc da net"): a FALA do PRIMO usa o roinc de porco DE VERDADE (assets/sons/roinc.mp3, CC0).
+ *  Um roinc no começo da frase; o tom muda um pouquinho com a vogal. */
+export function oinc(ch, vol = 0.5) {
+  const semi = VOWEL[ch?.toLowerCase?.()] ?? 0;
+  playFile('roinc', { vol, rate: 1.12 * 2 ** ((semi * 0.4 + (Math.random() - 0.5) * 1.5) / 12), dur: 0.42 });
 }
 /** um bip de voz. `base` = altura da voz em Hz; `ch` = a letra (vogais mudam o tom) */
 export function blip(ch, base = 240, vol = 0.07) {
@@ -292,13 +288,15 @@ const FILES = {};
 const fileBuf = (n) => (FILES[n] ||= fetch(new URL(`assets/sons/${n}.mp3`, document.baseURI).href).then((r) => (r.ok ? r.arrayBuffer() : null)).then((a) => (a ? ctx.decodeAudioData(a) : null)).catch(() => null));
 let heard = false; // o navegador só deixa tocar som depois do 1º toque/clique
 document.addEventListener('pointerdown', () => { heard = true; if (pendingDrone != null) { const l = pendingDrone; pendingDrone = null; pragaDrone(l); } }, { capture: true });
-export async function playFile(n, { vol = 1, rate = 1 } = {}) {
+export async function playFile(n, { vol = 1, rate = 1, dur = 0, delay = 0 } = {}) {
   if (prefs.sfx <= 0 || !heard) return;
   try {
     if (!ensure()) return; if (ctx.state === 'suspended') ctx.resume();
     const b = await fileBuf(n); if (!b) return;
-    const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.playbackRate.value = rate * (0.97 + Math.random() * 0.06); g.gain.value = vol;
-    s.connect(g).connect(bus.sfx); s.start();
+    const s = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime + delay; s.buffer = b; s.playbackRate.value = rate * (0.97 + Math.random() * 0.06); g.gain.setValueAtTime(vol, t);
+    // v11.3: `dur` = tocar só o comecinho (o fim some macio, sem estalo)
+    if (dur) { g.gain.setValueAtTime(vol, t + dur * 0.7); g.gain.linearRampToValueAtTime(0.0001, t + dur); }
+    s.connect(g).connect(bus.sfx); s.start(t); if (dur) s.stop(t + dur + 0.02);
   } catch { /* sem som */ }
 }
 let drone = null, pendingDrone = null;
@@ -395,18 +393,9 @@ export function salGrosso() {
   [84, 88, 91, 96].forEach((m, i) => tone(mtof(m), t + 0.5 + i * 0.12, 1.6, { type: 'sine', vol: 0.07 - i * 0.01 }));
   noise(t + 1.2, 1.2, { type: 'lowpass', freq: 600, vol: 0.06 }); // o "ufa"
 }
-/** v10.24 ROINC 8-bit: onda quadrada que sobe e desce (o "roinc"), com um ronco rápido no volume e um filtro que tira o chiado */
-function roinc(t, k = 1, vol = 0.07, d = 0.15) {
-  const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter(), l = ctx.createOscillator(), lg = ctx.createGain();
-  o.type = 'square'; f.type = 'lowpass'; f.frequency.value = 1700; f.Q.value = 0.7;
-  o.frequency.setValueAtTime(230 * k * detune, t); o.frequency.linearRampToValueAtTime(400 * k * detune, t + d * 0.35); o.frequency.linearRampToValueAtTime(250 * k * detune, t + d);
-  l.type = 'square'; l.frequency.value = 38; lg.gain.value = vol * 0.45; l.connect(lg).connect(g.gain);
-  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.015); g.gain.setValueAtTime(vol, t + d * 0.7); g.gain.linearRampToValueAtTime(0.0001, t + d);
-  o.connect(f).connect(g).connect(bus.sfx); o.start(t); o.stop(t + d + 0.03); l.start(t); l.stop(t + d + 0.03);
-}
 /** a voz de cada um do ELENCO (toque no personagem do banner) */
 const VOZES = {
-  primo: (t) => { roinc(t, 1); roinc(t + 0.2, 1.12); }, // v10.24 (pedido do dono): roinc roinc de videogame 8-bit
+  primo: () => { playFile('roinc', { vol: 0.6, rate: 1.1 }); playFile('roinc', { vol: 0.5, rate: 1.22, dur: 0.4, delay: 0.5 }); }, // v11.3: roinc de porco de verdade (CC0), duas vezes
   brasinha: (t) => { for (let i = 0; i < 3; i++) tone(mtof(91 + i * 3), t + i * 0.09, 0.08, { type: 'sine', vol: 0.08, slide: 1.25 }); for (let i = 0; i < 6; i++) noise(t + Math.random() * 0.4, 0.02, { freq: 2500, vol: 0.06 }); },
   cajulina: (t) => miau(t, 1.25), rosemia: (t) => { miau(t, 1.05); [96, 100, 103].forEach((m, i) => tone(mtof(m), t + 0.45 + i * 0.07, 0.5, { type: 'sine', vol: 0.03 })); },
   'tia-mia': (t) => voice(t, 0.8, { f0: [380, 520, 330], f1: [380, 800, 400], f2: [2100, 1150, 760], vol: 0.09, vib: 22 }), // miau de vó, tremido

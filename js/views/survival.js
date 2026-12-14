@@ -146,8 +146,12 @@ export function ritualRow(r, td = today()) {
 }
 function ritualsPart(td) {
   const list = [...S.core.rituals].sort((a, b) => (R.ritualStatus(a, td).left ?? 99) - (R.ritualStatus(b, td).left ?? 99));
+  // v11.3 (pedido do dono: "quanto menos rolar, melhor"): aparecem os que vencem nos próximos 3 dias (no mínimo 6); o resto num toque
+  const all = isCollapsed('rit-todos'), perto = list.filter((r) => (R.ritualStatus(r, td).left ?? 99) <= 3).length;
+  const vis = all ? list : list.slice(0, Math.max(6, perto));
   return `<div class="rec-rit" id="v-rituais"><h3 class="rec-h">🔁 RITUAIS <small class="meta">gente, casa, trabalho: o que volta de tempos em tempos</small><button class="btn sm" data-act="edit-ritual">+ RITUAL</button></h3>
-    <div class="list">${list.map((r) => ritualRow(r, td)).join('') || '<div class="empty">nenhum ritual.</div>'}</div>${melhoresDatas(list, td)}</div>`;
+    <div class="list">${vis.map((r) => ritualRow(r, td)).join('') || '<div class="empty">nenhum ritual.</div>'}</div>
+    ${list.length > vis.length || all ? `<button class="more" data-act="collapse" data-k="rit-todos">${all ? '▴ só os mais perto' : `▾ mais ${list.length - vis.length} ritua${list.length - vis.length === 1 ? 'l' : 'is'} (mais longe)`}</button>` : ''}${melhoresDatas(list, td)}</div>`;
 }
 /** v10.19 MELHORES DATAS (pedido do dono): pela média de quando você FEZ cada ritual, a frequência que combina com a sua rotina + APLICAR */
 function melhoresDatas(list, td) {

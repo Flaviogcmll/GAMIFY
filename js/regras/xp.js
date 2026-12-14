@@ -96,7 +96,7 @@ export function stats(s) {
   const done = idx(s).comps;
   const days = Object.keys(s.marks?.days || {}).sort();
   const regDays = days.filter((d) => registered(s, d));
-  const blocks = allBlocks(s).filter((b) => b.st === 'done' && !b.canceled && !b.exploded); // v11.1: cancelado e explodido não contam como fechado
+  const blocks = allBlocks(s).filter((b) => b.st === 'done' && !b.canceled); // v11.1: cancelado não conta como fechado (v11.3, pedido do dono: o EXPLODIDO conta, ele é concluído)
   const weeks = Object.values(s.core?.weeks || {});
   const rituals = s.core?.rituals || [];
   const pessoa = new Set(rituals.filter((r) => r.type === 'pessoa').map((r) => r.id));
@@ -298,7 +298,7 @@ export function goldPrompts(s, td = today()) {
       const key = `${b.id}|${td.slice(0, 7)}`;
       if (+td.slice(8) >= dom && !got.has(key) && !done[key] && snooze[key] !== td)
         out.push({ key, block: b.id, title: b.title, amount: Math.round(v / 2), full: v, kind: 'mensal', label: `dia ${dom} · metade de ${v}` });
-    } else if (b.st === 'done' && !b.canceled && !b.exploded) {
+    } else if (b.st === 'done' && !b.canceled) {
       const key = `${b.id}|fechado`;
       if (!got.has(key) && !done[key] && snooze[key] !== td)
         out.push({ key, block: b.id, title: b.title, amount: Math.round(v / 2), full: v, kind: 'projeto', label: `projeto fechado · metade de ${v}` });

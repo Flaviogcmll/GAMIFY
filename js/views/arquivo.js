@@ -59,12 +59,10 @@ export function viewArquivo(ui) {
 // ───────────────────────── DIÁRIO E HISTÓRICOS ─────────────────────────
 export function historyCard() {
   const bonus = [...(S.core.bonus || [])].sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 25);
-  const suns = [...(S.core.sundays || [])].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 10);
   const jr = Object.entries(S.core.journal || {}).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 15);
   const del = (k, id) => `<button class="icon-btn" data-act="hist-del" data-k="${k}" data-id="${esc(id)}" aria-label="Apagar">🗑</button>`;
   return `<details class="card hist" style="margin-bottom:14px"><summary class="px">🧹 CORRIGIR HISTÓRICOS</summary>
     <label class="lbl">Bônus de XP</label><div class="list">${bonus.map((b) => `<div class="li"><div class="lt">${esc(b.label || b.kind)}<small>${fmtDM(b.date)} · +${b.xp || 0} XP${b.tickets ? ` · +${b.tickets}🎟` : ''}</small></div>${del('bonus', b.id)}</div>`).join('') || '<div class="empty">nada.</div>'}</div>
-    <label class="lbl">Baús de domingo</label><div class="list">${suns.map((x) => `<div class="li"><div class="lt">${fmtDM(x.date)}<small>+${x.xp} XP</small></div>${del('sunday', x.date)}</div>`).join('') || '<div class="empty">nada.</div>'}</div>
     <label class="lbl">Diário</label><div class="list">${jr.map(([d, x]) => `<div class="li"><div class="lt">${esc(x.a)}<small>${fmtDM(d)} · ${esc(x.q)}</small></div>${del('journal', d)}</div>`).join('') || '<div class="empty">nada.</div>'}</div></details>`;
 }
 
@@ -80,7 +78,6 @@ export function extendArquivo(ACTIONS, FORMS, render) {
     'hist-del': async (d) => {
       if (d.k === 'bonus') A.deleteBonus(d.id);
       else if (d.k === 'journal') A.deleteJournal(d.id);
-      else if (d.k === 'sunday' && await ask('Apagar este baú de domingo?', 'O XP dele sai da conta e você pode abrir outro nesse domingo. (Ctrl+Z desfaz.)', 'APAGAR', true)) A.deleteSunday(d.id);
     },
   });
   FORMS['arq-empty'] = (f) => { const ms = [...f.querySelectorAll('[name=m]:checked')].map((x) => x.value); closeModal(); if (!ms.length) return; const r = A.emptyArchive(ms); if (r?.error) toast(esc(r.error), 'bad'); else sfx('swish'); };
