@@ -3430,3 +3430,91 @@ li.task { font-size: 14.5px; }
 .mitem.bsel-on > article.block { box-shadow: 0 0 0 3px var(--c-ok), 0 6px 14px var(--shadow); }
 .mitem.bsel-on > .fita { filter: saturate(1.4); outline: 2px solid var(--c-ok); outline-offset: 1px; }
 .mitem.bsel-on.sel-pop > article.block { animation: sel-in .28s cubic-bezier(.2, .8, .3, 1) both; }
+/* ───── v11.5 (pedido do dono): MISSÕES DA SEMANA e BOSS DA SEMANA com a mesma cara de post-it dos blocos ───── */
+.topstrip .card.pnote { --bc: var(--c-atencao); position: relative; background: linear-gradient(172deg, color-mix(in srgb, var(--bc) 10%, var(--panel)), color-mix(in srgb, var(--bc) 17%, var(--panel))); border-radius: 4px 4px 18px 4px; border-color: color-mix(in srgb, var(--bc) 45%, var(--edge)); rotate: -.4deg; transition: rotate .2s; }
+.topstrip .card.pnote.wboss { --bc: var(--c-urg); rotate: .4deg; }
+.topstrip .card.pnote:hover, .topstrip .card.pnote:focus-within { rotate: 0deg; }
+.topstrip .card.pnote::after { content: ''; position: absolute; right: 0; bottom: 0; width: 18px; height: 18px; background: linear-gradient(315deg, var(--bg) 50%, color-mix(in srgb, var(--bc) 30%, var(--panel)) 50%); border-top-left-radius: 4px; pointer-events: none; }
+#main .topstrip .card.pnote::before { top: -9px; left: 50%; width: 66px; height: 18px; translate: -50% 0; rotate: -2deg; background: color-mix(in srgb, #fffaf1 60%, transparent); }
+#main .topstrip .card.pnote.wboss::before { rotate: 3deg; left: 42%; }
+:root[data-mode="night"] #main .topstrip .card.pnote::before { background: color-mix(in srgb, #fffaf1 26%, transparent); }
+@media (prefers-reduced-motion: reduce) { .topstrip .card.pnote { transition: none; } }
+/* ───── v11.5 MEU DIA com o RELÓGIO DO CORPO (pedido do dono): onde começa cada fase, uma etiqueta; cada hora com a faixinha da fase ───── */
+.dia-h[data-fase="despertar"] { --fz: var(--c-premio); } .dia-h[data-fase="foco"] { --fz: var(--c-acao); } .dia-h[data-fase="vale"] { --fz: var(--c-calma); }
+.dia-h[data-fase="pico2"] { --fz: var(--c-ok); } .dia-h[data-fase="desacelerar"] { --fz: var(--c-espera); } .dia-h[data-fase="recolher"], .dia-h[data-fase="sono"] { --fz: var(--c-neutro); }
+.dia-grid.rot-look .dia-h[data-fase] { box-shadow: 4px 0 0 var(--fz) inset; }
+.dia-grid.rot-look .dia-h[data-fase].now { box-shadow: 0 0 0 3px var(--accent) inset, 6px 0 0 var(--fz) inset; }
+.dia-h .dia-fase { grid-column: 1 / -1; order: -1; justify-self: start; display: inline-flex; gap: 4px; align-items: baseline; margin: 2px 0 0; padding: 1px 8px; border-radius: 999px; font: 700 11.5px/1.4 var(--f-mono); color: var(--fz); background: color-mix(in srgb, var(--fz) 12%, transparent); border: 1px dashed color-mix(in srgb, var(--fz) 55%, transparent); cursor: help; }
+.dia-h .dia-fase i { font-style: normal; font-weight: 600; color: var(--muted); }
+.neuro-linha { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: -4px 0 10px; padding: 7px 12px; border-radius: var(--rad, 12px); border: 1.5px dashed color-mix(in srgb, var(--c-calma) 45%, var(--line)); background: color-mix(in srgb, var(--c-calma) 7%, var(--panel)); font: 600 13px/1.4 var(--f-mono); color: var(--ink); }
+.neuro-linha .nl-stat { color: var(--muted); }
+.neuro-linha.limpo { border-style: solid; border-color: var(--c-premio); background: color-mix(in srgb, var(--c-premio) 14%, var(--panel)); }
+/* v11.5 (pedido do dono): números das horas do MEU DIA e da SEMANA bem maiores e legíveis (letra de número, não pixel) */
+.dia-h .dia-hh, .dia-grid.rot-look .dia-h .dia-hh { font: 800 15px/1 var(--f-mono); color: var(--ink); letter-spacing: -.3px; }
+.dia-h.past .dia-hh { color: var(--muted); }
+.dia-h.now .dia-hh { color: var(--c-acao); }
+.dia-grid.rot-look .dia-h { grid-template-columns: 54px minmax(90px, .9fr) 2fr; }
+@media (max-width: 700px) { .dia-grid.rot-look .dia-h { grid-template-columns: 46px 1fr; } .dia-h .dia-hh, .dia-grid.rot-look .dia-h .dia-hh { font-size: 14px; } .neuro-linha { font-size: 12px; padding: 6px 10px; } }
+/* ───── v11.5 TAMANHO DA LETRA (pedido do dono: "letra das coisas meio pequenas" + "boa clareza nas informações importantes e legendas") ─────
+   REGRAS → Visual → 🔠 P · M · G (html[data-letra], por aparelho). M é o padrão novo (~12% maior); P é como era. Só os TEXTOS crescem (os espaços não). */
+:root { --fs: 1.12; }
+:root[data-letra="p"] { --fs: 1; } :root[data-letra="g"] { --fs: 1.25; }
+body { font-size: calc(13.5px * var(--fs)); }
+li.task { font-size: calc(14.5px * var(--fs)); }
+.task .txt { font-size: calc(13.5px * var(--fs)); }
+.mcol article.block .task .txt, .list-card .task .txt { font-size: calc(14px * var(--fs)); }
+.task .txt small, .li .lt small { font-size: calc(11px * var(--fs)); }
+.meta, .lbl .meta { font-size: calc(11.5px * var(--fs)); }
+.chip { font-size: calc(10.5px * var(--fs)); }
+.task .info .chip { font-size: calc(9.5px * var(--fs)); }
+.chips .chip { font-size: calc(10.5px * var(--fs)); }
+.block .bt h3 { font-size: calc(13px * var(--fs)); }
+.block .bm { font-size: calc(12.5px * var(--fs)); }
+.card header h2 { font-size: calc(12px * var(--fs)); }
+.btn { font-size: calc(11px * var(--fs)); } .btn.sm { font-size: calc(10px * var(--fs)); }
+.inp, select.inp, textarea.inp, .gx-btn { font-size: calc(13.5px * var(--fs)); }
+.block .addline .inp { font-size: calc(13.5px * var(--fs)); }
+.empty, .bhelp { font-size: calc(12px * var(--fs)); }
+.dia-t { font-size: calc(12px * var(--fs)); }
+.sem-t { font-size: calc(11px * var(--fs)); }
+.dia-h .dia-rot { font-size: calc(11px * var(--fs)); }
+.dia-mess > header b { font-size: calc(11px * var(--fs)); }
+.etq, #fulltip.etq { font-size: calc(12px * var(--fs)); }
+.speech { font-size: calc(12px * var(--fs)); }
+.sem-hh { font: 800 calc(13px * var(--fs))/1 var(--f-mono); color: var(--ink); }
+@media (max-width: 860px) { .task .txt { font-size: calc(15px * var(--fs)); } .block .bt h3 { font-size: calc(12.5px * var(--fs)); } }
+/* ───── v11.5 PLANOS = SEMENTES (pedido do dono): o plano tem raizinhas embaixo, que crescem: 🌰 SEMENTE → 🌱 BROTO → 🌿 MUDA ─────
+   (cor de terra, desenhada em código; a borda continua neutra: plano nunca é verde) */
+.cal-p[data-broto] { position: relative; margin-bottom: 7px; overflow: visible; }
+.cal-p[data-broto]::after { content: ''; position: absolute; left: 10px; top: 100%; width: 34px; height: 8px; pointer-events: none; opacity: .75;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 8'%3E%3Cpath d='M5 0 C5 3 3 4 1 6 M5 0 C6 3 8 5 9 7 M5 2 C4 4 5 6 4 8' fill='none' stroke='%237a5a3c' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E") left top / auto 100% no-repeat; }
+.cal-p[data-broto="broto"]::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 8'%3E%3Cpath d='M6 0 C6 3 3 4 1 7 M6 0 C7 3 10 4 13 6 M6 1 C5 4 7 6 6 8 M9 3 C11 5 12 6 16 7' fill='none' stroke='%237a5a3c' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.cal-p[data-broto="muda"]::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 8'%3E%3Cpath d='M7 0 C7 3 3 4 0 7 M7 0 C8 3 12 4 16 5 M7 1 C6 4 8 6 7 8 M11 3 C14 5 17 6 22 7 M3 4 C2 5 2 6 1 8 M16 5 C19 5 24 6 30 6' fill='none' stroke='%237a5a3c' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E"); }
+:root[data-mode="night"] .cal-p[data-broto]::after { filter: brightness(1.8); }
+.plano-chip[data-broto="semente"] { border-style: dotted; }
+.plano-chip[data-broto="muda"] { border-style: solid; }
+/* ───── v11.5 📊 RELATÓRIO DA SEMANA ───── */
+.relat .rel-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 8px 0 4px; }
+.relat .rel-tiles > div { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border: 2px solid var(--line); border-radius: var(--rad, 12px); background: var(--panel-2); }
+.relat .rel-tiles small { font-size: calc(11px * var(--fs, 1)); color: var(--muted); }
+.relat .rel-tiles b.num { font: 800 calc(20px * var(--fs, 1))/1.1 var(--f-mono); }
+.relat .rel-s { margin-top: 12px; padding-top: 10px; border-top: 1.5px dashed var(--line); }
+.relat .rel-s h3 { margin: 0 0 6px; font: 400 calc(12px * var(--fs, 1))/1.3 var(--f-pixel); letter-spacing: .03em; text-transform: uppercase; }
+.relat .rel-s p { margin: 4px 0; }
+.relat .rel-horas { display: grid; grid-template-columns: repeat(18, 1fr); align-items: end; gap: 3px; height: 56px; margin-top: 8px; }
+.relat .rel-horas i { height: max(3px, var(--h)); border-radius: 3px 3px 0 0; background: color-mix(in srgb, var(--c-calma) 55%, var(--panel-2)); }
+.relat .rel-horas i.top { background: var(--c-premio); }
+.relat .rel-hx { display: flex; justify-content: space-between; font: 700 11px var(--f-mono); color: var(--muted); }
+.relat .rel-ol { margin: 4px 0 8px; padding-left: 20px; } .relat .rel-ol li { margin: 2px 0; }
+.relat .rel-ok { opacity: .55; } .relat .li.rel-ok button, .relat .rel-s.rel-ok button { pointer-events: none; }
+.relat .li.rel-ok .lt::after { content: ' ✓ feito'; color: var(--c-ok); font-weight: 700; }
+@media (max-width: 600px) { .relat .rel-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* v11.5 celular: os botões do bloco (✓ ✕ 💥 👁 ⇅ 🗒 e o ⚔ do boss) ganham uma fileira só deles em cima; o título fica com a largura toda
+   (com a letra maior, o título virava uma letra por linha) */
+@media (max-width: 860px) {
+  .block > .bh { grid-template-columns: 8px auto minmax(0, 1fr); }
+  .block > .bh .stripe { grid-row: 1 / span 2; }
+  .block > .bh .bbtns { grid-column: 2 / -1; grid-row: 1; justify-content: flex-end; flex-wrap: wrap; padding: 4px 4px 0; }
+  .block > .bh .bchev { grid-row: 2; grid-column: 2; }
+  .block > .bh .bt { grid-row: 2; grid-column: 3; }
+}

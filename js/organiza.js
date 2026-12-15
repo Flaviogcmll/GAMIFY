@@ -30,7 +30,7 @@ export function destOptions(sel = '') {
   }
   // v10.24 (pedido do dono): os BOSSES também são destino (a tarefa vira subtarefa do boss)
   const bosses = S.quests.blocks.filter((b) => b.st !== 'done' && b.group === 'bs').sort((a, z) => a.title.localeCompare(z.title));
-  if (bosses.length) out.push(`<optgroup label="👹 BOSSES">${bosses.map((b) => `<option value="${b.id}" ${sel === b.id ? 'selected' : ''}>👹 ${esc(R.blockName(b))}</option>`).join('')}</optgroup>`);
+  if (bosses.length || sel === 'new:bs') out.push(`<optgroup label="👹 BOSSES">${sel === 'new:bs' ? '<option value="new:bs" selected>👹 BOSS NOVO (o texto vira o boss)</option>' : ''}${bosses.map((b) => `<option value="${b.id}" ${sel === b.id ? 'selected' : ''}>👹 ${esc(R.blockName(b))}</option>`).join('')}</optgroup>`);
   return out.join('');
 }
 /** v9.9 (pedido do dono): "📦 MUDAR DE LUGAR" na janela da tarefa: qualquer bloco de qualquer janela, ou virar um bloco novo (ou BOSS) */

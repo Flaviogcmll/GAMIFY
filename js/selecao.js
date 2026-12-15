@@ -82,12 +82,12 @@ function blockBar(bar, pop) {
   document.body.classList.add('has-sel');
   if (!bar) { bar = document.createElement('div'); bar.id = 'selbar'; bar.setAttribute('role', 'toolbar'); document.body.appendChild(bar); }
   bar.setAttribute('aria-label', 'blocos selecionados'); bar.classList.remove('out');
-  const ids = bselIds(), n = ids.length, abertas = ids.some((id) => S.quests.tasks.some((t) => t.block === id && R.isOpen(t))), soBoss = ids.every((id) => BL(id)?.group === 'bs');
+  const ids = bselIds(), n = ids.length, abertas = ids.some((id) => S.quests.tasks.some((t) => t.block === id && R.isOpen(t)));
   bar.innerHTML = `<b class="sel-n" title="blocos selecionados">${n}</b><span class="sel-l">bloco${n > 1 ? 's' : ''}</span>
     <button class="btn sm pri" data-act="bsel-move" title="Guarda numa caderneta ou manda pra outra janela">📦 MOVER</button>
     <button class="btn sm" data-act="bsel-date" title="Dá o mesmo prazo pra todos">📅 DATA</button>
     ${abertas ? '<button class="btn sm" data-act="bsel-done" title="Conclui todas as tarefas abertas deles (↩ desfaz)">✓ CONCLUIR</button>' : ''}
-    ${abertas && !soBoss ? '<button class="btn sm" data-act="bsel-explode" title="Cada tarefa aberta vira um bloco; os blocos escolhidos são concluídos e somem">💥 EXPLODIR</button>' : ''}
+    ${abertas ? '<button class="btn sm" data-act="bsel-explode" title="Cada tarefa aberta vira um bloco; os blocos escolhidos são concluídos e somem">💥 EXPLODIR</button>' : ''}
     <button class="btn sm ghost" data-act="sel-clear" title="Tirar a seleção (Esc)">✕</button>
     <small class="sel-dica">Ctrl + clique na fita põe ou tira</small>`;
   if (pop) { bar.classList.remove('bump'); void bar.offsetWidth; bar.classList.add('bump'); }
@@ -193,7 +193,7 @@ export function extendSelecao(ACTIONS, FORMS) {
       BSEL.clear(); sfx('ready'); selPaint(); toast(`✓ ${ids.length} bloco${ids.length > 1 ? 's' : ''} concluído${ids.length > 1 ? 's' : ''}. ↩ desfaz.`, 'good');
     },
     'bsel-explode': () => {
-      const ids = bselIds().filter((id) => BL(id)?.group !== 'bs' && S.quests.tasks.some((t) => t.block === id && R.isOpen(t))); if (!ids.length) return;
+      const ids = bselIds().filter((id) => S.quests.tasks.some((t) => t.block === id && R.isOpen(t))); if (!ids.length) return;
       ask('💥 Explodir os blocos?', `${ids.length} bloco(s): cada tarefa aberta vira um bloco novo e eles são concluídos e somem. Dá pra desfazer no ↩.`, '💥 EXPLODIR', false).then((ok) => {
         if (!ok) return;
         sfx('explode'); A.batch('explodir blocos', () => { for (const id of ids) A.explodeBlock(id); });

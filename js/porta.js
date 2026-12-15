@@ -4,6 +4,7 @@
 // fica na caixinha 📬 do topo, com número: você abre quando quiser. Base: PDF de gamificação (no máximo 3 perguntas,
 // "pular" sem culpa, avisos agrupados em lotes) e a aula 016 (olhar a agenda é um hábito seu, não uma cobrança do app).
 import { sugerePending, openSugere } from './sugere.js';
+import { relatorioPending, openRelatorio } from './relatorio.js';
 import { esperaPending, openEspera, maybeEspera, esperaLista } from './espera.js';
 import { S } from './store.js';
 import * as R from './rules.js';
@@ -37,6 +38,7 @@ export function inboxItems() {
   if (R.migraPending(S)) add('migra', '🗓', 'Migração do mês', `${R.migraBujo(S).n} pra decidir: ainda vale?`, () => window.__migra?.()); // v10.16 bullet journal
   if (esperaPending()) add('espera', '⏳', 'Aguardando há 1 mês', `${esperaLista().length} pra decidir: continua ou ganha prazo?`, openEspera);
   if (planPending()) add('plan', '🌙', 'Planejar amanhã', 'dar hora pro que importa', openPlanTomorrow);
+  if (relatorioPending()) add('relat', '📊', 'Relatório da semana', 'suas melhores horas e o que ajustar (1 toque)', openRelatorio); // v11.5
   if (revisaoPending()) add('revisao', '🧭', 'Revisão da semana', 'domingo: 10 minutinhos', openRevisaoHoje);
   { const o = R.hojeOverflow(S); let seen = ''; try { seen = localStorage.getItem('gamify-ui:teto') || ''; } catch { /* */ } if (o && seen !== `${today()}|${o.count}`) add('teto', '🌿', 'Dia cheio', `${o.count} pra hoje, cabem ${o.max}: escolha o que vai amanhã, sem custo`, cheioModal); } // v10.14 TETO DO DIA (no lugar do PRA HOJE demais)
   // v11: O PRIMO SUGERE datas pelo seu ritmo (quando tem sugestão, ela entra no lugar do "sem prazo há dias", que é a mesma pilha)

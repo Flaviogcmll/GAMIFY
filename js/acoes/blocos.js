@@ -372,7 +372,6 @@ export function payTotal(bid, v) { const b = B(bid); if (!b) return; return comm
 export function explodeBlock(id) {
   const b = B(id);
   if (!b || b.st === 'done') return { error: 'Esse bloco já está fechado.' };
-  if (b.group === 'bs') return { error: 'Boss não explode: tire ele dos BOSSES antes (vira bloco comum).' };
   const mine = S.quests.tasks.filter((t) => t.block === b.id), abertas = mine.filter((t) => R.isOpen(t) || t.st === 'sent');
   const ids = new Set(abertas.map((t) => t.id)), topo = abertas.filter((t) => !t.parent || !ids.has(t.parent)).sort((x, y) => x.ord - y.ord);
   if (!topo.length) return { error: 'Não sobrou nada em aberto pra virar bloco: conclua ou cancele o bloco.' };
@@ -393,7 +392,9 @@ export function explodeBlock(id) {
       if (viva) { t.block = nb.id; delete t.parent; } else S.quests.tasks = S.quests.tasks.filter((x) => x !== t);
     });
     Object.assign(b, { st: 'done', doneAt: d, xp: 0, exploded: true }); delete b.fixo;
-    return { msg: `💥 "${R.blockName(b)}" explodiu em ${novos.length} bloco${novos.length > 1 ? 's' : ''}. Dá pra desfazer no ↩.`, feedback: { explodiu: { n: novos.length, ids: novos.map((x) => x.id) } } };
+    // v11.5 (pedido do dono: "BOSS tem tudo que as outras janelas têm"): boss explodido vira vários bosses novos (sem XP do velho)
+    if (b.group === 'bs') { S.quests.bosses = S.quests.bosses.filter((x) => x.block !== b.id || x.st === 'done'); ensureBosses(); }
+    return { msg: `💥 "${R.blockName(b)}" explodiu em ${novos.length} ${b.group === 'bs' ? 'boss' + (novos.length > 1 ? 'es' : '') : 'bloco' + (novos.length > 1 ? 's' : '')}. Dá pra desfazer no ↩.`, feedback: { explodiu: { n: novos.length, ids: novos.map((x) => x.id) } } };
   }, { label: 'explodir bloco' });
 }
 /** v11.1 💥 EXPLODIR A CADERNETA: ela some e os blocos dela ficam soltos na janela (nada é apagado) */

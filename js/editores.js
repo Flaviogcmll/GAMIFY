@@ -33,6 +33,10 @@ export function shopEditor() {
     <div class="srows">${fer.map((it) => `<div class="srow">${fld('ferreiro', it, 'icon', { w: '54px' })}${fld('ferreiro', it, 'name')}${fld('ferreiro', it, 'cat', { w: '110px' })}${fld('ferreiro', it, 'nv', { type: 'number', w: '62px' })}<label class="chk" title="recorrente"><input type="checkbox" ${it.repeat ? 'checked' : ''} data-v4item="ferreiro" data-id="${it.id}" data-f="repeat"> ↻</label><button class="icon-btn" data-act="shop-del" data-kind="ferreiro" data-id="${it.id}" aria-label="Apagar ${esc(it.name)}">🗑</button></div>`).join('')}</div></div>`;
 }
 
+// v11.5 (pedido do dono: "letra das coisas meio pequenas"): P (como era) · M (padrão, ~12% maior) · G (~25% maior). Vale neste aparelho.
+const letra = () => { const v = ls.get('gamify-ui:letra'); return ['p', 'm', 'g'].includes(v) ? v : 'm'; };
+const setLetra = (v) => { ls.set('gamify-ui:letra', v); document.documentElement.dataset.letra = v; };
+document.documentElement.dataset.letra = letra();
 /** cartão de visual, voz e atalhos (LIVRO) */
 export function settingsVisual() {
   const v = voiceMode();
@@ -41,7 +45,8 @@ export function settingsVisual() {
       <div><label class="lbl">O que cada cor quer dizer</label><div class="colormean">${COLOR_MEANING.map(([c, n, d]) => `<div><i style="background:var(${c})"></i><b>${n}</b> <span class="meta">${d}</span></div>`).join('')}</div></div>
       <div><label class="lbl" for="v35-voice">Voz do ${esc(R.companion(S).name)}</label><select class="inp" id="v35-voice" data-v35="voice"><option value="blip" ${v === 'blip' ? 'selected' : ''}>roinc de porquinho (8-bit)</option><option value="fala" ${v === 'fala' ? 'selected' : ''}>voz real do aparelho (pt-BR)</option><option value="mudo" ${v === 'mudo' ? 'selected' : ''}>mudo</option></select>
         <div class="speech" id="voice-test" style="margin-top:8px">Oi, primo!</div></div>
-      <div><label class="lbl">Atalhos</label><div class="row"><button class="btn sm" data-act="brief">☀ ABERTURA DO DIA</button></div>
+      <div><label class="lbl" for="v35-letra">🔠 Tamanho da letra <span class="meta">· neste aparelho</span></label><div class="row seg" id="v35-letra">${[['p', 'P'], ['m', 'M'], ['g', 'G']].map(([k, n]) => `<label class="btn sm ${letra() === k ? 'pri' : 'ghost'}"><input type="radio" name="letra" value="${k}" data-v35="letra" ${letra() === k ? 'checked' : ''} hidden> ${n}</label>`).join('')}</div>
+        <label class="lbl" style="margin-top:10px">Atalhos</label><div class="row"><button class="btn sm" data-act="brief">☀ ABERTURA DO DIA</button></div>
         <label style="display:block;margin-top:8px;font-size:12.5px"><input type="checkbox" data-v35="brief-on" ${ls.get('gamify-ui:brief-off') === '1' ? '' : 'checked'}> mostrar a abertura do dia</label></div></div></div>`;
 }
 
@@ -59,6 +64,7 @@ document.addEventListener('change', (e) => {
     if (el.dataset?.v35 === 'brief-off') ls.set('gamify-ui:brief-off', el.checked ? '1' : '0');
     if (el.dataset?.v35 === 'ai') ls.set('gamify-ui:ai', el.value);
     if (el.dataset?.v35 === 'voice') { setVoice(el.value); say(document.getElementById('voice-test'), 'Oi, primo! É assim que eu falo.'); }
+    if (el.dataset?.v35 === 'letra') { setLetra(el.value); document.querySelectorAll('#v35-letra label').forEach((l) => { const on = l.querySelector('input').checked; l.classList.toggle('pri', on); l.classList.toggle('ghost', !on); }); }
     if (el.dataset?.v35 === 'brief-on') ls.set('gamify-ui:brief-off', el.checked ? '0' : '1');
 });
 

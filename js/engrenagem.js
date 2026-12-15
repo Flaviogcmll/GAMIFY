@@ -18,6 +18,7 @@ export const PECAS = [
   ['passo', '🪜', 'ADIAR PEDE O 1º PASSO', 'adiar pede o menor passo', 'neuro'],
   ['folga', '📅', 'PRAZO COM FOLGA', 'ao dar prazo: mostra o 1º dia com folga', 'neuro'],
   ['sugere', '🐷', 'O PRIMO SUGERE', 'na 📬: datas pelo seu ritmo pro que está sem prazo', 'neuro'],
+  ['relat', '📊', 'RELATÓRIO DA SEMANA', 'toda semana, na 📬: suas horas, dias e o que ajustar', 'neuro'],
   ['espera', '⏳', 'AGUARDANDO HÁ 1 MÊS', 'pergunta se continua aguardando ou ganha prazo', 'neuro'],
   ['freio', '🛑', 'FREIO DEPOIS DO PICO', 'depois de um dia puxado, o teto desce', 'neuro'],
   ['decidir', '🔓', 'DECIDIR AO LIBERAR', 'liberou? já pede um dia', 'neuro'],
