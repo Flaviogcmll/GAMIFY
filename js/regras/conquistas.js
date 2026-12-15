@@ -1,6 +1,6 @@
 // REGRAS — ESTATÍSTICAS, CONQUISTAS, DESAFIOS DA SEMANA, atributos, propostas e alertas.
 import { addDays, diffDays, weekday, weekStart, range, today } from '../util.js';
-import { parse, allTasks, allBlocks, idx, tasksDoneOn, openTasks, overdueTasks, dailyGoal, bodyClock } from './base.js';
+import { parse, isOpen, allTasks, allBlocks, idx, tasksDoneOn, openTasks, overdueTasks, dailyGoal, bodyClock } from './base.js';
 import { ritualStatus, reviewed } from './rituais.js';
 import { praga } from './praga.js';
 import { did, countX, isPerfect, dayStatus } from './habitos.js';
@@ -95,7 +95,7 @@ function extraMetrics(s) {
     missionWeeks: (s.core?.bonus || []).filter((b) => b.kind === 'missoes').length,
     petStage: s.core?.brasinha?.max || 0, // v7.3b: maior fase que a BRASINHA já alcançou
     pragaEarly: s.core?.praga?.early || 0, pragaCured: s.core?.praga?.cured || 0,
-    focos: s.core?.stats?.foco || 0, revisoes: s.core?.stats?.revisao || 0, ritos: (s.core?.ritualLog || []).length, mudanca: s.core?.stats?.mudanca || 0, planejados: s.core?.stats?.plan || 0, nfLimpa: s.core?.stats?.nf || 0,
+    focos: s.core?.stats?.foco || 0, revisoes: s.core?.stats?.revisao || 0, ritos: (s.core?.ritualLog || []).length + (s.quests?.tasks || []).filter((t) => t.cycle && t.cobra).reduce((a, t) => a + (t.rounds || []).length, 0), /* v12: + as rodadas dos rituais 🔁 */ mudanca: s.core?.stats?.mudanca || 0, planejados: s.core?.stats?.plan || 0, nfLimpa: s.core?.stats?.nf || 0,
     pragaExo: s.core?.praga?.exo || 0, antidoto: s.core?.lobo?.curas?.antidoto || 0, pragaGhosts: s.core?.praga?.ghosts || 0, pragaCalm: s.core?.praga?.start && !praga(s).list.length ? Math.max(0, diffDays(s.core.praga.lastSeen && s.core.praga.lastSeen > s.core.praga.start ? s.core.praga.lastSeen : s.core.praga.start, today())) : 0,
     ...(() => {
       const comps = idx(s).comps, closed = allBlocks(s).filter((b) => b.st === 'done' && !b.canceled), td = today();
@@ -176,8 +176,9 @@ export function alerts(s, d = today()) {
   const start = s.core?.startDate || d;
   if (diffDays(start, d) >= 5 && range(addDays(d, -4), 5).every((x) => !tasksDoneOn(s, x)))
     out.push({ icon: '🗿', name: 'ESTAGNADO', desc: '5 dias sem concluir nada. Pegue a menor subtarefa e faça 10 minutos.', tone: 'warn' });
-  const miss = (s.core?.rituals || []).filter((r) => r.type === 'pessoa' && (ritualStatus(r, d).left ?? 0) <= -3);
-  if (miss.length) out.push({ icon: '💔', name: 'SAUDADE', desc: `${miss.map((r) => r.name).join(', ')}: atrasado há 3+ dias.`, tone: 'warn' });
+  const miss = [...(s.core?.rituals || []).filter((r) => r.type === 'pessoa' && (ritualStatus(r, d).left ?? 0) <= -3).map((r) => r.name),
+    ...(s.quests?.tasks || []).filter((t) => t.ritTipo === 'pessoa' && isOpen(t) && t.due && diffDays(t.due, d) >= 3).map((t) => String(t.text).replace(/\s*\(\d+\s*XP\)/i, ''))]; // v12: + os 🔁 de PESSOAS
+  if (miss.length) out.push({ icon: '💔', name: 'SAUDADE', desc: `${miss.join(', ')}: atrasado há 3+ dias.`, tone: 'warn' });
   return out;
 }
 // ───────────────────────── v3: COMPANHEIRO (o aventureiro da fogueira) ─────────────────────────

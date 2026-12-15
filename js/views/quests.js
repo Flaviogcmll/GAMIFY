@@ -216,12 +216,30 @@ export function sidePanel(ui) {
 }
 
 /** janelas do QUESTS: LISTAS é a janela mãe; depois as fixas e, por fim, as que você criou (chave "w:<id>") */
-const qtAll = () => [['boss', R.TAB_NAMES.boss], ...R.liveGroups(S).map((g) => [g, R.GROUPS[g].short]), ...R.windows(S).map((w) => ['w:' + w.id, w.name])];
+const RITK = 'w:' + R.RIT_WIN;
+const qtAll = () => { const rw = R.ritWin(S); return [['boss', R.TAB_NAMES.boss], ...(rw ? [[RITK, rw.name]] : []), ...R.liveGroups(S).map((g) => [g, R.GROUPS[g].short]), ...R.windows(S).filter((w) => w.id !== R.RIT_WIN).map((w) => ['w:' + w.id, w.name])]; }; // v12: RITUAIS logo depois dos BOSSES
+/** v12 🪞 ESPELHOS (pedido do dono: "o vai e volta continua onde está e ganha um espelho dele na RITUAIS, com um título dizendo de onde vem"):
+ *  os 🔁 que moram fora da janela RITUAIS aparecem aqui, agrupados pelo bloco de origem. Tocar no título vai até o lugar de verdade. */
+function espelhos(ui) {
+  const inRit = (b) => b?.win === R.RIT_WIN, wn = (b) => (b?.group === 'bs' ? R.TAB_NAMES.boss : R.winOf(S, b)?.name || R.GROUPS[b?.group]?.short || '');
+  const ts = S.quests.tasks.filter((t) => t.cycle && (R.isOpen(t) || t.st === 'sent') && t.block && !inRit(R.findBlock(S, t.block)) && (ui.showStalled || t.color !== 'black'));
+  const bs = S.quests.blocks.filter((b) => b.cycle && b.st !== 'done' && !b.exploded && !inRit(b));
+  if (!ts.length && !bs.length) return '';
+  const byB = new Map(); for (const t of ts) { if (!byB.has(t.block)) byB.set(t.block, []); byB.get(t.block).push(t); }
+  const cards = [...[...byB].map(([bid, l]) => { const b = R.findBlock(S, bid);
+    return `<article class="block espelho" data-color="rit"><div class="bh"><div class="stripe"></div><div class="bt" data-act="jump-block" data-id="${bid}" title="Ir até o lugar de verdade (o bloco de origem)"><h3>↗ ${esc(b ? R.blockName(b) : '—')}</h3><div class="bm"><span>🪞 espelho · de ${esc(wn(b))}</span></div></div></div>
+      <div class="bbody"><ul class="tasks">${l.sort((a, z) => (a.due || '9').localeCompare(z.due || '9')).map((t) => taskRow(t, { flat: true })).join('')}</ul></div></article>`; }),
+    ...bs.map((b) => { const it = S.quests.tasks.filter((t) => t.block === b.id && t.st !== 'cancel'), dn = it.filter((t) => t.st === 'done').length;
+      return `<article class="block espelho" data-color="rit"><div class="bh"><div class="stripe"></div><div class="bt" data-act="edit-block" data-id="${b.id}" title="Abrir o bloco"><h3>🔁 ${esc(R.blockName(b))}</h3><div class="bm"><span>🪞 bloco · de ${esc(wn(b))}</span><span>${dn}/${it.length}</span><span>${b.due ? '◆ ' + fmtDM(b.due) : 'sem prazo'}</span></div></div>
+        <div class="bbtns"><button class="icon-btn" data-act="jump-block" data-id="${b.id}" title="Ir até o bloco">📍</button></div></div></article>`; })];
+  return `<section class="espelhos"><h3 class="esp-h">🪞 ESPELHOS <small class="meta">🔁 que moram em outros lugares</small></h3><div class="mcols">${cols3(cards)}</div></section>`;
+}
 /** a ordem das janelas é sua: arraste um nome de janela sobre outro (PC). LISTAS fica sempre na frente: é dela que tudo deriva. */
 function qtabs() {
   let saved = [];
   try { saved = JSON.parse(localStorage.getItem('gamify-ui:qtabs')) || []; } catch { /* */ }
   const all = qtAll(), ids = all.map((x) => x[0]), order = [...saved.filter((i) => ids.includes(i)), ...ids.filter((i) => !saved.includes(i))];
+  if (!saved.includes(RITK) && order.includes(RITK)) { order.splice(order.indexOf(RITK), 1); order.splice(order.indexOf('boss') + 1, 0, RITK); } // v12: RITUAIS nasce do lado dos BOSSES
   return order.map((id) => all.find((x) => x[0] === id)).filter(Boolean); // v9.5: a TODAS saiu (só as janelas)
 }
 // ───────────── v5.14: relógio do corpo e toque de recolher (neurociência) ─────────────
@@ -249,7 +267,7 @@ function closingView() {
 export function viewQuests(ui) {
   if (inCurfew()) return `<div class="quests"><div class="board">${closingView()}</div>${sidePanel(ui)}</div>`;
   const QTABS = qtabs();
-  const tab = QTABS.some(([k]) => k === ui.qtab) ? ui.qtab : (QTABS.find(([k]) => k !== 'boss') || ['boss'])[0]; // v9.5: sem a TODAS, a janela padrão é a GERAL
+  const tab = QTABS.some(([k]) => k === ui.qtab) ? ui.qtab : (QTABS.find(([k]) => k !== 'boss' && k !== RITK) || ['boss'])[0]; // v9.5: sem a TODAS, a janela padrão é a GERAL
   const win = tab.startsWith('w:') ? R.windows(S).find((w) => 'w:' + w.id === tab) : null;
   const n = { listas: S.quests.tasks.filter((t) => !t.block && R.isOpen(t)).length, boss: S.quests.bosses.filter((b) => b.st !== 'done').length };
   for (const [k] of QTABS) if (!(k in n)) n[k] = R.tabBlocks(S, k).filter((b) => b.st !== 'done').length;
@@ -263,9 +281,9 @@ export function viewQuests(ui) {
   const sem = soltas().length; // v9.5: tarefas sem casa (eram da TODAS): o app pergunta pra onde vão
   const mudanca = sem ? `<div class="banner info mud-b">📦 <b>${sem} tarefa${sem === 1 ? '' : 's'} sem casa</b> (eram da janela TODAS, que saiu). <button class="btn sm pri" data-act="mudanca">ESCOLHER PRA ONDE VÃO</button></div>` : '';
   const body = tab === 'boss' ? bossPanel(ui)
-    : group(win ? win.base : tab, ui, win).replace('class="group ', 'class="group wide ');
+    : group(win ? win.base : tab, ui, win).replace('class="group ', 'class="group wide ') + (win?.id === R.RIT_WIN ? espelhos(ui) : '');
   return `<div class="quests"><div class="board">
-      <div class="band qbar"><div class="seg">${QTABS.map(([k, t]) => `<button class="${tab === k ? 'on' : ''} ${k === 'listas' ? 'mae' : 'filha'} ${R.tabReviewed(S, k) ? 'allrev' : ''}" data-act="qtab" data-tab="${k}" ${k === 'listas' ? 'title="Janela mãe: tudo passa por aqui"' : 'draggable="true" title="arraste pra mudar a ordem"'}>${k === 'listas' ? '◆ ' : ''}${esc(t)}${n[k] != null ? ` · <b class="num">${n[k]}</b>` : ''}</button>`).join('')}<button class="qadd" data-act="win-new" title="Criar uma janela nova">＋</button></div>
+      <div class="band qbar"><div class="seg">${QTABS.map(([k, t]) => `<button class="${tab === k ? 'on' : ''} ${k === 'listas' ? 'mae' : 'filha'} ${k === RITK ? 'ritab' : ''} ${R.tabReviewed(S, k) ? 'allrev' : ''}" data-act="qtab" data-tab="${k}" ${k === 'listas' ? 'title="Janela mãe: tudo passa por aqui"' : 'draggable="true" title="arraste pra mudar a ordem"'}>${k === 'listas' ? '◆ ' : ''}${esc(t)}${n[k] != null ? ` · <b class="num">${n[k]}</b>` : ''}</button>`).join('')}<button class="qadd" data-act="win-new" title="Criar uma janela nova">＋</button></div>
         <div class="qtools">${tab !== 'boss' ? `<button class="btn sm ghost" data-act="win-edit" data-id="${win ? win.id : 'g:' + tab}" title="Renomear ou apagar esta janela (${esc(win ? win.name : R.GROUPS[tab]?.short || '')})">✎</button>` : ''}<button class="btn sm ghost qcol" data-act="collapse-all" title="Recolhe ou abre tudo desta janela de uma vez">${allCol ? '▾ ABRIR' : '▸ RECOLHER'}</button>
         <details class="qmenu"><summary class="btn sm ghost qham" title="Abrir/recolher, ordenar, concluir e o que aparece">≡${qs ? `<small class="qh-m">${qs === 'urg' ? 'URGÊNCIA' : 'DATA'}</small>` : ''}${ui.showDone || ui.showStalled ? '<small class="qh-m">👁</small>' : ''}</summary><div class="qpop">
             <small class="qpop-h">ORDENAR OS BLOCOS</small>

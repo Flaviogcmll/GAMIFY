@@ -52,13 +52,19 @@ function waitBox(x) {
  *  Aparece quando o 🔁 está marcado. Mesmo formato dos rituais (every · wd · doms). */
 function voltaField(t, on) {
   const v = t.volta || {}, mode = v.every ? 'n' : v.wd?.length ? 'wd' : v.doms?.length ? 'dom' : '', DW = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
-  return `<div class="volta-box" ${on ? '' : 'hidden'}><label class="lbl">🔁 Depois de feita, volta sozinha <span class="meta">· enquanto espera fica sem prazo (sem mosca); no dia ela volta com prazo grátis</span></label>
-    <div class="pills">${[['', 'NÃO (eu aviso: ↩ VOLTOU)'], ['n', 'EM N DIAS'], ['wd', 'DIA DA SEMANA'], ['dom', 'DIAS DO MÊS']].map(([k, n]) => pill('radio', 'volta_mode', k, mode === k, n, '')).join('')}</div>
-    <div class="row volta-opts" style="gap:6px;flex-wrap:wrap;margin-top:6px"><label class="volta-n">a cada <input class="inp" type="number" name="volta_n" min="1" max="90" value="${v.every || 3}" style="width:70px;display:inline-block"> dias</label>
+  // v12 (pedido do dono): RITUAL e VAI E VOLTA viraram uma coisa só. COBRADO = tem dia e cobra (os rituais) · LIVRE = volta sozinha e nunca cobra (o vai e volta)
+  return `<div class="volta-box" ${on ? '' : 'hidden'}>
+    <div class="pills">${pill('radio', 'cobra', '1', !!t.cobra, '📌 COBRADO', 'Feito = já ganha o próximo dia. Atrasar chama a Praga e adiar junta mosca (como os rituais)')}${pill('radio', 'cobra', '', !t.cobra, '🕊 LIVRE', 'Feito = 📨 enviada; volta sozinha no dia (ou quando você disser). Nunca atrasa nem custa (o vai e volta)')}</div>
+    <label class="lbl">🔁 Repete <span class="meta">· depois de feito, volta</span></label>
+    <div class="pills">${[['', 'QUANDO EU DISSER (↩ VOLTOU)'], ['n', 'EM N DIAS'], ['wd', 'DIA DA SEMANA'], ['dom', 'DIAS DO MÊS']].map(([k, n]) => pill('radio', 'volta_mode', k, mode === k, n, '')).join('')}</div>
+    <div class="row volta-opts" style="gap:6px;flex-wrap:wrap;margin-top:6px"><label class="volta-n">a cada <input class="inp" type="number" name="volta_n" min="1" max="90" value="${v.every || 7}" style="width:70px;display:inline-block"> dias</label>
       <span class="volta-wd">${DW.map((n, i) => `<label class="pill"><input type="checkbox" name="volta_wd" value="${i}" ${v.wd?.includes(i) ? 'checked' : ''}><span>${n}</span></label>`).join('')}</span>
       <label class="volta-dom">dias <input class="inp" name="volta_doms" value="${esc((v.doms || []).join(', '))}" placeholder="10, 20" style="width:110px;display:inline-block"></label></div></div>`;
 }
-export const voltaOf = (f) => { const m = f.querySelector('[name=volta_mode]:checked')?.value || ''; if (!f.cycle?.checked || !m) return undefined;
+/** v12: o 🔁 RITUAL (tarefa e bloco): liga e mostra o jeito de repetir */
+export const ritField = (x, on) => `<label class="lbl">🔁 Ritual <span class="meta">· se repete (o que era RITUAL e VAI E VOLTA)</span></label><div class="pills">${pill('checkbox', 'cycle', null, on, '🔁 RITUAL', 'Liga: repete sozinho. Aparece na janela RITUAIS (onde ele mora ou num espelho)')}</div>${voltaField(x, on)}`;
+export const cobraOf = (f) => (f.cycle?.checked && f.querySelector('[name=cobra]:checked')?.value === '1') || undefined;
+export const voltaOf = (f) => { const m = f.querySelector('[name=volta_mode]:checked')?.value || ''; if (!f.cycle?.checked) return undefined; if (!m) return cobraOf(f) ? { every: 7 } : undefined; /* v12: COBRADO sempre tem um jeito de repetir */
   if (m === 'n') return +f.volta_n.value > 0 ? { every: +f.volta_n.value } : undefined;
   if (m === 'wd') { const wd = [...f.querySelectorAll('[name=volta_wd]:checked')].map((x) => +x.value); return wd.length ? { wd } : undefined; }
   const doms = String(f.volta_doms.value).split(/[^\d]+/).map(Number).filter((n) => n >= 1 && n <= 31); return doms.length ? { doms } : undefined; };
@@ -93,19 +99,19 @@ export function editTask(id) {
 </div><div class="row qd-row">${quickDue(td)}
       ${t.due ? `<span class="minfo" title="${t.due < td ? `Atrasada: concluir agora paga ${Math.round(Math.max(R.C.LATE_MIN, 1 - R.C.LATE_DAY * diffDays(t.due, td)) * 100)}% do XP. ` : ''}Empurrar o prazo custa ${A.reschedBase({ ...t, due: '0' }, '9')} XP${A.freeResched() ? ' (a 1ª da semana é grátis)' : ''}. Antecipar é de graça.">${t.due < td ? '⏰' : 'ⓘ'}${t.rs ? ` remarcada ${t.rs}x` : ''}</span>` : ''}${t.due && R.isOpen(t) ? `<button type="button" class="btn sm adiar-sem" data-act="adiar-sem" data-id="${id}" title="Tira a data e deixa pra depois. Conta como adiar: custa XP, junta mosca e pede o 1º passo">⏸ ADIAR SEM DATA</button>` : ''}</div>
     ${R.isOpen(t) ? folgaBox(t.due, id) : ''}
-    <label class="lbl">Marcadores <span class="meta">· toque pra ligar</span></label><div class="mkrow">${mkb('prio', t.prio, '🐸', 'SAPO', 'A que importa: sobe pro topo da fila e o PRIMO cobra ela primeiro')}${mkb('star', p.star, '⭐', 'CHATA', 'Tarefa que você vive adiando: vale x2 (2 adiamentos e ela vira chata sozinha)')}${mkb('quick', p.quick, '⚡', '15 MIN', 'Menos de 15 min: sobe pro topo do bloco e aparece no ⚡ PEGAR NO TRANCO do MEU DIA')}${mkb('home', p.home, '🛡', 'CASA', 'Casa e família: vale mais')}${mkb('money', p.money, '$', 'DINHEIRO', 'Traz dinheiro: vale x1,5')}${mkb('mini', p.mini, '⚔', 'MINI-BOSS', 'Uma vitória no meio do caminho: vale mais XP, solta fogos e dá o BAÚ NA PARADA')}</div>${valorField(t, p.money)}</div>
+    <label class="lbl">Marcadores <span class="meta">· toque pra ligar</span></label><div class="mkrow">${mkb('prio', t.prio, '🐸', 'SAPO', 'A que importa: sobe pro topo da fila e o PRIMO cobra ela primeiro')}${mkb('star', p.star, '⭐', 'CHATA', 'Tarefa que você vive adiando: vale x2 (2 adiamentos e ela vira chata sozinha)')}${mkb('quick', p.quick, '⚡', '15 MIN', 'Menos de 15 min: sobe pro topo do bloco e aparece no ⚡ PEGAR NO TRANCO do MEU DIA')}${mkb('home', p.home, '🛡', 'CASA', 'Casa e família: vale mais')}${mkb('money', p.money, '$', 'DINHEIRO', 'Traz dinheiro: vale x1,5')}${mkb('mini', p.mini, '⚔', 'MINI-BOSS', 'Uma vitória no meio do caminho: vale mais XP, solta fogos e dá o BAÚ NA PARADA')}</div>${valorField(t, p.money)}
+    ${ritField(t, !!t.cycle || suggestCycle)}</div>
     ${waitBox(t)}
     ${R.isOpen(t) ? ateField(t, color, 'ela') : ''}
     ${R.reschedLocked(S, t) && R.isOpen(t) ? `<div class="boxlock"><b>🔒 Já remarcada ${t.rs}x.</b> Pra empurrar de novo, marque um horário e quanto tempo (time box). Ou cancele: se não vale fazer, tudo bem.
       <div class="row" style="margin-top:6px"><label>⏰ às <input class="inp" type="time" name="box_at" value="${esc(t.box?.at || t.at || '')}" style="width:auto;display:inline-block"></label>
       ${['08:00', '10:00', '14:00', '16:00', '19:00'].map((h) => `<button type="button" class="pill" data-act="set-field" data-name="box_at" data-v="${h}"><span>${h}</span></button>`).join('')}</div><div class="row" style="margin-top:6px">
       <label>por <select class="inp" name="box_min" style="width:auto;display:inline-block">${[15, 25, 50, 90].map((m) => `<option value="${m}" ${(t.box?.min || 25) === m ? 'selected' : ''}>${m} min</option>`).join('')}</select></label></div></div>` : t.box ? `<p class="meta" style="margin:4px 0 0">⏰ time box: ${esc(t.box.at)} · ${t.box.min} min</p>` : ''}
-    ${mais(`${[t.cycle && '🔁 vai e volta', t.dias?.length && `📅 ${t.dias.length} dia(s)`, t.imgs?.length && `🖼 ${t.imgs.length}`, p.xpFix && `${p.xpFix} XP fixo`, p.step && '↳ passo', t.cat && !t.block && 'assunto'].filter(Boolean).join(' · ')}`, `
+    ${mais(`${[t.dias?.length && `📅 ${t.dias.length} dia(s)`, t.imgs?.length && `🖼 ${t.imgs.length}`, p.xpFix && `${p.xpFix} XP fixo`, p.step && '↳ passo', t.cat && !t.block && 'assunto'].filter(Boolean).join(' · ')}`, `
   ${t.block ? '' : `<label class="lbl" for="t-cat">Assunto <span class="meta">· o grupo dela na TODAS (sem assunto = CAIXA DE ENTRADA)</span></label><select class="inp" id="t-cat" name="cat">${R.assuntos(S).map(([k, n]) => `<option value="${k}" ${R.catOf(S, t) === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`}
     ${R.isOpen(t) ? diasField(t) : ''}
     ${R.isOpen(t) ? `<label class="lbl" for="t-move">📦 Mudar de lugar <span class="meta">· outro bloco (de qualquer janela) ou virar um bloco novo</span></label><select class="inp" id="t-move" name="move">${moveOptions(t)}</select>` : ''}
-    <label class="lbl">Tipo</label><div class="pills">${pill('radio', 'kind', '', !p.step, '• tarefa', 'Tarefa comum')}${pill('radio', 'kind', 'step', p.step, '↳ passo', 'Ação pequena embaixo de outra')}${pill('checkbox', 'cycle', null, t.cycle || suggestCycle, `🔁 vai e volta${suggestCycle ? ' ✨' : ''}`, 'Prefeitura, aprovação, cliente revisando: cada rodada dá XP')}</div>
-    ${voltaField(t, t.cycle || suggestCycle)}
+    <label class="lbl">Tipo</label><div class="pills">${pill('radio', 'kind', '', !p.step, '• tarefa', 'Tarefa comum')}${pill('radio', 'kind', 'step', p.step, '↳ passo', 'Ação pequena embaixo de outra')}</div>
     <label class="lbl">XP</label><div class="pills xpset">${[['', 'AUTO'], [5, '5'], [10, '10'], [30, '30'], [60, '60'], [100, '100']].map(([v, n]) => `<button type="button" class="pill ${String(p.xpFix ?? '') === String(v) ? 'on' : ''}" data-act="xp-preset" data-v="${v}"><span>${n}</span></button>`).join('')}<input class="inp" type="number" min="1" name="xp" value="${p.xpFix ?? ''}" placeholder="outro" aria-label="XP fixo" style="width:76px"></div>
     ${(t.duck || []).length ? `<p class="meta" style="margin:8px 0 0">🦆 ${esc([t.duck.at(-1).tried, t.duck.at(-1).nok].filter(Boolean).join(' · ').slice(0, 140))} <a href="#" data-act="duck" data-id="${id}">explicar de novo</a></p>` : ''}
     ${imgSection(t)}`)}
@@ -138,6 +144,7 @@ export function editBlock(id) {
     <label class="lbl" for="b-due">📅 Prazo final <span class="meta">· só do bloco (as subtarefas têm o prazo delas)</span></label><div class="row"><input class="inp" type="date" id="b-due" name="due" value="${b.due || ''}" style="width:auto">
       ${quickDue(td)}</div>
     <label class="lbl">Marcadores <span class="meta">· toque pra ligar</span></label><div class="mkrow">${mkb('prio', !!b.prio, '🐸', 'SAPO', 'O bloco que importa agora: o PRIMO cobra ele primeiro')}${mkb('star', p.star, '⭐', 'CHATO', 'O bloco que você vive adiando')}${mkb('home', p.home, '🛡', 'CASA', 'Casa e família')}${mkb('money', p.money || R.projectValue(b.title) > 0, '$', 'DINHEIRO', 'Mexe com dinheiro: ganha o 💰 PAGAMENTOS (quanto entrou e quanto falta)')}${mkb('goal', p.goal, '🎯', 'META', 'Uma meta grande (vale mais XP)')}</div><p class="meta valor-box" ${p.money || R.projectValue(b.title) > 0 ? '' : 'hidden'} style="margin:6px 0 0">💰 O valor do bloco, o que já entrou e o que falta ficam em <b>💰 PAGAMENTOS</b> (botão aqui embaixo${isMoney(b) ? '' : ', aparece depois de SALVAR'}). Valor de uma tarefa só: ligue o $ na janela dela.</p></div>
+    ${b.st !== 'done' && b.group !== 'bs' ? ritField(b, !!b.cycle) : ''}
     ${b.st !== 'done' ? waitBox(b) : ''}
     ${b.st !== 'done' ? ateField(b, color, 'ele') : ''}
     ${mais(`${[b.premio && '🎁 ' + b.premio, xpFix && `${xpFix} XP fixo`, b.imgs?.length && `🖼 ${b.imgs.length}`].filter(Boolean).join(' · ')}`, `

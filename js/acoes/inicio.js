@@ -185,6 +185,30 @@ export function startup() {
     S.core.rituals = (S.core.rituals || []).filter((r) => !/ba[uú]\s+de\s+domingo/i.test(r.name || r.text || ''));
     S.core.migrations.push('v11-bau-off'); changedCore = true; if (S.core.rituals.length !== n0) S._epoch++;
   }
+  // v12 (pedido do dono: "RITUAIS vira uma janela roxa como a de BOSSES, misturada com o VAI E VOLTA"): a janela RITUAIS existe sempre
+  const wins = (S.core.windows ||= []);
+  if (!wins.some((w) => w.id === R.RIT_WIN)) { wins.push({ id: R.RIT_WIN, name: 'RITUAIS', base: 'bd', rit: true }); changedCore = true; }
+  if (!S.core.migrations.includes('v12-rituais')) { // v12: cada ritual antigo vira uma TAREFA 🔁 COBRADA num bloco por assunto da janela RITUAIS
+    const td = today(), TIPO = { pessoa: 'PESSOAS', rotina: 'ROTINA', trabalho: 'TRABALHO' }, casa = {};
+    const blocoDe = (tipo) => { const nome = TIPO[tipo] || 'RITUAIS'; if (casa[nome]) return casa[nome];
+      const b = { id: uid('k'), group: 'bd', win: R.RIT_WIN, title: nome, st: '', due: null, created: td, ord: maxOrd() + 1 }; q.blocks.push(b); return (casa[nome] = b); };
+    for (const r of S.core.rituals || []) {
+      if (!r?.name) continue;
+      const b = blocoDe(r.type), volta = r.every ? { every: +r.every } : r.wd?.length ? { wd: [...r.wd] } : r.doms?.length ? { doms: [...r.doms] } : r.dom ? { doms: [r.dom] } : { every: 7 };
+      const xp = r.type === 'pessoa' ? R.C.RIT_PESSOA : R.C.RIT_OUTRO, rs = Math.max(0, (r.rs || 0) - (r.lambeBase || 0));
+      const t = { id: uid('t'), area: 'block', block: b.id, text: `${r.name} (${xp}XP)`, st: '', ord: maxOrd() + 1, created: td, cycle: true, cobra: true, volta,
+        due: R.ritualPlan(r) || R.ritualNext(r, td) || td, dueSet: td, ritFrom: r.id, ritTipo: r.type };
+      if (r.at) t.at = r.at; if (r.horas?.length) t.horas = [...r.horas]; if (rs) t.rs = rs; if (rs >= R.LAMBE_RS) t.lambe = true;
+      for (const k of ['prio', 'star', 'quick', 'home', 'money', 'goal']) if (r[k]) t[k] = true;
+      if (r.notes) t.nota = r.notes;
+      q.tasks.push(t);
+      for (const st of r.steps || []) q.tasks.push({ id: uid('t'), area: 'block', block: b.id, parent: t.id, text: '↳ ' + st.text, st: '', ord: maxOrd() + 1, created: td });
+    }
+    // os antigos ficam guardados (o histórico do ritualLog continua apontando pra eles: nomes, PESSOAS, distritos da vila)
+    if ((S.core.rituals || []).length) S.core.ritualsFundidos = [...(S.core.ritualsFundidos || []), ...S.core.rituals];
+    S.core.rituals = [];
+    S.core.migrations.push('v12-rituais'); changedCore = true; changedQ = true; S._epoch++;
+  }
   if (ensureBosses()) changedQ = true; // v9.9: bloco nos BOSSES sem boss (mandado pra lá antes) ganha o boss dele
   if (!S.core.migrations.includes('v9-tres-off')) { delete S.core.tres; S.core.migrations.push('v9-tres-off'); changedCore = true; } // v9.9: o AS 3 DO DIA saiu (pedido do dono: usar os marcadores que já existem)
   // (v9-subdue, a herança do prazo do bloco, foi desfeita na v9.3: ver v9-subdue-off acima)
@@ -374,6 +398,8 @@ const APP_FEITOS = [
   'tmxnfljs3lsj6', 'tmxnfo8cab2fc', 'tmxnfpnplzlc9',
   // v11.5
   'tmxniek1k8o1h', 'tmxnya1loshu3', 'tmxo21jlw3olv', 'tmxo2418ze2zt', 'tmxo27p2r5ai4', 'tmxo29u8yooz6', 'tmxo2bfo1t0em', 'tmxo2bta1yboe', 'tmxo2d5sx4okx', 'tmxo2dikxeb7x', 'tmxo2drxttcwf', 'tmxo2e2t5k9mq', 'tmxo2e9ddfubb',
+  // v12
+  'tmxnyed9no932',
 ];
 // ───────────────────────── v4.3: a VILA saiu (o XP e o gold das obras voltam pro saldo) ─────────────────────────
 function dropVillage() {

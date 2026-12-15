@@ -1,6 +1,6 @@
 // REGRAS — A PRAGA (sopro do LAMBEHOMI), a BRASINHA, o LOBO e as moscas.
 import { addDays, today, holidayName } from '../util.js';
-import { waiting, listOf, cache, idx, findBlock, isOpen, openTasks, tripNow, tripDay, goalAt, neuroOn, moscaCfg } from './base.js';
+import { waiting, listOf, cache, idx, findBlock, isOpen, openTasks, tripNow, tripDay, goalAt, neuroOn, moscaCfg, livre } from './base.js';
 import { ritualStatus } from './rituais.js';
 
 // ───────────────────────── A PRAGA = o SOPRO DO LAMBEHOMI (v6.5; v8 com os nomes da vFINAL) ─────────────────────────
@@ -45,7 +45,7 @@ function pragaCalc(s, td) {
     list.push({ id, kind, text, days: Math.max(1, days), phase });
   };
   for (const t of openTasks(s)) {
-    if (!t.due || t.due >= td || waiting(s, t)) continue;
+    if (!t.due || t.due >= td || waiting(s, t) || livre(t)) continue; // v12: 🔁 LIVRE não chama a Praga
     if (t.block && findBlock(s, t.block)?.color === 'black') continue;
     add(t.id, 'task', String(t.text).replace(/\s*\(\d+\s*XP\)/i, ''), addDays(t.due, 1), t.lambe ? 99 : 0); // v10.2: remarcada 4+ vezes (depois da v10.2) e atrasou = LAMBEHOMI na hora
     if (t.lambe) list[list.length - 1].marcada = true;

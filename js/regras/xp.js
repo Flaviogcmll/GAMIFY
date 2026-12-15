@@ -17,6 +17,7 @@ export function taskBaseXp(s, t) {
   if (p.xpFix != null) return p.xpFix;
   // v10.1 (pedido do dono): bloco com XP FIXO ("APP (10XP)") vale só ele: as tarefas de dentro não dão XP (menos o boss, que usa as tarefas como vida)
   if (t.block) { const b = findBlock(s, t.block); if (b && b.group !== 'bs' && parse(b).xpFix != null) return 0; }
+  if (t.parent && (s.quests?.tasks || []).find((x) => x.id === t.parent)?.cycle) return 0; // v12: passo de 🔁 ritual não dá XP (a rodada inteira dá)
   if (p.mini) return C.XP_MINI; // v10.7: um passo pode ser mini-boss (o ⚔ vale mais que o ↳)
   if (p.step) return C.XP_STEP;
   if (p.home) return C.XP_HOME;
@@ -32,7 +33,7 @@ export function taskXp(s, t, d = today()) {
   if (t.due) {
     const diff = diffDays(d, t.due);
     onTime = diff >= 0;
-    early = diff >= 2;
+    early = diff >= 2 && !(t.cycle && t.cobra); // v12: ritual 🔁 cobrado volta a contar do dia feito: adiantar não vale 🐦 x2 (senão dava pra farmar)
   }
   if (early) { const k = ev?.type === 'early' ? 3 : C.M_EARLY; m *= k; parts.push(`🐦 x${k}`); }
   else if (onTime) { m *= C.M_ONTIME; parts.push('📅 x1,5'); }
@@ -98,7 +99,7 @@ export function stats(s) {
   const regDays = days.filter((d) => registered(s, d));
   const blocks = allBlocks(s).filter((b) => b.st === 'done' && !b.canceled); // v11.1: cancelado não conta como fechado (v11.3, pedido do dono: o EXPLODIDO conta, ele é concluído)
   const weeks = Object.values(s.core?.weeks || {});
-  const rituals = s.core?.rituals || [];
+  const rituals = [...(s.core?.rituals || []), ...(s.core?.ritualsFundidos || [])]; // v12: os antigos (fundidos) continuam valendo no histórico
   const pessoa = new Set(rituals.filter((r) => r.type === 'pessoa').map((r) => r.id));
   let perfectRun = 0, run = 0, legendaryDay = 0, prev = null;
   for (const d of regDays) {
@@ -137,7 +138,7 @@ export function stats(s) {
     perfectRun, legendaryDay, maxDone, noPoison,
     sundays: (s.core?.sundays || []).length,
     goldIn: (s.loja?.goldIn || []).reduce((a, g) => a + (+g.amount || 0), 0),
-    people: (s.core?.ritualLog || []).filter((r) => pessoa.has(r.rid)).length,
+    people: (s.core?.ritualLog || []).filter((r) => pessoa.has(r.rid)).length + (s.quests?.tasks || []).filter((t) => t.ritTipo === 'pessoa').reduce((a, t) => a + (t.rounds || []).length, 0), // v12: + as rodadas dos 🔁 de PESSOAS
     legendaryWeeks: weeks.filter((w) => w.lendaria).length,
     prazoWeeks: weeks.filter((w) => w.prazo).length,
     archived: Object.values(s.arq || {}).reduce((a, d) => a + (d.tasks || []).length, 0),
@@ -242,10 +243,10 @@ export function attributes(s) {
   for (const [, v] of Object.entries(s.marks?.days || {})) for (const [h, m] of Object.entries(v.h || {})) if (m === 'x') { if (h === 'casa') a.ordem += 5; else if (h !== 'rd') a.vigor += 5; }
   for (const t of allTasks(s)) for (const cp of completions(t)) {
     const g = groupOf(s, t), p = parse(t), b = t.block ? findBlock(s, t.block) : null;
-    const k = g === 'tr' || g === 'cap' || p.money ? 'riqueza' : p.home || g === 'gs' || b?.color === 'orange' ? 'ordem' : g === 'bd' ? 'saber' : 'ordem';
+    const k = t.ritTipo ? (t.ritTipo === 'pessoa' ? 'lacos' : 'ordem') : g === 'tr' || g === 'cap' || p.money ? 'riqueza' : p.home || g === 'gs' || b?.color === 'orange' ? 'ordem' : g === 'bd' ? 'saber' : 'ordem'; // v12: 🔁 que eram rituais seguem o distrito de antes
     a[k] += cp.xp || 0;
   }
-  const pessoa = new Set((s.core?.rituals || []).filter((r) => r.type === 'pessoa').map((r) => r.id));
+  const pessoa = new Set([...(s.core?.rituals || []), ...(s.core?.ritualsFundidos || [])].filter((r) => r.type === 'pessoa').map((r) => r.id));
   for (const r of s.core?.ritualLog || []) a[pessoa.has(r.rid) ? 'lacos' : 'ordem'] += r.xp || 0;
   for (const x of s.core?.sundays || []) a.saber += x.xp || 0;
   const out = {};

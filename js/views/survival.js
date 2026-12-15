@@ -3,7 +3,7 @@ import { S } from '../store.js';
 
 import * as R from '../rules.js';
 import { esc, today, fmtDM, DOW, addDays, weekStart, range, weekday, lightNow } from '../util.js';
-import { statusChips, ritMk, ritSteps, bjSvg } from '../ui.js';
+import { statusChips, ritMk, ritSteps, bjSvg, taskRow } from '../ui.js';
 import { bauParte } from './extras.js';
 import { anotacoesBody } from '../mapa.js';
 import { vitrine } from '../elenco.js';
@@ -146,20 +146,19 @@ export function ritualRow(r, td = today()) {
       <div class="row" style="flex-wrap:nowrap;gap:6px">${((m) => moscasHtml(m.n, m.title))(R.moscasRit(r))}<span class="chip ${s.left != null && s.left <= 0 ? 'late' : s.tone === 'bad' ? 'late' : s.tone === 'warn' || (s.left != null && s.left <= 1) ? 'week' : 'soon'}">${esc(s.label)}</span><button class="btn sm ghost" data-act="ritual-plan" data-id="${r.id}" title="Marcar o dia em que vou fazer">📅</button>${r.last === td ? `<button class="btn sm ghost" data-act="ritual-undo" data-id="${r.id}" title="Desfazer">↺</button>` : `<button class="btn sm bj-fiz" data-act="ritual-done" data-id="${r.id}">${bjSvg('rit')} FIZ</button>`}</div></div>`;
 }
 function ritualsPart(td) {
-  const list = [...S.core.rituals].sort((a, b) => (R.ritualStatus(a, td).left ?? 99) - (R.ritualStatus(b, td).left ?? 99));
-  // v11.3 (pedido do dono: "quanto menos rolar, melhor"): aparecem os que vencem nos próximos 3 dias (no mínimo 6); o resto num toque
-  const all = isCollapsed('rit-todos'), perto = list.filter((r) => (R.ritualStatus(r, td).left ?? 99) <= 3).length;
-  const vis = all ? list : list.slice(0, Math.max(6, perto));
-  return `<div class="rec-rit" id="v-rituais"><h3 class="rec-h">🔁 RITUAIS <small class="meta">gente, casa, trabalho: o que volta de tempos em tempos</small><button class="btn sm" data-act="edit-ritual">+ RITUAL</button></h3>
-    <div class="list">${vis.map((r) => ritualRow(r, td)).join('') || '<div class="empty">nenhum ritual.</div>'}</div>
-    ${list.length > vis.length || all ? `<button class="more" data-act="collapse" data-k="rit-todos">${all ? '▴ só os mais perto' : `▾ mais ${list.length - vis.length} ritua${list.length - vis.length === 1 ? 'l' : 'is'} (mais longe)`}</button>` : ''}${melhoresDatas(list, td)}</div>`;
+  // v12 (pedido do dono): os RITUAIS viraram tarefas 🔁 e moram na janela RITUAIS das MISSÕES. Aqui ficam só os que vencem nos próximos 3 dias + o atalho.
+  const velhos = [...S.core.rituals].sort((a, b) => (R.ritualStatus(a, td).left ?? 99) - (R.ritualStatus(b, td).left ?? 99));
+  const perto = S.quests.tasks.filter((t) => t.cycle && t.cobra && R.isOpen(t) && t.st !== 'sent' && t.due && t.due <= addDays(td, 3)).sort((a, b) => (a.due < b.due ? -1 : 1));
+  return `<div class="rec-rit" id="v-rituais"><h3 class="rec-h">🔁 RITUAIS <small class="meta">o que vence até daqui a 3 dias</small><button class="btn sm" data-act="rit-janela">🔁 ABRIR A JANELA RITUAIS</button></h3>
+    <ul class="tasks">${perto.map((t) => taskRow(t)).join('')}</ul>${perto.length ? '' : '<div class="empty">nada de ritual nos próximos 3 dias.</div>'}
+    ${velhos.length ? `<div class="list">${velhos.map((r) => ritualRow(r, td)).join('')}</div>` : ''}${melhoresDatas([...velhos, ...R.ritTarefas(S)], td)}</div>`;
 }
 /** v10.19 MELHORES DATAS (pedido do dono): pela média de quando você FEZ cada ritual, a frequência que combina com a sua rotina + APLICAR */
 function melhoresDatas(list, td) {
-  const sug = list.map((r) => [r, R.ritualSugestao(S, r, td)]).filter(([, x]) => x);
+  const sug = list.map((r) => [r, R.ritSugestaoT(S, r, td)]).filter(([, x]) => x);
   const novas = sug.filter(([, x]) => !x.igual);
   if (!sug.length) return `<p class="meta rit-sug-0">📊 Depois de fazer um ritual ${R.RIT_SUG_MIN} vezes, eu olho quando você faz de verdade e sugiro a melhor data.</p>`;
-  const linha = ([r, x]) => `<li class="rit-sug-i"><div><b>${esc(r.name)}</b><small>feito ${x.n}x · em média a cada ${String(x.media).replace('.', ',')} dias${x.wdTop != null ? ` · mais na ${DOW[x.wdTop]}` : ''}</small><span class="rit-sug-t"><s>${esc(x.atual)}</s> → <b>${esc(x.txt)}</b></span></div><button class="btn sm pri" data-act="rit-sug" data-id="${r.id}" data-sug='${esc(JSON.stringify(x.sug))}'>APLICAR</button></li>`;
+  const linha = ([r, x]) => `<li class="rit-sug-i"><div><b>${esc(r.name)}</b><small>feito ${x.n}x · em média a cada ${String(x.media).replace('.', ',')} dias${x.wdTop != null ? ` · mais na ${DOW[x.wdTop]}` : ''}</small><span class="rit-sug-t"><s>${esc(x.atual)}</s> → <b>${esc(x.txt)}</b></span></div><button class="btn sm pri" data-act="rit-sug" data-id="${r.tarefa || r.id}" data-sug='${esc(JSON.stringify(x.sug))}'>APLICAR</button></li>`;
   return `<div class="rit-sug"><h4>📊 MELHORES DATAS <small class="meta">pelo que você faz de verdade</small></h4>${novas.length ? `<ul>${novas.map(linha).join('')}</ul>` : ''}
     <p class="meta">${novas.length ? '' : '✓ '}${sug.length - novas.length ? `${sug.length - novas.length} ritua${sug.length - novas.length === 1 ? 'l já bate' : 'is já batem'} com a sua rotina.` : ''}</p></div>`;
 }

@@ -85,6 +85,11 @@ export function saveRitual(data) {
 /** v10.19 MELHORES DATAS: troca só a frequência do ritual pela sugerida ({ every } | { wd } | { doms }) */
 export function setRitualRepete(id, sug) {
   const r = S.core.rituals.find((x) => x.id === id);
+  const t = !r && (S.quests.tasks.find((x) => x.id === id && x.cycle) || S.quests.tasks.find((x) => x.ritFrom === id && x.cycle));
+  if (t && sug) return commit(['quests'], () => { // v12: o ritual agora é uma tarefa 🔁: muda o "repete" dela
+    t.volta = sug.wd?.length ? { wd: [...sug.wd] } : sug.doms?.length ? { doms: [...sug.doms] } : { every: Math.max(1, +sug.every || 7) };
+    return { msg: `🔁 ${String(t.text).replace(/\s*\(\d+\s*XP\)/i, '')}: agora ${R.ritualRepete(t.volta)}. ↩ desfaz.` };
+  });
   if (!r || !sug) return;
   return commit(['core'], () => {
     delete r.every; delete r.dom; delete r.doms; delete r.wd;
