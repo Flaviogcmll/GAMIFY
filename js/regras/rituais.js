@@ -26,8 +26,8 @@ export function ritualNext(r, td = today()) {
  *  Olha as últimas vezes que você FEZ (ritualLog): o espaço de verdade entre elas, o dia da semana e o dia do mês que mais aparecem.
  *  Devolve null com menos de 3 vezes; { igual: true } quando a regra atual já bate com o que você faz. */
 export const RIT_SUG_MIN = 4;
-export function ritualSugestao(s, r, td = today()) {
-  const ds = [...new Set((s.core?.ritualLog || []).filter((l) => l.rid === r.id && l.date >= addDays(td, -240)).map((l) => l.date))].sort().slice(-12);
+export function ritualSugestao(s, r, td = today(), extra = []) {
+  const ds = [...new Set([...(s.core?.ritualLog || []).filter((l) => l.rid === r.id).map((l) => l.date), ...extra].filter((d) => d && d >= addDays(td, -240)))].sort().slice(-12);
   if (ds.length < RIT_SUG_MIN) return null;
   // espaço médio de verdade entre as vezes (o maior buraco sai: férias e esquecimentos não puxam a média)
   const gaps = ds.slice(1).map((d, i) => diffDays(ds[i], d)).filter((g) => g > 0).sort((a, b) => a - b), usa = gaps.length >= 4 ? gaps.slice(0, -1) : gaps;
@@ -43,6 +43,12 @@ export function ritualSugestao(s, r, td = today()) {
   const igual = JSON.stringify(cur) === JSON.stringify(sug) || (sug.every != null && cur.every != null && Math.abs(sug.every - cur.every) <= Math.max(1, cur.every * 0.2));
   return { n: ds.length, media: Math.round(media * 10) / 10, wdTop: wds[0][1] > 1 ? wds[0][0] : null, sug, igual, txt: ritualRepete(sug), atual: ritualRepete(r) };
 }
+/** v12: os RITUAIS agora são tarefas 🔁 COBRADAS. Cada uma vira um "ritual de leitura" ({ id, name, every|wd|doms, tarefa }) pro MELHORES DATAS e o relatório: as datas vêm das rodadas e do histórico do ritual antigo (ritFrom) */
+export function ritTarefas(s) {
+  return (s.quests?.tasks || []).filter((t) => t.cycle && t.cobra && !t.parent && t.st !== 'done' && t.st !== 'cancel')
+    .map((t) => ({ id: t.ritFrom || t.id, name: String(t.text || '').replace(/\s*\(\d+\s*XP\)/i, ''), ...(t.volta || { every: 7 }), tarefa: t.id, extra: (t.rounds || []).map((x) => x.doneAt) }));
+}
+export const ritSugestaoT = (s, r, td = today()) => ritualSugestao(s, r, td, r.extra || []);
 /** dia que VOCÊ marcou pra fazer o ritual (ex.: SPA no sábado). Vale no lugar do aviso automático até você fazer. */
 export const ritualPlan = (r) => (r.plan && (!r.last || r.plan > r.last) ? r.plan : null);
 export function ritualStatus(r, td = today()) {

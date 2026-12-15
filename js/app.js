@@ -58,7 +58,7 @@ import { extendMapa } from './mapa.js';
 import { ROT, rotParts } from './views/rotina.js';
 import { extendPraga, extendPraga2, pragaPaint, pragaBanner, banhoSal, pragaGuide, salToast } from './praga.js';
 import { renderPostit } from './postit.js';
-import { rebuildText, voltaOf, waitPatch, editTask, editBlock, distribute, editRitual, editHabits, editBoss, tour, mystery, windowModal, stepPrompt } from './janelas.js';
+import { rebuildText, voltaOf, cobraOf, waitPatch, editTask, editBlock, distribute, editRitual, editHabits, editBoss, tour, mystery, windowModal, stepPrompt } from './janelas.js';
 import { openFind } from './busca.js';
 import { sos, sosTimerFor, runAi } from './sos.js';
 import './nativos.js'; // v10.20: legenda, lista de escolha e calendário no papel do app
@@ -417,6 +417,8 @@ function glow(sel, tries = 0) {
 }
 /** v9.0 (pedido do dono): tocar num ritual (fila de prazos, busca, moscas) leva até ele no SURVIVAL, como acontece com os blocos */
 function jumpRit(id) {
+  const tr = !S.core.rituals.some((r) => r.id === id) && S.quests.tasks.find((t) => t.ritFrom === id && t.cycle); // v12: ritual antigo virou tarefa 🔁
+  if (tr) return jump(tr.id);
   closeModal();
   openUp(['c:survival:recorrentes']);
   if (!isCollapsed('rit-todos')) toggleCollapse('rit-todos'); // v11.3: os rituais mais longe ficam escondidos; ir até um mostra todos
@@ -505,6 +507,7 @@ const ACTIONS = {
   // v10.11 (pedido do dono): adiar SEM DATA num botão claro; passa pelo setDue (custo, mosca e 1º passo, igual a qualquer adiamento)
   'adiar-sem': async (d) => { closeModal(); if (await setDue(d.id, '', { reopen: () => ACTIONS['edit-task']({ id: d.id }) })) toast('⏸ Ficou sem data. Ela mora na lista SEM DATA até você decidir.'); },
   'jump-rit': (d) => jumpRit(d.id),
+  'rit-janela': () => { closeModal(); ui.qtab = 'w:' + R.RIT_WIN; ui.mm = false; if (route() !== 'quests') location.hash = '#quests'; else render(); }, // v12: a janela RITUAIS das MISSÕES
   'album-trade': () => { if (!A.albumTrade()) { sfx('error'); toast('Ainda não tem repetidas suficientes pra trocar.', 'bad'); } },
   // v10.12 🃏 abre o ÁLBUM (banner no topo das CONQUISTAS)
   'conq-ver': (d) => { const c = conqCatOf(d.k); if (c && isCollapsed('c:conq:' + c)) toggleCollapse('c:conq:' + c); if (location.hash !== '#conquistas') location.hash = '#conquistas'; else render(); setTimeout(() => glow(`[data-ach="${CSS.escape(d.k)}"]`), 450); },
@@ -550,6 +553,7 @@ const ACTIONS = {
   'win-del': async (d) => {
     const g = d.id?.startsWith('g:') ? d.id.slice(2) : null, w = !g && R.windows(S).find((x) => x.id === d.id);
     if (!g && !w) return;
+    if (w?.id === R.RIT_WIN) { closeModal(); toast('🔁 A janela RITUAIS não se apaga (é a casa dos rituais). Dá pra renomear.'); return; } // v12
     const dest = document.querySelector('#w-dest')?.value || '', nome = g ? R.GROUPS[g].short : w.name;
     const destNome = dest.startsWith('w:') ? R.windows(S).find((x) => 'w:' + x.id === dest)?.name : R.GROUPS[dest.slice(2)]?.short;
     closeModal();
@@ -754,7 +758,9 @@ const FORMS = {
     const text = rebuildText(f.text.value, { xp: +f.xp.value || null, kind: f.kind.value }), typed = A.stripMarks(A.normalizeMoney(f.text.value)).mk;
     const mk = {}; for (const k of ['star', 'home', 'money', 'mini', 'quick']) mk[k] = f[k]?.checked || typed[k] || undefined; // v10.7: marcadores = campos
     if (t.star && !mk.star) mk.starOff = true; // tirou a ⭐ na mão: o adiamento não põe de novo
-    const patch = { ...mk, text, due: f.due.value || null, at: f.at?.value || undefined, aviso: f.aviso?.value ? +f.aviso.value : undefined, prio: f.prio.checked || undefined, cycle: f.cycle.checked, volta: voltaOf(f) };
+    const patch = { ...mk, text, due: f.due.value || null, at: f.at?.value || undefined, aviso: f.aviso?.value ? +f.aviso.value : undefined, prio: f.prio.checked || undefined, cycle: f.cycle.checked || undefined, volta: voltaOf(f), cobra: cobraOf(f) };
+    if (patch.cobra && t.st === 'sent') { patch.st = ''; patch.due = t.backAt || R.nextVolta(patch.volta, today()) || today(); patch.backAt = undefined; patch.sentAt = undefined; patch.sentDue = undefined; } // v12: LIVRE enviado virou COBRADO = volta já com o dia
+    else if (patch.cobra && !t.cobra && !patch.due) patch.due = R.nextVolta(patch.volta, today()) || today(); // v12: COBRADO sempre tem dia
     if (t.st === 'sent' && patch.volta && JSON.stringify(patch.volta) !== JSON.stringify(t.volta || null)) patch.backAt = R.nextVolta(patch.volta, t.sentAt || today()) || undefined; // mudou a regra com ela fora: recalcula a volta
     if (f.box_at?.value && patch.due && t.due && patch.due > t.due) patch.box = { at: f.box_at.value, min: +f.box_min.value || 25 }; // v5.16 E) time box destrava a remarcação
     const col = f.querySelector('[name=color]:checked')?.value ?? (t.color || '');
@@ -790,6 +796,7 @@ const FORMS = {
     const mk = {}; for (const k of ['star', 'home', 'money', 'goal']) mk[k] = f[k]?.checked || sm.mk[k] || undefined;
     if (b.star && !mk.star) mk.starOff = true;
     const patch = { ...mk, title: title.trim(), due: f.due.value || null, group: gw ? gw.base : gv, win: gw ? gw.id : undefined, prio: f.prio?.checked || undefined };
+    if (f.cycle) { patch.cycle = f.cycle.checked || undefined; patch.volta = voltaOf(f); patch.cobra = cobraOf(f); if (patch.cobra && !patch.due) patch.due = R.nextVolta(patch.volta, today()) || today(); } // v12 🔁 bloco ritual
     if (f.premio) patch.premio = f.premio.value.trim().replace(/^🎁\s*/u, '') || undefined; // v10.18 🎁 recompensa do bloco
     if (b.st !== 'done') { waitPatch(b, f, col, patch); if (patch.st !== 'wait' && b.st !== 'wait') patch.st = b.st === 'doing' ? 'doing' : ''; } // v10.7: o mesmo AGUARDANDO da tarefa
     const natu = f.querySelector('[name=natu]:checked')?.value; // v10.16 🌱 PLANO

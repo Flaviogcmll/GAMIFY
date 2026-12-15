@@ -58,6 +58,17 @@ export function addTask({ text, area = 'hoje', block = null, due = null, parent 
 export function completeTask(t, d, auto = false) {
   if (t.due && t.due < d && !auto) { S.core.rescue = d; touch('core'); } // v5.16: resolveu uma atrasada = resgate (destranca a loja hoje e cancela o castigo)
   const r = R.taskXp(S, t, d);
+  if (t.cycle && t.cobra) {
+    // v12 🔁 RITUAL COBRADO: a rodada dá XP e a tarefa continua aberta, já com o próximo prazo (as moscas zeram, como nos rituais antigos)
+    const prev = { due: t.due, rs: t.rs, lambe: t.lambe, dueSet: t.dueSet, autoUrg: t.autoUrg, st: t.st };
+    t.rounds = [...(t.rounds || []), { doneAt: d, xp: r.xp, onTime: r.onTime, early: r.early, h: new Date().getHours(), prev, ...(auto ? { auto: true } : {}) }];
+    t.due = R.nextVolta(t.volta || { every: 7 }, d) || addDays(d, 7); t.dueSet = d; t.st = '';
+    for (const k of ['rs', 'lambe', 'autoUrg', 'box']) delete t[k];
+    // os passos ↳ voltam pra ☐ (passo de ritual não dá XP: só a rodada inteira)
+    for (const k of S.quests.tasks) if (k.parent === t.id && k.st === 'done' && !k.xp) { k.st = ''; for (const f of ['doneAt', 'doneH', 'auto', 'onTime', 'early']) delete k[f]; }
+    S._epoch++;
+    return [];
+  }
   if (t.cycle) {
     // 🔁 VAI E VOLTA: a rodada dá XP e a tarefa fica 📨 enviada, aguardando retorno
     t.rounds = [...(t.rounds || []), { doneAt: d, xp: r.xp, onTime: r.onTime, early: r.early, h: new Date().getHours() }];
@@ -84,6 +95,12 @@ export function completeTask(t, d, auto = false) {
   if (t.block) checkBlock(t.block, d);
   return extra;
 }
+/** v12: desfaz a última rodada de um 🔁 COBRADO (devolve o prazo e as moscas de antes) */
+function undoRound(t) {
+  const r = t.rounds.pop(), p = r?.prev || {};
+  for (const k of ['due', 'rs', 'lambe', 'dueSet', 'autoUrg']) { if (p[k] != null) t[k] = p[k]; else delete t[k]; }
+  t.st = p.st || ''; removeLoot(t, r?.doneAt); S._epoch++;
+}
 function uncompleteTask(t) {
   if (t.st === 'sent' && t.rounds?.length) { t.rounds.pop(); delete t.sentAt; if (t.sentDue) t.due = t.sentDue; delete t.sentDue; delete t.backAt; }
   removeLoot(t);
@@ -102,14 +119,44 @@ function checkBlock(id, d) {
   if (items.length && items.every((t) => t.st === 'done' || t.st === 'cancel') && items.some((t) => t.st === 'done')) {
     Object.assign(b, { st: 'done', doneAt: d, xp: R.blockXp(b) });
     S._closedBlock = b;
+    if (b.cycle && !b.canceled) renewBlock(b, d); // v12: bloco 🔁 fechou = nasce o da próxima rodada
     // v10.18 (pedido do dono: "LIMPAR CASA, YOGA… com DELIVERY no final, como recompensa"): 🎁 o prêmio do bloco vai pra SACOLA, de graça
     if (b.premio && !S.loja.purchases.some((x) => x.premioOf === b.id && x.status === 'bag')) { S.loja.purchases.push({ id: uid('p'), date: d, item: '🎁 ' + b.premio, kind: 'premio', qty: 1, xp: 0, gold: 0, tickets: 0, status: 'bag', premioOf: b.id }); touch('loja'); }
     const boss = S.quests.bosses.find((x) => x.block === id && x.st !== 'done'); // v4: fechar o bloco do boss = boss resolvido
     if (boss) { Object.assign(boss, { st: 'done', doneAt: d, auto: true }); S._bossDown = boss; }
   }
 }
+/** v12 🔁 BLOCO RITUAL: fechar o bloco cria uma cópia nova (mesmas tarefas, todas abertas) com o próximo prazo.
+ *  O bloco velho fica fechado com o XP dele (o histórico não se perde) e guarda o id do novo em `renovado`. */
+const RIT_COPY = ['title', 'group', 'win', 'cad', 'color', 'star', 'home', 'goal', 'money', 'prio', 'quick', 'at', 'horas', 'why', 'pronto', 'premio', 'cycle', 'volta', 'cobra', 'ritTipo'];
+function renewBlock(b, d) {
+  const nb = { id: uid('k'), st: '', created: d, ord: b.ord + 0.001, rodada: (b.rodada || 1) + 1 };
+  for (const k of RIT_COPY) if (b[k] != null) nb[k] = Array.isArray(b[k]) ? [...b[k]] : b[k] && typeof b[k] === 'object' ? { ...b[k] } : b[k];
+  nb.due = R.nextVolta(b.volta || { every: 7 }, d) || addDays(d, 7); nb.dueSet = d;
+  const shift = b.due ? diffD(b.due, nb.due) : 0, map = {};
+  const kids = S.quests.tasks.filter((t) => t.block === b.id && t.st !== 'cancel').sort((x, y) => x.ord - y.ord);
+  for (const t of kids) map[t.id] = uid('t');
+  for (const t of kids) {
+    const n = { id: map[t.id], area: 'block', block: nb.id, text: t.text, st: '', ord: t.ord, created: d };
+    for (const k of ['star', 'home', 'goal', 'money', 'prio', 'quick', 'mini', 'at', 'cycle', 'volta', 'cobra']) if (t[k] != null) n[k] = t[k];
+    if (t.parent && map[t.parent]) n.parent = map[t.parent];
+    if (t.due && b.due) { n.due = addDays(t.due, shift); n.dueSet = d; }
+    S.quests.tasks.push(n);
+  }
+  S.quests.blocks.push(nb);
+  b.renovado = nb.id; for (const k of ['cycle', 'volta', 'cobra']) { b['_' + k] = b[k]; delete b[k]; }
+  S._renewed = nb;
+}
+const diffD = (a, z) => Math.round((Date.parse(z) - Date.parse(a)) / 864e5);
 export function reopenBlock(b) {
   b.st = '';
+  // v12: reabriu um bloco 🔁 que já tinha renovado: a rodada nova some (se ninguém mexeu nela) e o 🔁 volta pra este
+  if (b.renovado) {
+    const nb = B(b.renovado), mexeu = S.quests.tasks.some((t) => t.block === b.renovado && t.st && t.st !== '');
+    if (nb && !mexeu) { S.quests.blocks = S.quests.blocks.filter((x) => x.id !== nb.id); S.quests.tasks = S.quests.tasks.filter((t) => t.block !== nb.id); }
+    for (const k of ['cycle', 'volta', 'cobra']) { if (b['_' + k] != null) b[k] = b['_' + k]; delete b['_' + k]; }
+    delete b.renovado;
+  }
   if (S.loja.purchases.some((x) => x.premioOf === b.id && x.status === 'bag')) { S.loja.purchases = S.loja.purchases.filter((x) => !(x.premioOf === b.id && x.status === 'bag')); touch('loja'); } // v10.18: reabriu = o 🎁 ainda não usado volta
   delete b.canceled;
   delete b.doneAt;
@@ -209,17 +256,17 @@ export function albumTrade() {
   }, { label: 'trocar figurinhas' });
   return out;
 }
-function removeLoot(t) {
-  const n = (S.core.bonus || []).length, bl = t.block && B(t.block);
-  const hadMeio = !R.parse(t).mini && (S.core.bonus || []).some((b) => b.kind === 'parada' && b.taskId === t.id);
-  S.core.bonus = (S.core.bonus || []).filter((b) => !((b.kind === 'loot' || b.kind === 'parada' || b.kind === 'combo' || b.kind === 'album') && b.taskId === t.id));
+function removeLoot(t, day = null) { // v12: day = só o que caiu nesse dia (desfazer UMA rodada de um 🔁 não tira o das rodadas antigas)
+  const n = (S.core.bonus || []).length, bl = t.block && B(t.block), noDia = (x) => !day || (x.date || x.d) === day;
+  const hadMeio = !R.parse(t).mini && (S.core.bonus || []).some((b) => b.kind === 'parada' && b.taskId === t.id && noDia(b));
+  S.core.bonus = (S.core.bonus || []).filter((b) => !((b.kind === 'loot' || b.kind === 'parada' || b.kind === 'combo' || b.kind === 'album') && b.taskId === t.id && noDia(b)));
   // v10.12: desmarcou = a figurinha e o combo dela saem (marcar de novo no mesmo dia solta a MESMA figurinha)
-  if (S.core.album?.log?.some((x) => x.taskId === t.id)) { S.core.album.log = S.core.album.log.filter((x) => x.taskId !== t.id); touch('core'); }
+  if (S.core.album?.log?.some((x) => x.taskId === t.id && noDia(x))) { S.core.album.log = S.core.album.log.filter((x) => !(x.taskId === t.id && noDia(x))); touch('core'); }
   if (S.core.combo?.task === t.id) { S.core.combo = { ...S.core.combo, n: Math.max(0, (S.core.combo.n || 1) - 1), task: null }; touch('core'); }
   if (hadMeio && bl) delete bl.meio; // v10.2: desmarcou a que passou da METADE: o baú dela sai e pode cair de novo
   if (S.core.bonus.length !== n) touch('core');
   const m = S.loja.purchases.length;
-  S.loja.purchases = S.loja.purchases.filter((p) => !(p.lootOf === t.id && p.status === 'bag'));
+  S.loja.purchases = S.loja.purchases.filter((p) => !(p.lootOf === t.id && p.status === 'bag' && noDia(p)));
   if (S.loja.purchases.length !== m) touch('loja');
 }
 /** v6.4: CONCLUIR TUDO de um bloco (um commit só; o bloco fecha sozinho se era o que faltava) */
@@ -266,6 +313,7 @@ export function toggleDone(id, at) {
   S._closedBlock = null; S._bossDown = null;
   return commit(['quests'], () => {
     if (t.st === 'done' || t.st === 'sent') { uncompleteTask(t); return { msg: null }; }
+    if (R.feitoHoje(t)) { undoRound(t); return { msg: `↺ ${String(t.text).replace(/\s*\(\d+\s*XP\)/i, '')}: a rodada de hoje foi desfeita` }; } // v12: 🔁 COBRADO feito hoje: tocar de novo desfaz
     const d = today();
     const auto = completeTask(t, d);
     const parada = !R.isOpen(t) ? addParada(t, d) : null;
@@ -312,7 +360,7 @@ export function setStatus(id, st) {
 }
 /** custo de EMPURRAR o prazo de uma tarefa: 1ª vez RESCHED XP, depois dobra (até RESCHED_CAP vezes). Antecipar ou dar prazo novo não custa. */
 export function reschedBase(t, newDue) {
-  if (!t || !t.due || (newDue && newDue <= t.due)) return 0; // v9.9: tirar o prazo (newDue vazio) conta como adiar: vira TREM e junta mosca, igual remarcar
+  if (!t || !t.due || (newDue && newDue <= t.due) || R.livre(t)) return 0; // v12: 🔁 LIVRE muda de dia de graça (sem mosca) // v9.9: tirar o prazo (newDue vazio) conta como adiar: vira TREM e junta mosca, igual remarcar
   if (t.dueSet === today()) return 0; // v8.8 (pedido do dono): acabou de pôr o prazo hoje e mudou no mesmo dia = não paga
   return Math.min(R.C.RESCHED * 2 ** (t.rs || 0), R.C.RESCHED * R.RESCHED_CAP);
 }

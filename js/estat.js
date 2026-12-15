@@ -30,7 +30,7 @@ export function pendentesHoje(s = S, d = today()) {
 }
 /** DIA LIMPO: fez alguma coisa hoje e não sobrou nada no MEU DIA */
 export function diaLimpo(s = S, d = today()) {
-  const feitas = s.quests.tasks.filter((t) => t.st === 'done' && t.doneAt === d && !t.byClaude).length + (s.core?.ritualLog || []).filter((l) => l.date === d).length;
+  const feitas = s.quests.tasks.filter((t) => t.st === 'done' && t.doneAt === d && !t.byClaude).length + (s.core?.ritualLog || []).filter((l) => l.date === d).length + s.quests.tasks.filter((t) => t.cycle && t.rounds?.some((r) => r.doneAt === d)).length; // v12: rodadas dos 🔁
   return feitas > 0 && pendentesHoje(s, d) === 0 ? feitas : 0;
 }
 const LIMPO_KEY = 'gamify-ui:dia-limpo';

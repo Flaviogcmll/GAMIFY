@@ -241,7 +241,17 @@ export function openTasks(s) {
   const closed = new Set((s.quests?.blocks || []).filter((b) => b.st === 'done').map((b) => b.id));
   return (s.quests?.tasks || []).filter((t) => isOpen(t) && !(t.block && closed.has(t.block)));
 }
-export const overdueTasks = (s, d = today()) => openTasks(s).filter((t) => t.due && t.due < d);
+export const overdueTasks = (s, d = today()) => openTasks(s).filter((t) => t.due && t.due < d && !livre(t)); // v12: o 🔁 LIVRE nunca atrasa
+// ───── v12 🔁 RITUAIS = TAREFAS (pedido do dono: "o marcador RITUAL, misturado com o VAI E VOLTA") ─────
+// Ritual = tarefa (ou bloco) com x.cycle (o 🔁 de sempre) + x.volta (a cada N dias · dias da semana · dias do mês).
+// COBRADO (x.cobra): feito = já ganha o próximo prazo; atrasar chama a Praga e adiar junta mosca, como os rituais antigos.
+// LIVRE (sem x.cobra): feito = 📨 enviada, volta sozinha no dia (o VAI E VOLTA); nunca atrasa, não chama a Praga, adiar é grátis.
+// A janela RITUAIS (roxa) é uma janela das MISSÕES (core.windows, id RIT_WIN, rit: true): mostra quem mora nela e um ESPELHO dos 🔁 de fora.
+export const RIT_WIN = 'writuais';
+export const isRit = (x) => !!x?.cycle;
+export const livre = (x) => !!x?.cycle && !x.cobra;
+export const feitoHoje = (t, td = today()) => !!t?.cycle && !!t.cobra && t.rounds?.at(-1)?.doneAt === td;
+export const ritWin = (s) => windows(s).find((w) => w.id === RIT_WIN) || null;
 // ───────────────────────── v3: META DIÁRIA E DIAS EM CHAMA (estilo Duolingo) ─────────────────────────
 // ───────────────────────── VIAGEM / VISITAS: o jogo fica congelado nesses dias ─────────────────────────
 /** a viagem em andamento (ou null) */

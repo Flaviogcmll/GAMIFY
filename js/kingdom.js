@@ -33,8 +33,9 @@ export function kingdomData(s = S) {
     const last = notes.length ? notes[notes.length - 1] : null;
     return { name, notes: notes.slice(-12), last, avg, grade: gradeOf(avg), style: styleOf(name.toUpperCase()), flag: flagOf(last) };
   });
-  const pessoa = new Set((s.core.rituals || []).filter((r) => r.type === 'pessoa').map((r) => r.id));
-  const folk = new Set((s.core.ritualLog || []).filter((r) => r.date >= addDays(td, -30) && pessoa.has(r.rid)).map((r) => r.rid)).size;
+  const pessoa = new Set([...(s.core.rituals || []), ...(s.core.ritualsFundidos || [])].filter((r) => r.type === 'pessoa').map((r) => r.id));
+  const folk = new Set((s.core.ritualLog || []).filter((r) => r.date >= addDays(td, -30) && pessoa.has(r.rid)).map((r) => r.rid)).size
+    + (s.quests.tasks || []).filter((t) => t.ritTipo === 'pessoa' && !(s.core.ritualLog || []).some((r) => r.rid === t.ritFrom && r.date >= addDays(td, -30)) && (t.rounds || []).some((r) => r.doneAt >= addDays(td, -30))).length; // v12: + os 🔁 de PESSOAS
   let best = null;
   for (const b of s.quests.blocks) {
     if (b.st === 'done' || b.color === 'black') continue;
