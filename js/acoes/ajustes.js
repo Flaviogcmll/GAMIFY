@@ -8,7 +8,7 @@ import { T, reschedBase, freeResched, useFree, bumpRs, chargeResched } from './t
 // ───────────────────────── AGENDA / CAPÍTULO / AJUSTES ─────────────────────────
 export function planCost(plan) {
   let free = freeResched();
-  return plan.reduce((a, p) => { const t = T(p.id); const b = t ? reschedBase({ ...t, due: p.from ?? t.due }, p.to) : 0; if (b && free) { free = false; return a; } return a + b; }, 0);
+  return plan.reduce((a, p) => { const t = T(p.id); const b = t ? reschedBase({ ...t, due: p.from ?? t.due }, p.to) : 0; if (b && free) return a; return a + b; /* v12.1: adiar é grátis */ }, 0);
 }
 export function applyPlan(plan) {
   const total = planCost(plan);
@@ -20,7 +20,7 @@ export function applyPlan(plan) {
       const b = reschedBase({ ...t, due: p.from ?? t.due }, p.to);
       if (!p.from) t.dueSet = today(); // v8.8: ganhou prazo hoje: mudar hoje é de graça
       t.due = p.to;
-      if (b && free) { free = false; useFree(); bumpRs(t); } else if (b) pids.push(chargeResched(t, b));
+      if (b && free) { useFree(); bumpRs(t); } else if (b) pids.push(chargeResched(t, b));
     }
     S.core.lastPlan = plan.map((p) => ({ id: p.id, from: p.from, to: p.to }));
     S.core.lastPlanPids = pids;

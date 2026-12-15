@@ -35,7 +35,7 @@ const diaChip = (d) => `<span class="chip dia-chip"><input type="checkbox" name=
 export function diasField(t) {
   const td = today(), sel = (t.dias || []).filter((d) => d >= td).sort();
   // v10.13 (pedido do dono: "o texto do APARECE NO MEU DIA EM tá estranho"): texto direto, tudo alinhado à esquerda numa linha só
-  return `<label class="lbl">📅 Trabalhar nela também em</label><p class="meta dias-hint">Ela aparece no MEU DIA desses dias, além do dia do prazo (o prazo não muda).</p>
+  return `<label class="lbl" title="Além do dia do prazo (o prazo não muda)">📅 Aparece em MEU DIA nos dias:</label>
   <div class="dias-box"><span class="dias-sel">${sel.map(diaChip).join('') || '<span class="meta dias-vazio">nenhum dia a mais</span>'}</span>
   <span class="row" style="gap:6px"><input class="inp dias-new" type="date" placeholder="escolher dia" min="${td}" style="width:auto" aria-label="Escolher mais um dia"><button type="button" class="btn sm ghost dias-add" title="Escolha a data e toque aqui (ou só escolha a data)">＋ DIA</button></span></div>`;
 }

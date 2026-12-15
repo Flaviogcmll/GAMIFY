@@ -119,7 +119,7 @@ const COLA = () => [
   ['☐', 'conclui · toque no texto abre'],
   ['XP', `passo ${R.C.XP_STEP} · tarefa ${R.C.XP_SUB} · ⚔ ${R.C.XP_MINI} · 🛡 ${R.C.XP_HOME}`],
   ['📅', 'no prazo vale mais · atrasada vale menos'],
-  ['↻', `adiar custa ${R.C.RESCHED}, depois dobra`],
+  ['↻', 'adiar é grátis, mas junta mosca'],
   ['🟥🟨🟩', 'hoje · essa semana · mais pra frente'],
   ['🌱', 'plano: sem dia, sem cobrança'],
   ['🐺', 'atrasou muito = PRAGA; zere as atrasadas'],

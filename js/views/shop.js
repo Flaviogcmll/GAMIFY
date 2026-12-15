@@ -3,7 +3,7 @@ import { isCollapsed } from '../recolher.js';
 // Regra de ouro da loja: COMPRE ANTES DE FAZER. Fez sem comprar? Paga depois com multa (R.DEBT_MULT).
 import { S } from '../store.js';
 import * as R from '../rules.js';
-import { esc, today, fmtDM, fmtN, lightNow } from '../util.js';
+import { esc, today, fmtDM, fmtN, lightNow, addDays, weekStart, diffDays } from '../util.js';
 import { segBar } from '../ui.js';
 import { tiles } from '../telas.js';
 import { px } from '../icons.js';
@@ -19,7 +19,23 @@ const CAT_ICON = { EU: [101, 'dungeon'], PC: [130, 'dungeon'], MERCADO: [107, 't
 const FER_ICON = { ARQUITETURA: '📐', CASA: '🏠', EU: '🪞', JOGOS: '🎮', MERCADO: '🧺', MOTO: '🏍', PC: '🖥' };
 const kFer = (it) => (it.icon || FER_ICON[it.cat] ? `<span class="eico">${it.icon || FER_ICON[it.cat]}</span>` : (() => { const [i, sh] = CAT_ICON[it.cat] || [102, 'dungeon']; return kspr(i, sh); })());
 // v7.4: SACOLA (era MOCHILA), CARTEIRA (era BAÚ DE OURO), NOTA FISCAL (era REGISTRO). As chaves internas não mudam.
-const TABS = [['loja', '🎪 BARRACAS'], ['mochila', '🛍 SACOLA'], ['forjados', '⚒ FORJADOS'], ['ouro', '$ CARTEIRA'], ['hist', '🧾 NOTA FISCAL']];
+// v12.1 (pedido do dono: "muita opção, deixa mais fácil de achar"): 3 botões. COMPRAR (com busca) · SACOLA · CONTAS (CARTEIRA, FORJADOS e NOTA FISCAL juntos).
+const TABS = [['loja', '🎪 COMPRAR'], ['mochila', '🛍 SACOLA'], ['contas', '📒 CONTAS']];
+const CONTAS = [['ouro', '$ CARTEIRA'], ['forjados', '⚒ FORJADOS'], ['hist', '🧾 NOTA FISCAL']];
+const norm = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+// busca da FEIRA: filtra os produtos na tela, sem redesenhar (abre as barracas que têm o que você procura)
+document.addEventListener('input', (e) => {
+  const inp = e.target.closest?.('[data-feira-q]'); if (!inp) return;
+  const q = norm(inp.value.trim()), root = document.getElementById('main'); if (!root) return;
+  root.classList.toggle('feira-buscando', !!q);
+  for (const it of root.querySelectorAll('.shop .item')) it.hidden = !!q && !norm(it.querySelector('.in')?.textContent).includes(q);
+  for (const c of root.querySelectorAll('.card.barraca, .vitrine')) {
+    const tem = [...c.querySelectorAll('.shop .item')].some((x) => !x.hidden);
+    c.hidden = !!q && !tem;
+    if (q && tem) { c.classList.remove('collapsed', 'shut'); }
+  }
+  const nada = root.querySelector('.feira-nada'); if (nada) nada.hidden = !q || [...root.querySelectorAll('.shop .item')].some((x) => !x.hidden);
+});
 /** v10.6 (pedido do dono): os botões da FEIRA no mesmo estilo dos quadrinhos das outras abas, cada um com o seu número */
 const mmss = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${String((s / 60) | 0).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 
@@ -36,10 +52,11 @@ function taverna(tot, shop) {
       ${R.neuroOn(S, 'calm') && R.boughtLast7(S, it.id, td) >= R.HABIT_BUY ? `<small class="warn" title="Habituação: o cérebro se acostuma com a mesma recompensa e ela perde o efeito">🔁 ${R.boughtLast7(S, it.id, td)}x em 7 dias: varie a recompensa</small>` : ''}
       ${goal && !can ? segBar(tot.balance / price, 'sm') : ''}
       <div class="ia">${can ? `<button class="btn sm pri" data-act="buy-now" data-id="${it.id}" title="Compra e já começa a aproveitar (liga o cronômetro, se tiver)">⚡ USAR AGORA</button><button class="btn sm" data-act="buy" data-id="${it.id}" title="Compra e guarda na SACOLA pra usar depois">🎒 SACOLA</button>` : `<button class="btn sm" disabled>${shop.locked ? 'TRANCADA' : `FALTA ${fmtN(price - tot.balance)}`}</button>`}
-        ${tot.tickets >= R.ticketCost(it) && !shop.locked ? `<button class="btn sm" data-act="buy-ticket" data-id="${it.id}" title="Pegar com ${R.ticketCost(it)} ticket(s)">${R.ticketCost(it)}${px('ticket', 12)}</button>` : ''}
-        <button class="icon-btn" data-act="shop-goal" data-id="${it.id}" title="Marcar como meta">${goal ? '★' : '☆'}</button>
 </div>
-      <button class="link-btn" data-act="confess" data-id="${it.id}" title="Aproveitou sem comprar antes? Paga agora com multa de x${String(R.DEBT_MULT).replace('.', ',')}">fiz sem comprar</button></div>`;
+      <details class="imais"><summary title="Mais opções: ticket, meta, fiz sem comprar">⋯</summary><div class="imais-b">
+        ${tot.tickets >= R.ticketCost(it) && !shop.locked ? `<button class="btn sm" data-act="buy-ticket" data-id="${it.id}" title="Pegar com ${R.ticketCost(it)} ticket(s)">${R.ticketCost(it)}${px('ticket', 12)} PEGAR COM TICKET</button>` : ''}
+        <button class="btn sm ghost" data-act="shop-goal" data-id="${it.id}" title="Marcar como meta">${goal ? '★ É A META' : '☆ VIRAR META'}</button>
+        <button class="btn sm ghost" data-act="confess" data-id="${it.id}" title="Aproveitou sem comprar antes? Paga agora com multa de x${String(R.DEBT_MULT).replace('.', ',')}">FIZ SEM COMPRAR</button></div></details></div>`;
   }).join('');
   const canM = !shop.locked && tot.balance >= R.C.MYSTERY;
   const myst = `<div class="item lendario"><span class="rar">SURPRESA</span><div class="ic">${kspr(92)}</div><div class="in">BAÚ MISTERIOSO</div><div class="ip" title="Sorteia 1 recompensa da ALQUIMISTA">${R.C.MYSTERY} XP</div>
@@ -121,18 +138,28 @@ function hist() {
     ${months.map((m) => { const k = 'nf:' + m, shut = m === cur ? isCollapsed(k) : !isCollapsed('nf-open:' + m), items = list.filter((p) => p.date.startsWith(m)); return `<div class="nf-m"><h3 class="tg-h" data-act="collapse" data-k="${m === cur ? k : 'nf-open:' + m}"><span class="chev">${shut ? '▸' : '▾'}</span> ${m.slice(5)}/${m.slice(0, 4)} <small>${items.length}</small></h3>${shut ? '' : `<div class="list">${items.map(row).join('')}</div>`}</div>`; }).join('') || '<div class="empty">nenhuma compra.</div>'}</div>`;
 }
 
+/** v12.1: o saldo vira toda segunda (R.POUPA fica). Mostra quanto tem, quando vira e o que fica. */
+function carteiraLinha(tot) {
+  if (!R.neuroOn(S, 'zera')) return '';
+  const td = today(), seg = addDays(weekStart(td), 7), dias = diffDays(td, seg), last = (S.core.zera?.log || []).slice(-1)[0];
+  const fica = Math.max(0, Math.round(tot.balance * R.POUPA));
+  return `<div class="feira-saldo"><span>💰 <b class="num">${fmtN(tot.balance)}</b> XP pra gastar</span><span title="Toda segunda o saldo vira: ${Math.round((1 - R.POUPA) * 100)}% some e ${Math.round(R.POUPA * 100)}% fica na POUPANÇA. É pra gastar com você, não guardar.">⏳ vira ${dias <= 1 ? '<b>amanhã</b>' : `em <b class="num">${dias}</b> dias`}${tot.balance > 0 ? ` · 🐷 fica <b class="num">${fmtN(fica)}</b>` : ''}</span>${last && last.d === weekStart(td) ? `<span class="dim">semana passada: ${fmtN(last.xp)} sumiram, ${fmtN(last.poupa)} na poupança</span>` : ''}</div>`;
+}
 export function viewShop(ui) {
-  const tot = R.totals(S), shop = R.shopState(S), tab = TABS.some(([k]) => k === ui.ltab) ? ui.ltab : 'loja';
+  const tot = R.totals(S), shop = R.shopState(S), sub = CONTAS.some(([k]) => k === ui.ltab) ? ui.ltab : ui.ltab === 'contas' ? 'ouro' : '';
+  const tab = sub ? 'contas' : TABS.some(([k]) => k === ui.ltab) ? ui.ltab : 'loja';
   const dn = lightNow() === 'noite' ? 'noite' : 'dia'; // v7.0: pela hora real
   const fx = shop.mult === 1 ? 'x1' : 'x' + shop.mult.toFixed(2).replace('.', ',');
   // v6: a FEIRA tem barracas (ALQUIMISTA em cima, FERREIRO embaixo), cada uma com o seu banner; outros vendedores entram aqui
-  const vitrine = (key, title, sub, body) => { const ck = 'c:shop:' + key, shut = isCollapsed(ck); return `<section class="vitrine ${shut ? 'shut' : ''}" data-v="${key}"><header class="vit-h" data-act="collapse" data-k="${ck}" title="Toque pra recolher ou abrir" style="--img:url('${new URL(`assets/topo/${key === 'tav' ? 'shop' : 'ferreiro'}-${dn}.webp`, document.baseURI).href}')"><div><h2><span class="chev">${shut ? '▸' : '▾'}</span> ${title}</h2><p>${sub}</p></div><span class="vit-fx ${shop.mult > 1 ? 'caro' : ''}" title="Preço de hoje: índice x${shop.econ.toFixed(2).replace('.', ',')} (sua média de 14 dias)${shop.status.list.filter((x) => x.shop).map((x) => ' · ' + x.name).join('')}">${fx}</span></header>${shut ? '' : `<div class="vit-b">${body}</div>`}</section>`; }; // v10.5: o PREÇO DE HOJE mora discreto no banner
-  const body = tab === 'mochila' ? mochila() : tab === 'forjados' ? forjados() : tab === 'ouro' ? ouro() : tab === 'hist' ? hist()
-    : vitrine('tav', '🧪 ALQUIMISTA', 'Os prazeres do dia a dia. Compre ANTES de aproveitar: vai pra SACOLA.', taverna(tot, shop))
+  const vitrine = (key, title, sub, body) => { const ck = 'c:shop:' + key, shut = isCollapsed(ck); return `<section class="vitrine ${shut ? 'shut' : ''}" data-v="${key}"><header class="vit-h" data-act="collapse" data-k="${ck}" title="Toque pra recolher ou abrir" style="--img:url('${new URL(`assets/topo/${key === 'tav' ? 'shop' : 'ferreiro'}-${dn}.webp`, document.baseURI).href}')"><div><h2><span class="chev">${shut ? '▸' : '▾'}</span> ${title}</h2><p>${sub}</p></div><span class="vit-fx ${shop.mult > 1 ? 'caro' : ''}" title="Preço de hoje: índice x${shop.econ.toFixed(2).replace('.', ',')} (sua média de 14 dias)${shop.status.list.filter((x) => x.shop).map((x) => ' · ' + x.name).join('')}">${fx}</span></header><div class="vit-b">${body}</div></section>`; }; /* v12.1: o corpo sempre vem (a busca acha dentro do recolhido); o CSS esconde */ // v10.5: o PREÇO DE HOJE mora discreto no banner
+  const contas = () => `<div class="pills feira-contas">${CONTAS.map(([k, n]) => `<button class="pill ${k === sub ? 'on' : ''}" data-act="ltab" data-tab="${k}"><span>${n}</span></button>`).join('')}</div>` + (sub === 'forjados' ? forjados() : sub === 'hist' ? hist() : ouro());
+  const body = tab === 'mochila' ? mochila() : tab === 'contas' ? contas()
+    : `<div class="feira-q"><input class="inp" type="search" data-feira-q placeholder="🔍 procurar na feira (ex.: banho, jogo, pc)" aria-label="Procurar na feira" autocomplete="off"></div><div class="empty feira-nada" hidden>nada com esse nome.</div>` + vitrine('tav', '🧪 ALQUIMISTA', 'Os prazeres do dia a dia. Compre ANTES de aproveitar: vai pra SACOLA.', taverna(tot, shop))
       + vitrine('fer', '⚒ FERREIRO', 'Conquistas da vida real: XP + gold. Cada nível destrava itens novos. Uma BARRACA por categoria.', barracas(tot, shop, ui));
   return `<div class="page-title"><div><h1><em>feira</em>.</h1></div></div>
     ${shop.locked ? `<div class="banner bad">🔒 Loja trancada: ${shop.overdue} tarefas atrasadas. Resolva ou remarque TODAS e ela abre. <a href="#agenda">ver prazos →</a></div>` : ''}
-    ${tiles(TABS.map(([k, n]) => ({ label: '', value: n, cls: 'gold', act: 'ltab', data: { tab: k }, on: tab === k, tone: k === 'ouro' || k === 'loja' ? 'premio' : 'neutro' }))).replace('stats tiles', 'stats tiles feira-tiles')}
+    ${carteiraLinha(tot)}
+    ${tiles(TABS.map(([k, n]) => ({ label: '', value: n + (k === 'mochila' && R.bag(S).length ? ` · ${R.bag(S).length}` : ''), cls: 'gold', act: 'ltab', data: { tab: k }, on: tab === k, tone: k === 'loja' ? 'premio' : 'neutro' }))).replace('stats tiles', 'stats tiles feira-tiles')}
     ${body}`;
 }
 export { mmss };

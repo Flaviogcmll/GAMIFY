@@ -2,7 +2,7 @@
 import { S, save } from '../store.js';
 import * as R from '../rules.js';
 import { uid, today, addDays, diffDays } from '../util.js';
-import { feedbackFn, brasinhaTick, semanaAuto, pragaWeek, commit, sync, syncLists } from './nucleo.js';
+import { feedbackFn, brasinhaTick, semanaAuto, zeraSemana, tumbaSync, pragaWeek, commit, sync, syncLists } from './nucleo.js';
 import { B, maxOrd, normalizeText, completeTask, ensureBosses, stripMarks } from './tarefas.js';
 import { pushTask, pushBoss } from './blocos.js';
 import { fillTrip } from './viagem.js';
@@ -285,6 +285,7 @@ export function startup() {
   }
   // as listas são pela data: ao abrir (e na virada do dia) cada tarefa vai pra lista certa
   { const ls0 = syncLists(); if (ls0.changed) changedQ = true; S._startFb = ls0; } // v10.7: o que liberou/voltou ao abrir também avisa na tela
+  if (tumbaSync()) changedQ = changedCore = true; // v12.1: 🪦 CEMITÉRIO dos bosses (a 1ª vez enterra os que já estavam vencidos)
   S._epoch++;
   // 💥 prazos estourados: conta cada tarefa aberta que passou do prazo (uma vez por prazo; viagem não conta)
   S._blowNew = 0; S._blowHit = false;
@@ -306,6 +307,7 @@ export function startup() {
   if (changedQ) docs.push('quests');
   if (brasinhaTick()) changedCore = true; // v7.3b: fecha os dias da BRASINHA ao abrir
   if (semanaAuto()) changedCore = true; // v11.3: a nota da semana que passou, sozinha (o baú saiu)
+  if (zeraSemana()) changedCore = true; // v12.1: o saldo da FEIRA vira na segunda (fica a POUPANÇA)
   { const d0 = []; pragaWeek(d0, R.praga(S).list.length > 0); if (d0.length) changedCore = true; } // v10.12: anota o dia com Praga mesmo sem mexer em nada (NOITE TRANQUILA e o 🎟 da semana)
   if (changedCore || changedCoreV4 || extra.changed) docs.push('core');
   if (S._lojaChanged) { docs.push('loja'); S._lojaChanged = false; }
@@ -400,6 +402,8 @@ const APP_FEITOS = [
   'tmxniek1k8o1h', 'tmxnya1loshu3', 'tmxo21jlw3olv', 'tmxo2418ze2zt', 'tmxo27p2r5ai4', 'tmxo29u8yooz6', 'tmxo2bfo1t0em', 'tmxo2bta1yboe', 'tmxo2d5sx4okx', 'tmxo2dikxeb7x', 'tmxo2drxttcwf', 'tmxo2e2t5k9mq', 'tmxo2e9ddfubb',
   // v12
   'tmxnyed9no932',
+  // v12.1 (a rolagem mais suave, tmxoqs2p4wwu1 e tmxoqs4i8f06i, fica aberta: não deu pra reproduzir o tranco no teste)
+  'tmxo4nq3615rw', 'tmxo4nw7hem58', 'tmxo4nyf56nl8', 'tmxo4pgmxtqzi', 'tmxontur5gtsi', 'tmxoqrng1bu9c', 'tmxoqvm2eakw9', 'tmxor26dn9nu3', 'tmxor4qjd876d', 'tmxor7l5clp6f', 'tmxor7pyousiz', 'tmxor8c0f8ljq', 'tmxor8wrbeokr', 'tmxor95d3xnh7', 'tmxorbjziqs75', 'tmxord83pbol8', 'tmxorj8tifb4m', 'tmxorl7m1ss9l', 'tmxormbz4jm31', 'tmxornznkv0gq', 'tmxorocgvc047', 'tmxorpri7mkdr', 'tmxorqxbiedaq', 'tmxorsdlx30ud', 'tmxoruz24hbld', 'tmxorx8wyjt9x', 'tmxorydtfkado', 'tmxorypqywz0q',
 ];
 // ───────────────────────── v4.3: a VILA saiu (o XP e o gold das obras voltam pro saldo) ─────────────────────────
 function dropVillage() {

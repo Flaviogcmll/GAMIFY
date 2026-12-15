@@ -907,7 +907,7 @@ input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color:
 .qbar .seg button.filha.on { border-bottom-color: var(--c-acao) !important; }
 .qbar .seg button.filha[data-tab="bd"]::before { content: '🧩 '; } .qbar .seg button.filha[data-tab="tr"]::before { content: '📐 '; }
 .qbar .seg button.filha[data-tab="cap"]::before { content: '🧲 '; } .qbar .seg button.filha[data-tab="gs"]::before { content: '🗂 '; }
-.qbar .seg button.filha[data-tab^="w:"]::before { content: '▣ '; }
+/* v12.1 (pedido do dono): as janelas que você criou não têm mais o ▣ na frente */
 .qbar .seg button[data-tab="boss"], .qbar .seg button.filha[data-tab="boss"] { border-bottom-color: var(--c-urg) !important; }
 .qbar .seg button.mae { background: var(--c-acao); border-color: var(--c-acao); }
 :root[data-mode="night"] .qbar .seg button.mae { color: #1d140d; }
@@ -1210,7 +1210,6 @@ aside.postit.min .pi-h { border-bottom: 0; }
 :root[data-mode="night"] { --cat-bd: #63c1b6; --cat-tr: #dc9a62; --cat-cap: #c47aa4; --cat-gs: #b4c26c; --cat-bs: #e57a70; --cat-win: #b0a2dc; }
 .qbar .seg button.filha[data-tab="bd"]::before { content: '◆ '; color: var(--cat-bd); } .qbar .seg button.filha[data-tab="tr"]::before { content: '▲ '; color: var(--cat-tr); }
 .qbar .seg button.filha[data-tab="cap"]::before { content: '● '; color: var(--cat-cap); } .qbar .seg button.filha[data-tab="gs"]::before { content: '■ '; color: var(--cat-gs); }
-.qbar .seg button.filha[data-tab^="w:"]::before { content: '▣ '; color: var(--cat-win); }
 .icon-btn.on { color: var(--c-acao); border-color: var(--c-acao); }
 /* fila de prazos do QUESTS: completa, rolando dentro do cartão */
 .fila-q .list { max-height: 62vh; overflow-y: auto; }
@@ -2648,7 +2647,6 @@ form[data-form="ritual"]:has(#r-mode option[value="dom"]:checked) :is(.rp-every,
 .blk-pick-i[hidden] { display: none; }
 /* v10.13: 📅 TRABALHAR NELA TAMBÉM EM: alinhado à esquerda, etiquetas legíveis (antes ficava centralizado e miúdo) */
 .mform .dias-box { flex-direction: row; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 6px; }
-.mform .dias-hint { margin: 0 0 6px; font-size: 12px; text-align: left; }
 .mform .dia-chip { font-family: var(--f-mono); font-size: 12px; font-weight: 700; padding: 3px 4px 3px 9px; letter-spacing: 0; }
 .mform .dia-chip .dia-rm { border: 0; background: none; font: inherit; font-size: 14px; color: var(--muted); cursor: var(--cur-hand, pointer); padding: 0 3px; }
 body:has(.overlay) #combo-pill { display: none; } /* v10.13: a chama do combo não cobre as janelas */
@@ -3530,3 +3528,70 @@ article.block.espelho { border-style: dashed !important; opacity: .95; }
 .chip.cyc.cobra { border-style: solid; font-weight: 700; }
 .chip.cyc:not(.cobra) { border-style: dashed; }
 .check.rit-hoje { background: color-mix(in srgb, var(--c-ok) 22%, var(--panel)); color: var(--c-ok); border-color: var(--c-ok); font-weight: 700; }
+
+/* ───────── v12.1 (bloco APP de 15/12, 2º backup) ───────── */
+/* janelas: os botões (SALVAR…) ficam sempre à vista embaixo, sem precisar rolar até o fim */
+.modal .actions { position: sticky; bottom: -18px; z-index: 3; background: var(--panel); margin-left: -18px; margin-right: -18px; padding: 12px 18px 14px; box-shadow: 0 -8px 14px -10px var(--shadow, rgba(60, 40, 60, .3)); }
+@media (max-width: 860px) { .modal .actions { bottom: calc(-18px - env(safe-area-inset-bottom)); padding-bottom: calc(14px + env(safe-area-inset-bottom)); } }
+/* post-it recolhido: sem a linha escura entre a barra de progresso e o "anotar aqui" */
+.block.collapsed > .bh { border-bottom: 0 !important; box-shadow: none; }
+/* o TREM do bloco: pequeno, no canto de baixo à direita do cabeçalho (embaixo dos botões) */
+.block > .bh .b-trem { position: absolute; right: 6px; bottom: 4px; line-height: 0; pointer-events: auto; }
+.block > .bh .b-trem img.b-trem-i { height: 26px; width: auto; image-rendering: pixelated; }
+.block.collapsed > .bh .b-trem img.b-trem-i { height: 22px; }
+/* cor de fundo da janela (✎ → 🎨): transparente atrás dos blocos, e um toque na aba */
+.wfill { background: color-mix(in srgb, var(--wfill) 15%, transparent); border-radius: var(--rad); padding: 10px 8px 8px; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--wfill) 30%, transparent); }
+:root[data-mode="night"] .wfill { background: color-mix(in srgb, var(--wfill) 20%, transparent); }
+.qbar .seg button[style*="--wfill"] { background: color-mix(in srgb, var(--wfill) 22%, var(--panel)) !important; }
+.win-cor .wc-sw { width: 30px; height: 30px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--ink) 25%, transparent); background: var(--sw); cursor: var(--cur-hand, pointer); }
+.win-cor .wc-sw.on { outline: 3px solid var(--ink); outline-offset: 2px; }
+.win-cor .wc-any { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; cursor: var(--cur-hand, pointer); }
+.win-cor .wc-any input[type=color] { width: 34px; height: 30px; border: 0; padding: 0; background: none; cursor: var(--cur-hand, pointer); }
+/* 🎤 ditar por voz (só aparece se o navegador sabe ouvir) */
+button.mic { flex: none; width: 34px; height: 34px; margin-left: 4px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--ink) 22%, transparent); background: var(--panel); font-size: 15px; line-height: 1; cursor: var(--cur-hand, pointer); vertical-align: middle; }
+button.mic.on { background: color-mix(in srgb, var(--c-urg) 25%, var(--panel)); border-color: var(--c-urg); animation: mic-pulsa 1s ease-in-out infinite; }
+@keyframes mic-pulsa { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--c-urg) 25%, transparent); } }
+form.addline.tem-mic { display: flex; align-items: center; }
+form.addline.tem-mic > .inp { flex: 1; min-width: 0; }
+@media (prefers-reduced-motion: reduce) { button.mic.on { animation: none; } }
+/* v12.1: bloco arrastado no mural em cima do corpo de outro = vai virar subtarefa dele */
+article.block.merge-over { outline: 3px dashed var(--c-acao); outline-offset: 3px; }
+/* v12.1 FEIRA enxuta: saldo que vira na segunda, busca, 3 botões, opções a mais no ⋯ */
+.vitrine.shut .vit-b { display: none; }
+.feira-saldo { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; justify-content: center; margin: 0 0 10px; font-size: calc(13px * var(--fs, 1)); }
+.feira-saldo .dim { font-size: .88em; }
+.feira-q { margin: 0 0 12px; }
+.feira-q .inp { width: 100%; max-width: 520px; display: block; margin: 0 auto; }
+.feira-contas { justify-content: center; margin: 0 0 12px; }
+.item .imais { width: 100%; text-align: center; }
+.item .imais > summary { list-style: none; cursor: var(--cur-hand, pointer); color: var(--dim); font-weight: 700; letter-spacing: 2px; padding: 2px 8px; width: fit-content; margin: 2px auto 0; border-radius: 8px; }
+.item .imais > summary::-webkit-details-marker { display: none; }
+.item .imais[open] > summary { color: var(--ink); }
+.item .imais-b { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+.item .imais-b .btn { width: 100%; justify-content: center; }
+#main.feira-buscando .vitrine .vit-h p { display: none; }
+/* v12.1 hábitos de hoje no canto do MEU DIA (embaixo dos TREM) */
+.dia-habs { margin-top: 12px; padding: 10px; border-radius: var(--rad); background: color-mix(in srgb, var(--c-ok) 10%, var(--panel)); border: 1px solid color-mix(in srgb, var(--c-ok) 35%, transparent); }
+.dia-habs > header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+.dia-habs-l { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+.dia-hab { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border-radius: 10px; border: 1px dashed color-mix(in srgb, var(--ink) 30%, transparent); background: var(--panel); cursor: var(--cur-hand, pointer); font: inherit; color: var(--ink); min-width: 0; transition: background .2s, transform .15s; }
+.dia-hab > span { font-size: 20px; line-height: 1; filter: grayscale(.7); opacity: .7; transition: filter .2s, opacity .2s; }
+.dia-hab > small { font-size: 10px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dia-hab.ok { background: color-mix(in srgb, var(--c-ok) 28%, var(--panel)); border-style: solid; border-color: var(--c-ok); }
+.dia-hab.ok > span, .dia-hab.folga > span { filter: none; opacity: 1; }
+.dia-hab.folga { opacity: .7; border-style: dotted; }
+.dia-hab:active { transform: scale(.95); }
+/* v12.1 (bug do ALIVIAR): .li é grade "1fr auto"; linha que começa com caixinha de marcar = caixinha à esquerda e o texto logo depois */
+label.li:has(> input[type="checkbox"]:first-child) { grid-template-columns: auto minmax(0, 1fr); justify-items: start; text-align: left; gap: 10px; cursor: var(--cur-hand, pointer); }
+label.li:has(> input[type="checkbox"]:first-child) > .lt { text-align: left; }
+label.li:has(> input[type="checkbox"]:first-child) > input { width: 20px; height: 20px; margin: 0; }
+/* v12.1 🪦 CEMITÉRIO DOS BOSSES (fim da janela BOSSES) */
+.cemiterio { margin: 22px 0 8px; padding: 12px 14px; border-radius: var(--rad); background: color-mix(in srgb, var(--c-neutro) 14%, var(--panel)); border: 1px dashed color-mix(in srgb, var(--ink) 25%, transparent); }
+.cemiterio > h3 { margin: 0; cursor: var(--cur-hand, pointer); }
+.cemiterio > p { margin: 6px 0 10px; }
+.tumbas { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.tumba { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; padding: 22px 10px 10px; border-radius: 60px 60px 8px 8px; background: linear-gradient(180deg, color-mix(in srgb, var(--c-neutro) 30%, var(--panel)), color-mix(in srgb, var(--c-neutro) 18%, var(--panel))); border: 2px solid color-mix(in srgb, var(--ink) 30%, transparent); box-shadow: 0 6px 0 -2px color-mix(in srgb, var(--c-ok) 35%, transparent); min-width: 0; }
+.tumba-rip { font-family: var(--f-pixel); font-size: 12px; letter-spacing: 2px; color: var(--dim); }
+.tumba > b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.block.collapsed .addline.shut-add.tem-mic { display: flex; gap: 6px; }
+.block.collapsed .addline.shut-add.tem-mic button.mic { width: 28px; height: 28px; flex: none; }
