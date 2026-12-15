@@ -98,16 +98,16 @@ export async function setDue(id, due, { extra = {}, reopen, quick = false } = {}
       : sorte(['Adiar pode. Mas me fala o pedacinho mais bobo dela: 5 minutinho só.', 'Qual o primeiro passo, tão pequeno que dá até vergonha de adiar?', 'Tarefa grande assusta. Passo pequeno, não. Qual é o primeiro?']);
     // v10.10 (pedido do dono): um campo por passo, ＋ (ou Enter) abre o próximo, e cada passo deixa o adiar mais barato (−25%, até 25%)
     const pr = choose(`${quem(many ? 'primo' : 'frog-lipe', 2, fala)}<h2>${many ? '🧩 Grande demais?' : '🪜'} ${n}ª vez adiando</h2>
-      <p class="muted">"<b>${esc(clean(t))}</b>" ${due ? `vai pra <b>${dayTxt(due)}</b>` : 'fica <b>sem data</b>'}. Antes, escreva o <b>menor passo</b> dela (dá pra fazer em 5 min). Cada passo vira um ↳ ${due ? 'com o prazo novo' : '(sem data, igual a ela)'}${cost0 ? ' e deixa o adiar mais barato' : ''}.</p>
+      <p class="muted">"<b>${esc(clean(t))}</b>" ${due ? `vai pra <b>${dayTxt(due)}</b>` : 'fica <b>sem data</b>'}. Se quiser, escreva o <b>menor passo</b> dela (opcional: em branco, só adia). Cada passo vira um ↳ ${due ? 'com o prazo novo' : '(sem data, igual a ela)'}${cost0 ? ' e deixa o adiar mais barato' : ''}.</p>
       ${kids.length ? `<div class="rs-old"><small class="meta">Passos que ela já tem (${kids.length}) <span>· vão junto pro dia novo, sem pagar</span></small>${kids.slice(0, 12).map((k) => `<span class="rs-old-i" style="--dep:${Math.min(3, depth(k, t))}">↳ ${esc(clean(k))}${k.due ? ` <small class="meta">${dayTxt(k.due)}</small>` : ''}</span>`).join('')}${kids.length > 12 ? `<small class="meta">+${kids.length - 12}</small>` : ''}</div>` : ''}
       <label class="lbl">Passos <small class="meta">(Enter confirma e abre o próximo)</small></label>
-      ${passosEd('passos', [], { max: 8, req: !kids.length, ph: 'mais um passo (opcional)', first: kids.length ? 'outro passo (opcional)' : 'ex.: abrir o arquivo e ler a 1ª página' })}
+      ${passosEd('passos', [], { max: 8, req: false, ph: 'mais um passo (opcional)', first: kids.length ? 'outro passo (opcional)' : 'ex.: abrir o arquivo e ler a 1ª página' })}
       ${many && due ? `<label class="row rs-spread" style="gap:6px;margin-top:6px"><input type="checkbox" name="espalhar" checked> 📆 um passo por dia <small class="meta">(cada passo ganha o 1º dia com folga a partir de amanhã${due ? `, até ${dayTxt(due)}` : ''})</small></label>` : ''}
       ${fol ? `<p class="meta rs-folga">📅 ${dayTxt(due)} já tem ${fol.n} de ${fol.cap} compromisso${fol.cap === 1 ? '' : 's'}${fol.cheio ? ' · <b>cheio</b>' : ' · tem folga ✓'}</p>` : ''}
       ${lambe ? '<p class="muted">🐺 É a ' + n + 'ª remarcação: ela fica marcada pelo <b>LAMBEHOMI</b>. Se passar do prazo de novo, vem a <b>PRAGA</b> na hora.</p>' : ''}
       ${cost0 ? `<p class="muted rs-cost">💸 Adiar custa <b data-rs-cost>${cost0} XP</b> <small class="meta">(sem passo: ${cost0} XP · saldo ${fmtN(bal)})</small></p>` : ''}
       <p class="meta">Ou nem adia: ▶ COMEÇAR 5 MIN agora (aguentou = +${R.COMECO_XP} XP).</p>`,
-      [['no', 'CANCELAR'], ['go', '▶ COMEÇAR 5 MIN'], ...(folOk ? [['folga', `📅 → ${dayTxt(fol.livre)} (tem folga)`]] : []), ['push', `ADIAR COM O PASSO${cost0 ? ` · <span data-rs-cost>${cost0} XP</span>` : ''}`, 'pri']]);
+      [['no', 'CANCELAR'], ['go', '▶ COMEÇAR 5 MIN'], ...(folOk ? [['folga', `📅 → ${dayTxt(fol.livre)} (tem folga)`]] : []), ['push', `ADIAR${cost0 ? ` · <span data-rs-cost>${cost0} XP</span>` : ''}`, 'pri']]); // v12.1 (pedido do dono: "adiar sem ter que criar passo"): o passo é opcional; em branco, só adia
     wireSteps(t, due);
     const r = await pr;
     if (!r) return back(false);

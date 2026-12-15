@@ -27,13 +27,15 @@ function custoData(ids, due) {
   return { adia, xp };
 }
 export function selIds() {
-  const ord = screenOrder(), list = [...SEL].filter((id) => T(id) && R.isOpen(T(id)));
+  const ord = screenOrder(), list = [...SEL].filter((id) => T(id) && selOk(T(id)));
   const inSel = (t) => { for (let p = t.parent && T(t.parent), n = 0; p && n < 20; p = p.parent && T(p.parent), n++) if (SEL.has(p.id)) return true; return false; };
   return list.filter((id) => !inSel(T(id))).sort((a, b) => (ord.indexOf(a) + 1 || 1e6) - (ord.indexOf(b) + 1 || 1e6));
 }
 export const selHas = (id) => SEL.has(id);
 export const selCount = () => SEL.size;
-export function selAdd(id) { if (id && T(id) && R.isOpen(T(id))) { SEL.add(id); BSEL.clear(); } }
+/** v12.1 (pedido do dono): o 🔁 vai e volta 📨 enviado também entra na seleção (Ctrl/Shift), pra mover junto */
+const selOk = (t) => R.isOpen(t) || t.st === 'sent';
+export function selAdd(id) { if (id && T(id) && selOk(T(id))) { SEL.add(id); BSEL.clear(); } }
 export function selToggle(id) { if (SEL.has(id)) SEL.delete(id); else selAdd(id); selPaint(true); }
 /** Shift + clique: do `from` até o `to`, na ordem que a tela tinha (`boxes`) */
 export function selRange(from, to, boxes) {

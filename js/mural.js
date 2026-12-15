@@ -5,7 +5,9 @@
 // O 1º arrasto "congela" o desenho em colunas que já estava na tela (ninguém pula de lugar) e daí em diante vale o mural.
 import * as A from './actions.js';
 import { sfx } from './audio.js';
-import { arrastoOn, arrastoOff } from './util.js';
+import { arrastoOn, arrastoOff, esc } from './util.js';
+import { S } from './store.js';
+import { ask, toast } from './ui.js';
 
 const GAP = 24; // v11: 24 (cabe a bolinha do alfinete em cima da fita)
 export const muralPc = () => matchMedia('(min-width: 900px) and (pointer: fine)').matches;
@@ -94,8 +96,16 @@ document.addEventListener('pointermove', (e) => {
   mv.it.style.top = Math.max(0, mv.t0 + e.clientY - mv.y0) + 'px';
   altura(mv.m);
   { mv.it.style.visibility = 'hidden'; const capa = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-cad-drop], .caderneta[data-cad]'); mv.it.style.visibility = ''; document.querySelectorAll('.cad-capa.over').forEach((x) => x !== capa && x.classList.remove('over')); capa?.classList.add('over'); }
+  { mv.it.style.visibility = 'hidden'; const alvo = alvoBloco(e, mv.it); mv.it.style.visibility = ''; document.querySelectorAll('article.block.merge-over').forEach((x) => x !== alvo && x.classList.remove('merge-over')); alvo?.classList.add('merge-over'); }
   if (e.clientY < 70) scrollBy(0, -12); else if (e.clientY > innerHeight - 70) scrollBy(0, 12);
 }, true);
+/** v12.1 (pedido do dono): soltar um bloco no CORPO de outro bloco aberto = vira subtarefa dele (pergunta antes) */
+function alvoBloco(e, it) {
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  const art = el?.closest?.('article.block[data-drop-block]:not(.collapsed)');
+  if (!art || art.closest('.mitem') === it || !el.closest('.bbody')) return null;
+  return art;
+}
 function soltaMural(e) {
   if (!mv) return;
   const d = mv; mv = null;
@@ -105,6 +115,11 @@ function soltaMural(e) {
   document.querySelectorAll('.cad-capa.over').forEach((x) => x.classList.remove('over'));
   // v10.24 📒 soltou em cima da CAPA de uma caderneta: guarda o bloco nela (não grava posição)
   if (e?.clientX != null) { d.it.style.visibility = 'hidden'; const capa = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-cad-drop], .caderneta[data-cad]'); d.it.style.visibility = ''; if (capa && d.it.dataset.bid) { A.setBlockCad([d.it.dataset.bid], (capa.dataset.cadDrop || capa.dataset.cad)); sfx('drop'); return; } }
+  if (e?.clientX != null && d.it.dataset.bid) {
+    d.it.style.visibility = 'hidden'; const alvo = alvoBloco(e, d.it); d.it.style.visibility = '';
+    document.querySelectorAll('article.block.merge-over').forEach((x) => x.classList.remove('merge-over'));
+    if (alvo) { juntar(d.it.dataset.bid, alvo.dataset.dropBlock); return; }
+  }
   if (!d.it.isConnected || !d.m.isConnected) { window.__render?.(); return; } // a tela mudou no meio: não grava posição de bloco que saiu da tela
   const W = d.m.clientWidth, its = [...d.m.querySelectorAll(':scope > .mitem[data-bid]')];
   // as camadas ficam 1, 2, 3… na ordem de agora (o que foi mexido por último no topo)
@@ -115,3 +130,11 @@ function soltaMural(e) {
 document.addEventListener('pointerup', soltaMural, true);
 document.addEventListener('pointercancel', soltaMural, true); // v10.23: o navegador cancelou o toque (ou a janela perdeu o foco): solta onde está
 addEventListener('blur', soltaMural);
+
+async function juntar(src, dst) {
+  const a = S.quests.blocks.find((b) => b.id === src), b = S.quests.blocks.find((x) => x.id === dst);
+  if (!a || !b) { window.__render?.(); return; }
+  if (!(await ask('Juntar os blocos?', `"${esc(a.title)}" vira uma subtarefa de "${esc(b.title)}" e as tarefas dele viram passos ↳. Dá pra desfazer no ↩.`, 'JUNTAR'))) { window.__render?.(); return; }
+  const r = A.mergeBlockInto(src, dst); if (r?.error) { toast(esc(r.error), 'bad'); window.__render?.(); return; }
+  sfx('drop');
+}

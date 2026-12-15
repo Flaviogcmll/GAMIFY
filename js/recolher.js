@@ -37,7 +37,19 @@ export function collapseAt(d, el, render) { // v6.3: o título que você tocou f
       const y0 = (el || document.querySelector(`[data-k="${CSS.escape(d.k)}"]`))?.getBoundingClientRect().top;
       // v6.4: a página não encolhe enquanto você está na aba (senão, perto do fim, o navegador puxa a tela e o cartão "vai pra baixo")
       const mn = document.getElementById('main'); if (mn) { mn.style.minHeight = mn.offsetHeight + 'px'; mn.dataset.keepFor = location.hash; }
+      const box = (x) => x?.closest('.cemiterio, .nf-m, .vitrine, article.block, .card, .group, .cad, .caderneta, section, li');
+      const h0 = box(el || document.querySelector(`[data-k="${CSS.escape(d.k)}"]`))?.getBoundingClientRect().height;
       toggleCollapse(d.k); render(); sfx('swish');
+      // v12.1 (pedido do dono: "abrir e recolher num fluxo, não duro"): a caixa cresce/encolhe macio da altura velha pra nova
+      if (h0 != null && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const nb = box(document.querySelector(`[data-k="${CSS.escape(d.k)}"]`)), h1 = nb?.getBoundingClientRect().height;
+        if (nb && Math.abs(h1 - h0) > 6) {
+          const ms = Math.min(420, 200 + Math.abs(h1 - h0) / 6), ease = 'cubic-bezier(.22,.8,.24,1)';
+          nb.style.overflow = 'clip';
+          nb.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: ms, easing: ease }).finished.then(() => { nb.style.overflow = ''; }, () => { nb.style.overflow = ''; });
+          if (h1 > h0) for (const c of nb.children) if (!c.querySelector?.(`[data-k="${CSS.escape(d.k)}"]`) && !c.matches?.(`[data-k="${CSS.escape(d.k)}"]`)) c.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: ms + 60, easing: ease });
+        }
+      }
       // v7.7: corrige já e de novo quando imagens, gráficos e o mapa terminam de assentar (eles mudam a altura DEPOIS do redesenho e empurravam o cartão)
       const fix = () => { const h = document.querySelector(`[data-k="${CSS.escape(d.k)}"]`); if (!h || y0 == null) return; const dy = h.getBoundingClientRect().top - y0; if (Math.abs(dy) > 1) window.scrollBy(0, dy); };
       fix(); let moved = false; const off = () => { moved = true; }; addEventListener('wheel', off, { once: true, passive: true }); addEventListener('touchmove', off, { once: true, passive: true });

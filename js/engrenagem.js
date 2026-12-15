@@ -26,6 +26,8 @@ export const PECAS = [
   ['praga', '🐺', 'A PRAGA', 'atrasadas viram TREM e LAMBEHOMI', 'neuro'],
   ['combo', '🎆', 'COMBO', 'concluir em sequência dá COMBO', 'neuro'],
   ['agora', '🌿', 'ABRIR NA TELA DO AGORA', 'abrir na tela calma (padrão: AGENDA)', 'neuro'],
+  ['zera', '🐷', 'SALDO ZERA NA SEGUNDA', `o saldo da FEIRA vira toda segunda (20% fica na POUPANÇA)`, 'neuro'],
+  ['pausa', '🧹', 'PAUSA DA CASA', 'depois de 50 min criando: uma tarefinha de casa e volta', 'neuro'],
   ['liga', '🏆', 'SEMANA vs SEMANA', 'bater a semana passada = baú', 'neuro'],
   ['album', '🃏', 'ÁLBUM DO ELENCO', 'figurinhas do elenco ao concluir', 'neuro'],
   ['vila', '🏡', 'A VILA FALA', 'os moradores comentam', 'neuro'],

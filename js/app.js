@@ -61,13 +61,15 @@ import { renderPostit } from './postit.js';
 import { rebuildText, voltaOf, cobraOf, waitPatch, editTask, editBlock, distribute, editRitual, editHabits, editBoss, tour, mystery, windowModal, stepPrompt } from './janelas.js';
 import { openFind } from './busca.js';
 import { sos, sosTimerFor, runAi } from './sos.js';
+import './ditar.js';
+import { pausaCheck } from './pausa.js'; // v12.1: 🎤 ditar por voz
 import './nativos.js'; // v10.20: legenda, lista de escolha e calendário no papel do app
 
 // abas na mesma ordem da planilha
 const ROUTES = [
   ['agora', 'AGORA', 'quests', viewAgora, ''], // v10.16: a tela calma que abre o app (só o de hoje + 1 plano)
-  ['agenda', 'AGENDA', 'agenda', viewAgenda, 'a'], ['quests', 'MISSÕES', 'quests', viewQuests, 'q'], ['survival', 'SOBREVIVÊNCIA', 'survival', viewSurvival, 's'], // v10.24 (pedido do dono): a AGENDA (MEU DIA) é a 1ª aba e abre o app
-  ['shop', 'FEIRA', 'shop', viewShop, 'l'], ['domingo', 'REFLEXÃO', 'domingo', (u) => { setTimeout(() => { history.replaceState(null, '', '#survival'); openUp(['c:survival:ritmo']); render(); setTimeout(() => document.getElementById('v-ritmo')?.scrollIntoView({ block: 'start' }), 120); }, 80); return viewSurvival(u); }, 'b'], ['conquistas', 'CONQUISTAS', 'conquistas', viewConquistas, ''],
+  ['agenda', 'AGENDA', 'agenda', viewAgenda, 'a'], ['quests', 'MISSÕES', 'quests', viewQuests, 'q'], ['survival', 'ESTATÍSTICAS', 'survival', viewSurvival, 's'], // v10.24 (pedido do dono): a AGENDA (MEU DIA) é a 1ª aba e abre o app
+  ['shop', 'FEIRA', 'shop', viewShop, 'l'], ['domingo', 'REFLEXÃO', 'domingo', (u) => { setTimeout(() => { history.replaceState(null, '', '#survival'); openUp(['c:survival:ritmo']); render(); setTimeout(() => document.getElementById('v-ritmo')?.scrollIntoView({ block: 'start' }), 120); }, 80); return viewSurvival(u); }, 'b'], ['conquistas', 'JORNADA', 'conquistas', viewConquistas, ''],
   ['filtro', 'FILTRO', 'filtro', (u) => { setTimeout(() => history.replaceState(null, '', '#agenda'), 80); return viewAgenda(u); }, 'f'], ['rotina', 'ROTINA', 'rotina', (u) => { setTimeout(() => { history.replaceState(null, '', '#survival'); document.getElementById('v-rotina')?.scrollIntoView({ block: 'start' }); }, 80); return viewSurvival(u); }, 'r'],
   ['arquivo', 'ARQUIVO', 'arquivo', viewArquivo, ''], ['regras', 'REGRAS', 'regras', viewRegras, 'p'], // v10.2: a ordem segue o caminho do dia (pedido do dono): MISSÕES → SOBREVIVÊNCIA → AGENDA → FEIRA → CONQUISTAS → ARQUIVO → PERKS
   // v8.5: a FILA DE PRAZOS sozinha numa tela (atalho do app instalado: segure o ícone no celular, ou clique com o direito na barra do PC)
@@ -81,7 +83,8 @@ const HIDDEN_TABS = ['agora', 'filtro', 'fila', 'hoje', 'domingo', 'rotina', 'su
 /** v11 (pedido do dono: juntar abas): 5 abas em cima; a AGENDA tem AGENDA | SOBREVIVÊNCIA e o LIVRO tem LIVRO | ARQUIVO. v11.4 (pedido do dono): o LIVRO se chama REGRAS (aba e sub-aba).
  *  As rotas #survival e #arquivo continuam existindo (atalhos, IR ATÉ, links antigos): só não têm aba própria.
  *  A aba de cima lembra a última sub-aba aberta (gamify-ui:sub:<aba>). */
-const SUBS = { agenda: [['agenda', 'AGENDA', 'agenda'], ['survival', 'SOBREVIVÊNCIA', 'survival']], regras: [['regras', 'REGRAS', 'regras'], ['arquivo', 'ARQUIVO', 'arquivo']] };
+// v12.1 (pedido do dono): a SOBREVIVÊNCIA (as análises do app) saiu da AGENDA e virou ESTATÍSTICAS na JORNADA (era CONQUISTAS); os hábitos do dia ficam também no MEU DIA
+const SUBS = { conquistas: [['survival', 'ESTATÍSTICAS', 'survival'], ['conquistas', 'CONQUISTAS', 'conquistas']], regras: [['regras', 'REGRAS', 'regras'], ['arquivo', 'ARQUIVO', 'arquivo']] };
 const mainOf = (k) => Object.keys(SUBS).find((m) => SUBS[m].some(([s]) => s === k)) || k;
 const subHref = (m) => { try { const s = localStorage.getItem('gamify-ui:sub:' + m); return SUBS[m]?.some(([k]) => k === s) ? s : m; } catch { return m; } };
 const subBar = (cur) => { const m = mainOf(cur); if (!SUBS[m]) return ''; try { localStorage.setItem('gamify-ui:sub:' + m, cur); } catch { /* */ } return `<nav class="subtabs" aria-label="Sub-abas">${SUBS[m].map(([k, n, ic]) => `<a href="#${k}" class="${k === cur ? 'on' : ''}" ${k === cur ? 'aria-current="page"' : ''}>${px(ic, 12)}${n}</a>`).join('')}</nav>`; };
@@ -209,7 +212,7 @@ function render() {
   document.getElementById('top').innerHTML = header(); window.__drivePill?.();
   document.getElementById('tabs').innerHTML = tabOrder().map(([k, n, ic]) => `<a href="#${SUBS[k] ? subHref(k) : k}" draggable="true" data-tabk="${k}" class="${k === mainOf(cur) ? 'on' : ''}">${px(ic, 12)}${n}</a>`).join('');
   const bn = (k, n, ic, cls = '') => `<a href="#${SUBS[k] ? subHref(k) : k}" class="${cls} ${k === mainOf(cur) ? 'on' : ''}">${px(ic, 18)}${n}</a>`;
-  document.getElementById('bottom').innerHTML = bn('agenda', 'AGENDA', 'agenda') + bn('quests', 'MISSÕES', 'quests') + bn('shop', 'FEIRA', 'shop', 'primo-btn') + bn('conquistas', 'CONQUISTAS', 'conquistas') + bn('regras', 'REGRAS', 'regras');
+  document.getElementById('bottom').innerHTML = bn('agenda', 'AGENDA', 'agenda') + bn('quests', 'MISSÕES', 'quests') + bn('shop', 'FEIRA', 'shop', 'primo-btn') + bn('conquistas', 'JORNADA', 'conquistas') + bn('regras', 'REGRAS', 'regras');
   const banners = [];
   const calma = cur === 'agora'; // v10.16 TELA DO AGORA: sem avisos de backup, viagem e Praga por cima (eles continuam nas outras abas)
   if (status.error) banners.push(`<div class="banner bad">${esc(status.error)}</div>`);
@@ -348,7 +351,7 @@ function deaccent(root) {
   // v9.5 (pedido do dono): o GOLD se chama FERRO na tela (material raro que o FERREIRO gasta pra forjar); a chave nos dados continua 'gold'
   const wv = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (/gold|breakdown|survival/i.test(n.nodeValue) && !n.parentElement?.closest('textarea,input,[contenteditable]') ? 1 : 3) });
   const lv = []; for (let n = wv.nextNode(); n; n = wv.nextNode()) lv.push(n);
-  for (const n of lv) n.nodeValue = n.nodeValue.replace(/\bGOLD\b/g, 'FERRO').replace(/\bGold\b/g, 'Ferro').replace(/\bgold\b/g, 'ferro').replace(/\bBREAKDOWN( MACHINE)?\b/g, 'GERAL').replace(/\bSURVIVAL\b/g, 'SOBREVIVÊNCIA');
+  for (const n of lv) n.nodeValue = n.nodeValue.replace(/\bGOLD\b/g, 'FERRO').replace(/\bGold\b/g, 'Ferro').replace(/\bgold\b/g, 'ferro').replace(/\bBREAKDOWN( MACHINE)?\b/g, 'GERAL').replace(/\bSURVIVAL\b/g, 'ESTATÍSTICAS');
   // v11: a fonte nova (Pixelify Sans) desenha acento: os rótulos não perdem mais os acentos (MISSÕES, SOBREVIVÊNCIA…)
   // v5.16: dinheiro aparece como "$" no app todo (o 💰 continua guardado nos dados, é o marcador)
   const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.nodeValue.includes('💰') ? 1 : 3) });
@@ -366,6 +369,7 @@ A.onFeedback((fb) => {
   const soConcluir = Date.now() - (window.__soConcluir || 0) < 2000; // v11.2: arrastou pra FEITA no MEU DIA = só conclui, sem janela depois
   if (fb.task?.st === 'done' && fb.task.valor?.v && !soConcluir) askCarteira(fb.task); // v10.13: entrou dinheiro? a EVE LÃ pergunta se lança na CARTEIRA
   try { vilaReage(fb); } catch (err) { console.error(err); }
+  try { pausaCheck(fb); } catch (err) { console.error(err); } // v12.1 🧹 PAUSA DA CASA
   // v11.5 (pedido do dono): o MEU DIA ficou limpo (fez e não sobrou nada) = o PRIMO parabeniza, uma vez por dia
   if (fb.task?.st === 'done' || fb.ritual) { const n = diaLimpoNovo(); if (n) setTimeout(() => { confetti(); fireworks(2); sfx('level'); const ls = [`DIA LIMPO! ${n} coisa${n > 1 ? 's' : ''} feita${n > 1 ? 's' : ''} e nenhuma sobrando. Bão demais, primo!`, 'Num sobrou um TREM no dia. Pode descansar com a consciência limpa, sô!', 'Dia zerado! Isso é que é capricho. Vai curtir que você merece.']; bark('primo', 4, ls[n % ls.length], true); toast(`✨ <b>DIA LIMPO!</b> O MEU DIA de hoje zerou: ${n} feita${n > 1 ? 's' : ''}, nada sobrando.`, 'gold'); }, 1100); } // v9.9: a vila reage ao que você fez // v8.3: toda mudança vai pro Drive uns segundos depois (o celular não perde mais o que foi feito)
   // 🧠 dopamina sob controle: tarefa fácil (menos de 20 XP, sem ⭐ ⚔) ganha só o "tic"; o número voando e os fogos ficam pro que custou
@@ -550,6 +554,9 @@ const ACTIONS = {
   fullscreen: () => { try { if (document.fullscreenElement) { navigator.keyboard?.unlock?.(); document.exitFullscreen(); } else document.documentElement.requestFullscreen().then(() => navigator.keyboard?.lock?.(['Escape'])).catch(() => {}); } /* v9.1: Esc fecha só a janela; sair da tela cheia é no botão (no Chrome; segurar Esc ainda sai) */ catch { toast('Este navegador não deixou abrir em tela cheia.', 'bad'); } },
   'win-new': () => windowModal(),
   'win-edit': (d) => windowModal(d.id),
+  'boss-renasce': (d) => { const r = A.renascerBoss(d.id); if (r?.error) { toast(esc(r.error), 'bad'); return; } sfx('level'); if (r?.block) setTimeout(() => jumpBlock(r.block.id), 80); }, // v12.1 🪦
+  'tumba-del': async (d) => { if (await ask('Apagar o túmulo?', 'Ele some do CEMITÉRIO. O XP e as conquistas que ele deu ficam.', 'APAGAR', true)) A.delTumba(d.id); },
+  'win-cor': (d, e) => { A.setWinCor(d.k, d.c); e?.target?.closest('.win-cor')?.querySelectorAll('.wc-sw').forEach((x) => x.classList.toggle('on', x.dataset.c === d.c)); sfx('tab'); }, // v12.1
   'win-del': async (d) => {
     const g = d.id?.startsWith('g:') ? d.id.slice(2) : null, w = !g && R.windows(S).find((x) => x.id === d.id);
     if (!g && !w) return;
@@ -716,10 +723,12 @@ function afterDraw(route) {
   document.body.dataset.route = route;
   const sp = document.getElementById('comp-speech');
   primoAfterRender();
+  if (S._zerou) { const z = S._zerou; S._zerou = null; setTimeout(() => toast(`🐷 Semana nova! O saldo da FEIRA virou: ${fmtN(z.perde)} XP sumiram e ${fmtN(z.poupa)} ficaram na POUPANÇA. Gaste com você esta semana.`, 'gold'), 900); }
   if (sp) primoThink(sp);
   maybeBrief();
 }
 function tabOfBlock(b) { return !b ? 'listas' : b.group === 'bs' ? 'boss' : R.winOf(S, b) ? 'w:' + b.win : b.group; }
+document.addEventListener('change', (e) => { if (e.target.matches?.('[data-win-cor]')) { A.setWinCor(e.target.dataset.winCor, e.target.value); e.target.closest('.win-cor')?.querySelectorAll('.wc-sw').forEach((x) => x.classList.remove('on')); } }); // v12.1 cor de fundo da janela
 document.addEventListener('change', (e) => {
   const sel = e.target.closest?.('[data-modelo-fill]'); if (!sel || !sel.value) return;
   const m = (S.core.modelos || []).find((x) => x.id === sel.value), ed = sel.closest('form')?.querySelector(`.passos-ed input[type=hidden][name="${sel.dataset.modeloFill}"]`)?.closest('.passos-ed');

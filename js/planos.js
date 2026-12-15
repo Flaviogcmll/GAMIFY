@@ -173,7 +173,7 @@ export function diaCard(ui, shut = false) {
   // a bagunça: posição e inclinação "aleatórias" mas fixas por tarefa (não pulam a cada redesenho)
   const mess = loose.map((t, i) => { const k = seed(t.id), rot = (k % 9) - 4, dx = (k >> 4) % 9, dy = (k >> 9) % 7;
     return `<span class="dia-fam solto-f" style="--r:${rot}deg;--dx:${i % 2 ? dx : -dx}px;--dy:${dy}px"><button class="dia-t dia-drag solto ${picked === t.id ? 'picked' : ''}" data-act="dia-pick" data-id="${t.id}" data-full="${esc(clean(t.text))}" data-color="${R.colorOfTask(S, t) || ''}"${podre(t, td)} title="Arraste até uma hora (no celular: toque aqui e depois na hora)${podreTip(t, td)}${origTip(t)}">${nomeMk(t)}${mae(t)}</button>${kidsHtml(t)}</span>`; }).join('');
-  const blocksH = `<div class="dia-blocos">${blocks.map((b) => blkChip(b, true)).join('')}<button type="button" class="btn sm ghost dia-blk-add" data-act="dia-blk-pick" data-d="${d}" title="Trazer um bloco inteiro pra este dia (ex.: FACHADA pra hoje). Depois arraste ele pra uma hora">◆ ＋ BLOCO</button></div>`;
+  const blocksH = `<div class="dia-blocos">${blocks.map((b) => blkChip(b, true)).join('')}<button type="button" class="btn sm ghost dia-blk-add" data-act="dia-blk-pick" data-d="${d}" title="Trazer um bloco inteiro pra este dia (ex.: FACHADA pra hoje). Depois arraste ele pra uma hora">◆ ＋ BLOCO</button><button type="button" class="btn sm ghost dia-blk-add" data-act="dia-task-pick" data-d="${d}" title="Trazer uma tarefa que já existe pra este dia (o prazo dela não muda)">☐ ＋ TAREFA</button></div>`;
   const ritsH = rits.map((x) => `<span class="dia-fam solto-f" style="--r:${(seed(x.id) % 7) - 3}deg"><button class="dia-t dia-drag rit solto ${picked === 'r:' + x.id ? 'picked' : ''}" data-act="dia-pick" data-rit="${x.id}" data-full="${esc(x.name)}" title="Ritual do dia: arraste até uma hora (no celular: toque e depois na hora)">🔁 ${esc(x.name)}${ritMk(x)}</button>${ritSteps(x)}</span>`).join('');
   const lv = [...timed, ...loose, ...tucked].map((t) => tremLevel(t, td)).filter(Boolean);
   const nT = [1, 2, 3].map((n) => lv.filter((x) => x === n).length);
@@ -197,7 +197,7 @@ export function diaCard(ui, shut = false) {
       <form class="addline" data-form="dia-add" data-d="${d}" autocomplete="off"><input class="inp" name="text" placeholder="+ o que fazer ${dayName(d) === 'HOJE' ? 'hoje' : 'nesse dia'}" aria-label="Nova tarefa nesse dia"></form>
       <div class="dia-zones"><span class="dia-zone" data-dia-zone="amanha" data-act="dia-zone" data-z="amanha" title="Solte aqui (ou toque, no celular) pra passar pro dia seguinte">→ ${d === td ? 'AMANHÃ' : 'DIA SEGUINTE'}</span><span class="dia-zone sem" data-dia-zone="sem" data-act="dia-zone" data-z="sem" title="Solte aqui pra adiar SEM DATA (custa como adiar e pede o 1º passo)">⏸ SEM DATA</span><span class="dia-zone ok" data-dia-zone="feita" data-act="dia-zone" data-z="feita" title="Solte aqui pra marcar como feita">✓ FEITA</span></div>
       ${blocksH}<div class="mess-pile">${mess}${ritsH}${loose.length || rits.length ? '' : '<p class="meta" style="margin:6px 0">Nada solto. Arraste uma tarefa da hora pra cá pra tirar o horário.</p>'}</div>
-      ${trens ? `<div class="dia-trens" title="Os TREM do dia: quanto mais vezes remarcado, mais feio (FEI · CUSTOSO 1-2 · TRAPAIADO 3+)">${trens}</div><small class="meta dia-tr-n">${resumo}</small>` : ''}${hordaH}</aside></div>`;
+      ${trens ? `<div class="dia-trens" title="Os TREM do dia: quanto mais vezes remarcado, mais feio (FEI · CUSTOSO 1-2 · TRAPAIADO 3+)">${trens}</div><small class="meta dia-tr-n">${resumo}</small>` : ''}${hordaH}${d === td ? habMini() : ''}</aside></div>`;
   return vitrine({ k: 'c:agenda:meu-dia', v: 'meu-dia', title: `🗓 MEU DIA · ${dayName(d)} ${fmtDM(d)}`, sub: `${timed.length} com hora · ${loose.length} na bagunça${rits.length ? ` · ${rits.length} ritual(is)` : ''}`, topo: `assets/topo/rotina-${lightNow() === 'noite' ? 'noite' : 'dia'}.webp`, host: ['primo', 3, 'PRIMO com a lista do dia'], shut, body });
 }
 
@@ -260,6 +260,24 @@ async function semDrop(key, from, day, h) {
   window.__render?.();
 }
 
+/** v12.1 (pedido do dono): trazer uma TAREFA que já existe pro dia, sem mexer no prazo (entra em t.dias) */
+function openTaskPick(d) {
+  const td = today(), inDay = (t) => (t.dias || []).includes(d) || (t.due && (d === td ? t.due <= d : t.due === d));
+  const list = S.quests.tasks.filter((t) => R.isOpen(t) && !inDay(t)).sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
+  const ond = (t) => { const b = t.block && S.quests.blocks.find((x) => x.id === t.block); return b ? R.blockName(b) : ''; };
+  const m = openModal(`${quem('rosemia', 0, sorte(['Qual delas entra no dia? O prazo dela não muda, só aparece aqui.', 'Puxa pra cá o que você quer fazer nesse dia.']))}<h2>☐ Trazer uma tarefa pro dia <small class="meta">${dayName(d)} ${fmtDM(d)}</small></h2>
+    <input class="inp" data-task-q placeholder="buscar tarefa…" aria-label="Buscar tarefa" style="margin:0 0 8px">
+    <div class="list blk-pick">${list.slice(0, 300).map((t) => `<button type="button" class="li blk-pick-i" data-act="dia-task-add" data-id="${t.id}" data-d="${d}" data-q="${esc((clean(t.text) + ' ' + ond(t)).toLowerCase())}" data-color="${R.colorOfTask(S, t) || ''}"><span class="lt">${esc(clean(t.text))}<small>${esc(ond(t))}${t.due ? ` · prazo ${fmtDM(t.due)}` : ' · sem prazo'}</small></span></button>`).join('') || '<div class="empty">nenhuma tarefa aberta fora deste dia.</div>'}</div>
+    <div class="actions"><button class="btn" data-close>FECHAR</button></div>`, { wide: true });
+  m?.querySelector('[data-task-q]')?.addEventListener('input', (e) => { const q = e.target.value.trim().toLowerCase(); m.querySelectorAll('.blk-pick-i').forEach((x) => { x.hidden = !!q && !x.dataset.q.includes(q); }); });
+}
+/** v12.1 (pedido do dono): os hábitos de HOJE numa telinha no canto do MEU DIA (embaixo dos TREM). Tocar = feito; tocar de novo = desfaz. */
+function habMini() {
+  const td = today(), m = S.marks.days[td]?.h || {}, hs = S.core.habits || [];
+  if (!hs.length) return '';
+  const feitos = hs.filter((h) => m[h.id] === 'x').length;
+  return `<div class="dia-habs" aria-label="Hábitos de hoje"><header><b>🌱 HÁBITOS</b><small class="meta">${feitos}/${hs.length}</small></header><div class="dia-habs-l">${hs.map((h) => { const v = m[h.id] || ''; return `<button type="button" class="dia-hab ${v === 'x' ? 'ok' : v === '-' ? 'folga' : ''}" data-act="hab-set" data-h="${h.id}" data-v="${v === 'x' ? '' : 'x'}" title="${esc(h.name)}: ${v === 'x' ? 'feito (toque pra desfazer)' : v === '-' ? 'folga (toque = fiz)' : 'toque quando fizer'}"><span>${h.icon}</span><small>${esc(h.name)}</small></button>`; }).join('')}</div></div>`;
+}
 /** v10.13: escolher um bloco pra trazer pro dia (com busca) */
 function openBlkPick(d) {
   const td = today(), list = S.quests.blocks.filter((b) => b.st !== 'done' && b.group !== 'bs' && b.title !== A.AVULSAS && !(b.dias || []).includes(d) && !(b.due && (d === td ? b.due <= d : b.due === d))) // os que já estão no dia (pelo prazo) não aparecem.sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || winName(a).localeCompare(winName(b)));
@@ -535,7 +553,7 @@ function changeHtml() {
   return `<div class="planos">${quem('rosemia', 2, sorte(['Mudou o plano? Eu já tinha visto isso na bola de cristal.', 'O futuro mudou, menino. Arruma aqui que eu leio de novo.', 'Bora passar o pente fino: o que ficou, o que é hoje, o que é amanhã.']))}<h2>🔀 revisar</h2>
     <div class="seg pc-tabs" style="margin:6px 0 10px">${PC_TABS.map(([k, ic, n]) => `<button class="${pcTab === k ? 'on' : ''}" data-act="pc-tab" data-v="${k}">${ic} ${n}${cnt[k] ? ` <small class="pc-n ${k === 'atras' ? 'bad' : ''}">${cnt[k]}</small>` : ''}</button>`).join('')}</div>
     ${body}
-    <p class="meta" style="margin:8px 0 0">${pcTab === 'hab' ? 'Os hábitos de ontem ficam na SOBREVIVÊNCIA.' : ''}</p>
+    <p class="meta" style="margin:8px 0 0">${pcTab === 'hab' ? 'Os hábitos de ontem ficam em JORNADA → ESTATÍSTICAS.' : ''}</p>
     <div class="actions"><button class="btn pri" data-close>PRONTO</button></div></div>`;
 }
 export function openPlanChange(tab) {
@@ -586,10 +604,12 @@ export function extendPlanos(ACTIONS, FORMS) {
     'dia-rep-del': (d) => { if (d.rit) { const r = (S.core.rituals || []).find((x) => x.id === d.rit); if (r) A.setRitualHoras(r.id, (r.horas || []).filter((h) => h !== d.h)); sfx('tab'); window.__render?.(); return; } const t = S.quests.tasks.find((x) => x.id === d.id); if (!t) return; A.updateTask(d.id, { horas: (t.horas || []).filter((h) => h !== d.h) }); sfx('tab'); window.__render?.(); },
     'dia-plus': (d) => { const key = d.k.startsWith('r:') ? 'rrep:' + d.k.slice(2) : 'rep:' + d.k; if (picked === key) { picked = null; toast('✓ Pronto.'); } else { picked = key; toast('＋ Agora toque nas outras horas em que ela também acontece (cada toque = mais uma hora). Toque no ✓ pra parar.'); } sfx('tab'); window.__render?.(); },
     'dia-blk-pick': (d) => openBlkPick(d.d),
+    'dia-task-pick': (d) => openTaskPick(d.d),
+    'dia-task-add': (d) => { const t = S.quests.tasks.find((x) => x.id === d.id); if (!t) return; A.updateTask(d.id, { dias: [...new Set([...(t.dias || []), d.d])].sort() }); closeModal(); sfx('drop'); toast(`☐ ${esc(clean(t.text).slice(0, 40))} no dia ${fmtDM(d.d)}. Arraste pra uma hora.`, 'good'); },
     'dia-blk-add': (d) => { const b = S.quests.blocks.find((x) => x.id === d.id); if (!b) return; const ds = [...new Set([...(b.dias || []), d.d])].sort(); A.updateBlock(d.id, { dias: ds }); closeModal(); sfx('drop'); toast(`◆ ${esc(R.blockName(b).slice(0, 40))} no dia ${fmtDM(d.d)}. Arraste pra uma hora, se quiser.`); window.__render?.(); },
     'dia-blk-del': (d) => { const b = S.quests.blocks.find((x) => x.id === d.id); if (!b) return; const ds = (b.dias || []).filter((x) => x !== d.d); A.updateBlock(d.id, { dias: ds.length ? ds : undefined, ...(ds.length ? {} : { at: undefined }) }); sfx('tab'); window.__render?.(); },
     'dia-zone': (d) => { if (picked) dropZone(picked, d.z); else toast('Arraste uma tarefa até aqui (no celular: toque na tarefa e depois aqui).'); },
-    'hab-set': (d) => { A.setHabit(today(), d.h, d.v); sfx(d.v === 'x' ? 'habit' : 'tab'); const m = document.querySelector('.modal .hab-list'); if (m) { m.outerHTML = habList(); window.__deaccent?.(document.querySelector('.modal')); } },
+    'hab-set': (d) => { A.setHabit(today(), d.h, d.v); sfx(d.v === 'x' ? 'habit' : 'tab'); const m = document.querySelector('.modal .hab-list'); if (m) { m.outerHTML = habList(); window.__deaccent?.(document.querySelector('.modal')); } else window.__render?.(); },
     horda: () => openHorda(),
     'horda-do': (d) => hordaDo(d),
     // v10.15: DIA | SEMANA, camadas e abrir um dia da semana
@@ -687,6 +707,6 @@ export function habList() {
   const falta = hs.filter((h) => !m[h.id]).length;
   return `<div class="hab-list"><div class="list">${hs.map((h) => { const v = m[h.id] || ''; return `<div class="li hab-row ${v === 'x' ? 'ok' : v === '-' ? 'folga' : ''}"><div class="lt">${h.icon} ${esc(h.name)}</div><span class="row" style="gap:6px;flex-wrap:nowrap">
       <button class="btn sm ${v === 'x' ? 'good' : ''}" data-act="hab-set" data-h="${h.id}" data-v="x">✓ FIZ</button><button class="btn sm ${v === '-' ? 'pri' : 'ghost'}" data-act="hab-set" data-h="${h.id}" data-v="-">– FOLGA</button>${v ? `<button class="btn sm ghost" data-act="hab-set" data-h="${h.id}" data-v="" title="Desmarcar">↺</button>` : ''}</span></div>`; }).join('')}</div>
-    <p class="meta" style="margin:8px 0 0">${falta ? `Faltam ${falta}. Dá pra marcar depois na SOBREVIVÊNCIA.` : '🌟 Todos marcados hoje.'}</p></div>`;
+    <p class="meta" style="margin:8px 0 0">${falta ? `Faltam ${falta}. Dá pra marcar depois no MEU DIA.` : '🌟 Todos marcados hoje.'}</p></div>`;
 }
  // v9.9/v10 (pedido do dono): a MESMA janela do ☀ REVISAR do PRIMO, inteira (hábitos de ontem e de hoje, atrasadas…)

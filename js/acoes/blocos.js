@@ -76,11 +76,31 @@ export function deleteBlock(id) {
     S.quests.tasks = S.quests.tasks.filter((t) => t.block !== id);
   });
 }
+/** v12.1 🪦 RENASCEU: o boss do túmulo volta pra luta (bloco novo nos BOSSES, com as tarefas reabertas; o ensureBosses() cria a vida dele) */
+export function renascerBoss(tid) {
+  const e = (S.core.tumulos || []).find((x) => x.id === tid);
+  if (!e) return { error: 'Esse túmulo não existe mais.' };
+  if (e.vivo && B(e.vivo) && B(e.vivo).st !== 'done') return { error: 'Ele já está vivo nos BOSSES.' };
+  return commit(['quests', 'core'], () => {
+    const b = { id: uid('k'), group: 'bs', title: e.title, color: e.color || 'green', st: '', due: null, created: today(), ord: maxOrd() + 1, tumba: e.id };
+    if (e.win && e.win !== 'bs') b.win = e.win;
+    S.quests.blocks.push(b);
+    let o = 1;
+    for (const tx of e.tasks || []) S.quests.tasks.push({ id: uid('t'), area: 'block', block: b.id, text: tx, st: '', due: null, created: today(), ord: o++ });
+    e.vivo = b.id;
+    ensureBosses();
+    return { block: b, msg: `⚰ ${e.title.replace(/\s*\(\d+\s*XP\)/i, '')} RENASCEU! ${e.vezes > 1 ? `(já caiu ${e.vezes}x)` : ''} Bora pra luta.` };
+  }, { label: 'boss renasceu' });
+}
+/** v12.1: apagar um túmulo do CEMITÉRIO (o histórico de XP e conquistas não muda) */
+export function delTumba(tid) {
+  return commit(['core'], () => { S.core.tumulos = (S.core.tumulos || []).filter((x) => x.id !== tid); }, { label: 'túmulo apagado' });
+}
 /** v8.8 (pedido do dono): um bloco vira SUBTAREFA de outro bloco. O título vira uma tarefa lá dentro (mesmo prazo e cor),
  *  e as tarefas dele viram passos ↳ dela (as feitas vão junto, pro histórico). A tarefa-mãe dele nas MISSÕES sai. */
 export function mergeBlockInto(srcId, dstId) {
   const src = B(srcId), dst = B(dstId);
-  if (!src || !dst || src.id === dst.id || src.group === 'bs' || dst.st === 'done') return { error: 'Não dá pra juntar esses dois blocos.' };
+  if (!src || !dst || src.id === dst.id || dst.st === 'done') return { error: 'Não dá pra juntar esses dois blocos.' };
   return commit(['quests'], () => {
     let ord = Math.max(0, ...S.quests.tasks.filter((t) => t.block === dst.id).map((t) => t.ord || 0)) + 1;
     const head = { id: uid('t'), area: 'block', block: dst.id, text: normalizeText(src.title.replace(/\s*\(\d+\s*XP\)/i, '')), st: src.st === 'done' ? 'done' : '', due: src.due || null, created: src.created || today(), ord: ord++, ...(src.color && src.color !== dst.color ? { color: src.color } : {}) };
@@ -92,6 +112,7 @@ export function mergeBlockInto(srcId, dstId) {
       if (dst.due && t.due && t.due > dst.due) t.due = dst.due;
     }
     S.quests.blocks = S.quests.blocks.filter((b) => b.id !== src.id);
+    if (src.group === 'bs') S.quests.bosses = S.quests.bosses.filter((x) => x.block !== src.id || x.st === 'done'); // v12.1: boss também vira subtarefa
     return { msg: `↘ "${src.title}" virou subtarefa de "${dst.title}".` };
   }, { label: 'juntar blocos' });
 }
@@ -194,6 +215,11 @@ export function taskToBlock(id, dest = 'bd', cad = null) {
   });
 }
 /** troca o nome de uma lista ou janela (vazio = volta ao padrão) */
+/** v12.1 (pedido do dono): preenchimento de qualquer cor (com transparência) no fundo de uma janela das MISSÕES. key = 'bd' | 'w:<id>' | 'boss'; cor vazia = sem cor */
+export function setWinCor(key, cor) {
+  const ok = /^#[0-9a-f]{6}$/i.test(cor || '');
+  return commit(['core'], () => { S.core.winCor ||= {}; if (ok) S.core.winCor[key] = cor.toLowerCase(); else delete S.core.winCor[key]; }, { label: 'cor da janela' });
+}
 export function setLabel(key, value) {
   return commit(['core'], () => {
     S.core.labels ||= {};

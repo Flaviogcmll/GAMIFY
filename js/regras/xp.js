@@ -60,6 +60,9 @@ export function blockXp(b) {
   return C.XP_BLOCK[b.group] ?? 100;
 }
 // ───────────────────────── TOTAIS ─────────────────────────
+/** v12.1 (pedido do dono: "pra incentivar a gastar e não guardar"): toda segunda o saldo da FEIRA zera. POUPA (20%) passa pra semana nova.
+ *  O XP GANHO (nível, capítulo) não muda: só o saldo de gastar. Dívida (saldo negativo) não some. */
+export const POUPA = 0.2;
 export function totals(s) {
   const c = cache(s);
   if (c.totals) return c.totals;
@@ -69,7 +72,8 @@ export function totals(s) {
   for (const [d, v] of Object.entries(ix.xpByDay)) if (!from || d >= from) earned += v;
   for (const a of s.core?.adjust || []) if (!from || (a.date || '') >= from) earned += a.xp || 0;
   const buys = s.loja?.purchases || [];
-  const spent = buys.reduce((a, p) => a + (!from || (p.date || '') >= from ? p.xp || 0 : 0), 0) - (s.core?.season?.spentMinus || 0);
+  const spent = buys.reduce((a, p) => a + (!from || (p.date || '') >= from ? p.xp || 0 : 0), 0) - (s.core?.season?.spentMinus || 0)
+    + (s.core?.zera?.log || []).reduce((a, z) => a + (!from || z.d >= from ? z.xp || 0 : 0), 0); // v12.1: o saldo da FEIRA zera toda segunda (fica a POUPANÇA)
   earned -= s.core?.season?.minus || 0; // o XP do próprio dia, ganho antes de apertar NOVO CAPÍTULO, fica no capítulo velho
   const goldIn = (s.loja?.goldIn || []).reduce((a, g) => a + (+g.amount || 0), 0);
   const goldOut = buys.reduce((a, p) => a + (+p.gold || 0), 0);

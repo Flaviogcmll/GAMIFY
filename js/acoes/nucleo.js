@@ -89,6 +89,25 @@ export function semanaAuto() {
   S._epoch++;
   return true;
 }
+/** v12.1: o saldo da FEIRA vira toda segunda. Na 1ª vez só anota a semana (ninguém perde nada na estreia).
+ *  O que some vai pra `core.zera.log` (somado no `spent` de R.totals); a POUPANÇA (R.POUPA) continua no saldo. Peça `neuro.zera` da ENGRENAGEM. */
+export function zeraSemana() {
+  if (!S.core) return false;
+  const ws = weekStart(today()), z = (S.core.zera ||= {});
+  if (!z.last) { z.last = ws; return true; }
+  if (z.last >= ws) return false;
+  z.last = ws;
+  if (!R.neuroOn(S, 'zera')) return true;
+  S._epoch++;
+  const bal = R.totals(S).balance;
+  if (bal > 0) {
+    const perde = Math.round(bal * (1 - R.POUPA));
+    (z.log ||= []).push({ d: ws, xp: perde, poupa: bal - perde });
+    if (z.log.length > 60) z.log = z.log.slice(-60);
+    S._epoch++; S._zerou = { perde, poupa: bal - perde };
+  }
+  return true;
+}
 export function brasinhaTick() {
   const b = S.core?.brasinha;
   if (!b) return null;
@@ -169,6 +188,7 @@ export function commit(docs, fn, opts = {}) {
   const res = fn();
   const lsync = syncLists(); // listas pela data + tarefas que dependiam de outra já concluída
   if (lsync.changed) docs.push('quests');
+  if (tumbaSync()) docs.push('core', 'quests'); // v12.1: boss vencido vira túmulo no CEMITÉRIO
   docs.push(...touched);
   S._epoch++;
   // 🪜 escada do esforço: 7 dias seguidos na meta → a meta sobe um degrau (uma vez por semana, no máximo R.LADDER_MAX)
@@ -184,6 +204,7 @@ export function commit(docs, fn, opts = {}) {
   pragaWeek(docs, pgBefore.length > 0);
   if (brasinhaTick()) docs.push('core'); // v7.3b
   if (semanaAuto()) docs.push('core'); // v11.3: a nota da semana sozinha (o baú saiu)
+  if (zeraSemana()) docs.push('core'); // v12.1: o saldo da FEIRA vira na segunda
   const extra = sync();
   if (extra.changed) docs.push('core');
   { // v6.4: a loja tranca com 3 atrasadas e só destranca quando não sobrar nenhuma
@@ -277,6 +298,26 @@ export function sync() {
 }
 /** LISTAS automáticas: grava em t.area a lista que a DATA manda (hoje, amanha, semana, depois, sem, wait)
  *  e libera quem estava esperando uma tarefa que já foi concluída, cancelada ou arquivada. Roda a cada alteração e ao abrir. */
+/** v12.1 (pedido do dono: "boss pode renascer, tipo uma tumba"): todo boss que cai (bloco dos BOSSES concluído de verdade) ganha um túmulo
+ *  em `core.tumulos = [{ id, title, win?, cad?, color?, tasks: [texto], d, vezes, vivo? }]`. RENASCEU (A.renascerBoss) cria o boss de novo
+ *  e grava `vivo` = o bloco novo (o túmulo some da tela enquanto ele vive); quando ele cai de novo, o MESMO túmulo volta com `vezes` + 1.
+ *  Roda no commit() e no startup (a 1ª vez também enterra os bosses que já estavam vencidos na tela). */
+export function tumbaSync() {
+  if (!S.core) return false;
+  const tum = (S.core.tumulos ||= []), byId = new Map(tum.map((x) => [x.id, x]));
+  let ch = false;
+  for (const b of S.quests.blocks) {
+    if (b.group !== 'bs') continue;
+    const e = b.tumba && byId.get(b.tumba), morto = b.st === 'done' && !b.exploded && !b.canceled && !b.renovado;
+    if (morto) {
+      const tasks = S.quests.tasks.filter((t) => t.block === b.id && t.st !== 'cancel').sort((a, z) => (a.ord || 0) - (z.ord || 0)).map((t) => String(t.text || '').replace(/^\s*(↳|>)\s*/, '')).slice(0, 80);
+      if (e) { if (e.vivo === b.id) { delete e.vivo; e.vezes = (e.vezes || 1) + 1; e.d = b.doneAt || today(); e.tasks = tasks; ch = true; } continue; }
+      const n = { id: uid('tb'), title: b.title, tasks, d: b.doneAt || today(), vezes: 1, ...(b.win ? { win: b.win } : {}), ...(b.color ? { color: b.color } : {}) };
+      tum.push(n); byId.set(n.id, n); b.tumba = n.id; ch = true;
+    } else if (e && b.st !== 'done' && e.vivo !== b.id) { e.vivo = b.id; ch = true; } // reabriu o boss: ele saiu do túmulo
+  }
+  return ch;
+}
 export function syncLists() {
   const td = today(), released = [], voltou = [], aguardou = [], voltouCiclo = [];
   let changed = false;

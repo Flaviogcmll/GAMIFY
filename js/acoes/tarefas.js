@@ -86,14 +86,18 @@ export function completeTask(t, d, auto = false) {
   if (!auto) t.doneH = new Date().getHours(); else delete t.doneH; // v11.5: a HORA em que foi feita (pro RELATÓRIO DA SEMANA: suas melhores horas)
   delete t.cancelAt;
   S._epoch++;
-  const extra = [];
-  if (t.parent) {
-    const p = T(t.parent);
-    const kids = S.quests.tasks.filter((x) => x.parent === t.parent);
-    if (p && R.isOpen(p) && kids.every((k) => !R.isOpen(k))) { completeTask(p, d, true); extra.push(p); }
-  }
+  const extra = checkParent(t.parent, d);
   if (t.block) checkBlock(t.block, d);
   return extra;
+}
+/** a mãe fecha sozinha quando nenhum passo dela fica aberto e pelo menos um foi FEITO.
+ *  v12.1 (pedido do dono: "completo os passos e no final ela não completa"): vale também quando o último passo é CANCELADO ou APAGADO */
+function checkParent(pid, d) {
+  const p = pid && T(pid);
+  if (!p || !R.isOpen(p) || p.st === 'wait') return [];
+  const kids = S.quests.tasks.filter((x) => x.parent === pid);
+  if (!kids.length || kids.some((k) => R.isOpen(k) || k.st === 'sent') || !kids.some((k) => k.st === 'done')) return [];
+  completeTask(p, d, true); return [p];
 }
 /** v12: desfaz a última rodada de um 🔁 COBRADO (devolve o prazo e as moscas de antes) */
 function undoRound(t) {
@@ -184,6 +188,15 @@ export function comecou(id) {
   if (!t || hoje.length >= R.COMECO_MAX || hoje.some((b) => b.taskId === id)) return 0;
   commit(['core'], () => { S.core.bonus ||= []; S.core.bonus.push({ id: uid('cm'), date: td, taskId: id, kind: 'comeco', xp: R.COMECO_XP, label: '▶ começou' }); });
   return R.COMECO_XP;
+}
+/** v12.1 🧹 PAUSA DA CASA (pedido do dono: intercalar o trabalho criativo com uma tarefa rápida de casa e voltar).
+ *  A oferta mora em js/pausa.js; aqui só o bônus: +PAUSA.XP por pausa feita, até PAUSA.MAX por dia, uma vez por tarefa. */
+export const PAUSA = { XP: 5, MAX: 3, MIN: 50 };
+export function pausaBonus(id) {
+  const td = today(), hoje = (S.core.bonus || []).filter((b) => b.kind === 'pausa' && b.date === td);
+  if (hoje.length >= PAUSA.MAX || hoje.some((b) => b.taskId === id)) return 0;
+  commit(['core'], () => { (S.core.bonus ||= []).push({ id: uid('pz'), date: td, taskId: id, kind: 'pausa', xp: PAUSA.XP, label: '🧹 pausa da casa' }); }, { label: 'pausa da casa' });
+  return PAUSA.XP;
 }
 /** v10.2 BAÚ NA PARADA: marco ⚔ concluído ou bloco grande passando da metade (uma vez por bloco) → baú pequeno garantido */
 function addParada(t, d) {
@@ -354,7 +367,7 @@ export function setStatus(id, st) {
     if (t.st === 'done' || t.st === 'sent') uncompleteTask(t);
     if (st === 'done') { completeTask(t, today()); addLoot(t, today()); return; }
     t.st = st;
-    if (st === 'cancel') { t.cancelAt = today(); if (t.block) checkBlock(t.block, today()); }
+    if (st === 'cancel') { t.cancelAt = today(); checkParent(t.parent, today()); if (t.block) checkBlock(t.block, today()); }
     else delete t.cancelAt;
   });
 }
@@ -365,7 +378,7 @@ export function reschedBase(t, newDue) {
   return Math.min(R.C.RESCHED * 2 ** (t.rs || 0), R.C.RESCHED * R.RESCHED_CAP);
 }
 /** 1 remarcação grátis por semana (vale a primeira que você fizer) */
-export const freeResched = () => !S.core.freeResched?.[weekStart(today())];
+export const freeResched = () => true; // v12.1 (pedido do dono: "o XP é da loja"): ADIAR É GRÁTIS. O castigo de adiar continua: mosca, ⭐ CHATA no 2º, time box no 3º e LAMBEHOMI no 5º
 export const reschedCost = (t, newDue, mult = 1) => (reschedBase(t, newDue) && freeResched() ? 0 : Math.round(reschedBase(t, newDue) * mult));
 /** v10.10: desconto do ADIAR COM PASSO: cada passo novo tira 25% do preço, até pagar 25% */
 export const stepMult = (n) => Math.max(R.STEP_MIN, 1 - R.STEP_OFF * (n || 0));
@@ -439,6 +452,7 @@ export function deleteTask(id) {
     const kill = new Set([id, ...S.quests.tasks.filter((x) => x.parent === id).map((x) => x.id)]);
     const t = T(id);
     S.quests.tasks = S.quests.tasks.filter((x) => !kill.has(x.id));
+    if (t?.parent) checkParent(t.parent, today()); // v12.1
     if (t?.block) checkBlock(t.block, today());
     for (const d of Object.keys(S.core.missions || {})) S.core.missions[d] = S.core.missions[d].filter((x) => !kill.has(x));
   });
