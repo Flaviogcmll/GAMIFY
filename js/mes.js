@@ -45,9 +45,10 @@ const isPl = (x) => R.isPlano(S, x);
 function pill(x, kind, from, picked, short = false) {
   const key = kind === 'b' ? 'b:' + x.id : x.id, pl = isPl(x), name = kind === 'b' ? R.blockName(x) : clean(x.text);
   const td = today(), late = !pl && kind === 't' && x.due && x.due < td;
-  const label = `${kind === 'b' ? '◆ ' : ''}${pl ? '🌱 ' : ''}${esc(name)}`;
-  const tip = `${pl ? '🌱 PLANO' : '📌 COMPROMISSO'}: ${name}${kind === 'b' ? ` · ${winName(x)}` : blockOf(x) ? ` · ${R.blockName(blockOf(x))}` : ''}${x.due ? ` · prazo ${fmtDM(x.due)}` : ''}`;
-  return `<button type="button" class="cal-p dia-drag ${pl ? 'plano' : ''} ${kind === 'b' ? 'blk' : ''} ${picked === key ? 'picked' : ''} ${short ? 'short' : ''}" data-act="dia-pick" ${kind === 'b' ? `data-blk="${x.id}"` : `data-id="${x.id}"`} data-sem-from="${from}" data-color="${kind === 'b' ? x.color || '' : R.colorOfTask(S, x) || ''}" ${late ? 'data-podre="1"' : ''} data-full="${esc(name)}" title="${esc(tip)}">${label}</button>`;
+  const fz = pl ? R.planoFase(S, x, td) : null; // v11.5: o plano é semente 🌰 → broto 🌱 → muda 🌿 (com raizinha embaixo)
+  const label = `${kind === 'b' ? '◆ ' : ''}${pl ? fz.icon + ' ' : ''}${esc(name)}`;
+  const tip = `${pl ? `${fz.icon} PLANO (${fz.name}: ${fz.dica})` : '📌 COMPROMISSO'}: ${name}${kind === 'b' ? ` · ${winName(x)}` : blockOf(x) ? ` · ${R.blockName(blockOf(x))}` : ''}${x.due ? ` · prazo ${fmtDM(x.due)}` : ''}`;
+  return `<button type="button" class="cal-p dia-drag ${pl ? 'plano' : ''} ${kind === 'b' ? 'blk' : ''} ${picked === key ? 'picked' : ''} ${short ? 'short' : ''}" data-act="dia-pick" ${kind === 'b' ? `data-blk="${x.id}"` : `data-id="${x.id}"`} data-sem-from="${from}" ${pl ? `data-broto="${fz.k}"` : ''} data-color="${kind === 'b' ? x.color || '' : R.colorOfTask(S, x) || ''}" ${late ? 'data-podre="1"' : ''} data-full="${esc(name)}" title="${esc(tip)}">${label}</button>`;
 }
 
 const ancora = (ui) => addDays(today(), ui.agDay || 0);

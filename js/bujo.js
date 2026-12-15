@@ -17,13 +17,13 @@ import { sfx } from './audio.js';
 const clean = (t) => String(t || '').replace(/\s*\(\d+\s*XP\)/i, '').trim();
 
 // ───────────── Q1: ANOTAR RÁPIDO ─────────────
-export function quickAdd(text = '', where = '') {
+export function quickAdd(text = '', where = '', tipo = 'task') {
   if (modalOpen()) return;
   const td = today();
   // v9.5 (pedido do dono): a COR sai do prazo sozinha, então o anotar rápido pergunta o DIA e ONDE a tarefa mora (janela/bloco)
   openModal(`<form data-form="quick" autocomplete="off">${quem('brasinha', Math.max(0, Math.min(4, S.core.brasinha?.stage ?? 0)) + 1, 'Piu! Escreve com a minha pena: nada fica sem casa.')}<h2>✎ anotar rápido <button type="button" class="btn sm ghost" data-act="listas" style="float:right" title="Várias coisas de uma vez, tipo lista de mercado">📝 LISTA RÁPIDA</button></h2>
     <input class="inp" name="text" placeholder="o que veio na cabeça?" aria-label="Tarefa" autofocus data-kbd maxlength="200" value="${esc(text)}">
-    <label class="lbl">É</label><div class="row seg qtipo">${[['task', '✎ UMA TAREFA'], ['block', '📦 UM BLOCO NOVO']].map(([v, n], i) => `<label class="btn sm ghost"><input type="radio" name="tipo" value="${v}" ${i ? '' : 'checked'}> ${n}</label>`).join('')}</div>
+    <label class="lbl">É</label><div class="row seg qtipo">${[['task', '✎ UMA TAREFA'], ['block', '📦 UM BLOCO NOVO']].map(([v, n], i) => `<label class="btn sm ghost"><input type="radio" name="tipo" value="${v}" ${v === tipo ? 'checked' : ''}> ${n}</label>`).join('')}</div>
     <label class="lbl">Dia <span class="meta">· a cor vem do dia</span></label><div class="row seg qwhen">${[[td, 'HOJE'], [addDays(td, 1), 'AMANHÃ'], ['outro', 'OUTRO'], ['', 'SEM PRAZO'], ['plano', '🌱 PLANO']].map(([d, n], i) => `<label class="btn sm ghost"><input type="radio" name="due" value="${d}" ${i ? '' : 'checked'}> ${n}</label>`).join('')}<input class="inp" type="date" name="dia" aria-label="Outro dia" style="width:auto"></div>${folgaBox(td)}
     <label class="lbl">Onde mora</label><select class="inp" name="dest" aria-label="Janela e bloco">${destOptions(where || (() => { try { return localStorage.getItem('gamify-ui:qdest'); } catch { return null; } })() || 'new:bd')}</select>
     <label class="lbl">Marcadores <span class="meta">· o 🐸 SAPO é a que importa (o PRIMO cobra primeiro); ⭐ chata vale x2</span></label><div class="pills qmarks">${[['prio', '🐸 SAPO'], ['star', '⭐ CHATA'], ['quick', '⚡ -15 MIN'], ['home', '🛡 CASA'], ['money', '$ DINHEIRO']].map(([k, n]) => `<label class="pill"><input type="checkbox" name="mk-${k}"><span>${n}</span></label>`).join('')}</div>
@@ -117,7 +117,7 @@ export function extendBujo(ACTIONS, FORMS) {
     duck: (d) => { closeModal(); duckModal(d.id || null); },
   });
   Object.assign(FORMS, {
-    'win-add': (f) => { const text = f.text.value.trim(); if (!text) return; f.text.value = ''; quickAdd(text, 'new:' + f.dataset.win); }, // v9.5: a linha do topo de cada janela
+    'win-add': (f) => { const text = f.text.value.trim(); if (!text) return; f.text.value = ''; quickAdd(text, 'new:' + f.dataset.win, f.dataset.win === 'bs' ? 'block' : 'task'); }, // v9.5: a linha do topo de cada janela
     quick: (f) => {
       const strip = A.stripMarks(f.text.value.trim()); let text = strip.text;
       // v10.7: os marcadores moram em campos (⭐ chata, ⚡ rápida, 🛡 casa, $ dinheiro, 🐸 SAPO), nada no texto
@@ -128,7 +128,7 @@ export function extendBujo(ACTIONS, FORMS) {
       const plano = due === 'plano'; if (plano) due = null; // v10.16 🌱 PLANO: meta futura, sem dia e sem cobrança (o mês se escolhe no ANO/MÊS da AGENDA)
       if (!plano && (due === 'outro' || f.dia.value)) due = f.dia.value || null; // digitou uma data: ela vale
       // v9.7 (pedido do dono): a mesma linha cria um BLOCO novo, na janela escolhida em "Onde mora"
-      if (f.querySelector('[name=tipo]:checked')?.value === 'block') {
+      if (f.querySelector('[name=tipo]:checked')?.value === 'block' || f.dest.value === 'new:bs') { // v11.5: "BOSS NOVO" sempre cria um boss
         const v = f.dest.value, ob = !v.startsWith('new:') && S.quests.blocks.find((x) => x.id === v);
         const key = v.startsWith('new:') ? v.slice(4) : ob ? (ob.win ? 'w:' + ob.win : ob.group) : 'bd';
         const w = key.startsWith('w:') && R.windows(S).find((x) => x.id === key.slice(2));

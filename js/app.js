@@ -10,7 +10,9 @@ import { festa, comboPill, stickerZoom, chapterCard } from './festa.js';
 import { extendLista } from './lista.js';
 import { ligarCampos } from './campos.js';
 import { maybeFazedor, extendFazedor } from './fazedor.js';
-import { vilaReage, vilaViva } from './vila.js';
+import { vilaReage, vilaViva, bark } from './vila.js';
+import { diaLimpoNovo } from './estat.js';
+import { extendRelatorio } from './relatorio.js';
 import { checkAvisos } from './planos.js';
 import { setDue } from './remarcar.js';
 import { FALAS, NOMES, quem, fig } from './elenco.js';
@@ -363,7 +365,9 @@ A.onFeedback((fb) => {
   if (S._autoStar) { const t = S._autoStar; S._autoStar = null; setTimeout(() => toast(`⭐ <b>${esc(String(t.text).replace(/^(↳|>)\s*/, '').slice(0, 50))}</b> foi adiada ${t.rs}x: virou CHATA (vale x2). Tirar: abra a tarefa e desmarque a ⭐.`, 'gold'), 400); } // v10.7
   const soConcluir = Date.now() - (window.__soConcluir || 0) < 2000; // v11.2: arrastou pra FEITA no MEU DIA = só conclui, sem janela depois
   if (fb.task?.st === 'done' && fb.task.valor?.v && !soConcluir) askCarteira(fb.task); // v10.13: entrou dinheiro? a EVE LÃ pergunta se lança na CARTEIRA
-  try { vilaReage(fb); } catch (err) { console.error(err); } // v9.9: a vila reage ao que você fez // v8.3: toda mudança vai pro Drive uns segundos depois (o celular não perde mais o que foi feito)
+  try { vilaReage(fb); } catch (err) { console.error(err); }
+  // v11.5 (pedido do dono): o MEU DIA ficou limpo (fez e não sobrou nada) = o PRIMO parabeniza, uma vez por dia
+  if (fb.task?.st === 'done' || fb.ritual) { const n = diaLimpoNovo(); if (n) setTimeout(() => { confetti(); fireworks(2); sfx('level'); const ls = [`DIA LIMPO! ${n} coisa${n > 1 ? 's' : ''} feita${n > 1 ? 's' : ''} e nenhuma sobrando. Bão demais, primo!`, 'Num sobrou um TREM no dia. Pode descansar com a consciência limpa, sô!', 'Dia zerado! Isso é que é capricho. Vai curtir que você merece.']; bark('primo', 4, ls[n % ls.length], true); toast(`✨ <b>DIA LIMPO!</b> O MEU DIA de hoje zerou: ${n} feita${n > 1 ? 's' : ''}, nada sobrando.`, 'gold'); }, 1100); } // v9.9: a vila reage ao que você fez // v8.3: toda mudança vai pro Drive uns segundos depois (o celular não perde mais o que foi feito)
   // 🧠 dopamina sob controle: tarefa fácil (menos de 20 XP, sem ⭐ ⚔) ganha só o "tic"; o número voando e os fogos ficam pro que custou
   const easy = R.neuroOn(S, 'calm') && fb.task && fb.xp < 20 && !((p) => p.mini || p.star)(R.parse(fb.task));
   if (fb.task && fb.xp > 0 && fb.task.due) poof(fb.at); // v7.3b/v8: o TREM se resolveu (nuvenzinha de poeira e palha)
@@ -861,6 +865,7 @@ FORMS['rot-hours'] = (f) => { const v = f.h.value; if (!v) return; A.setRoutineH
 // peças que eram do v3/v35/v4 (faxina técnica): cada uma no arquivo do seu assunto
 extendRecolher(ACTIONS, () => render());
 extendQuests(ACTIONS, FORMS, () => render());
+extendRelatorio(ACTIONS); // v11.5 📊 RELATÓRIO DA SEMANA
 extendFogueira(ACTIONS);
 extendArquivo(ACTIONS, FORMS, () => render());
 extendPainel(ACTIONS, () => render());

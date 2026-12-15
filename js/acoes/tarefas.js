@@ -60,7 +60,7 @@ export function completeTask(t, d, auto = false) {
   const r = R.taskXp(S, t, d);
   if (t.cycle) {
     // 🔁 VAI E VOLTA: a rodada dá XP e a tarefa fica 📨 enviada, aguardando retorno
-    t.rounds = [...(t.rounds || []), { doneAt: d, xp: r.xp, onTime: r.onTime, early: r.early }];
+    t.rounds = [...(t.rounds || []), { doneAt: d, xp: r.xp, onTime: r.onTime, early: r.early, h: new Date().getHours() }];
     t.st = 'sent';
     t.sentAt = d;
     // v10.7 (pedido do dono): fez = o prazo desta rodada acabou. Enquanto espera o retorno, ela fica SEM prazo (sem mosca, sem custo);
@@ -72,6 +72,7 @@ export function completeTask(t, d, auto = false) {
   }
   Object.assign(t, { st: 'done', doneAt: d, xp: r.xp, onTime: r.onTime, early: r.early });
   if (auto) t.auto = true; else delete t.auto;
+  if (!auto) t.doneH = new Date().getHours(); else delete t.doneH; // v11.5: a HORA em que foi feita (pro RELATÓRIO DA SEMANA: suas melhores horas)
   delete t.cancelAt;
   S._epoch++;
   const extra = [];
@@ -87,7 +88,7 @@ function uncompleteTask(t) {
   if (t.st === 'sent' && t.rounds?.length) { t.rounds.pop(); delete t.sentAt; if (t.sentDue) t.due = t.sentDue; delete t.sentDue; delete t.backAt; }
   removeLoot(t);
   t.st = '';
-  for (const k of ['doneAt', 'xp', 'onTime', 'early', 'auto', 'cancelAt']) delete t[k];
+  for (const k of ['doneAt', 'doneH', 'xp', 'onTime', 'early', 'auto', 'cancelAt']) delete t[k];
   if (t.parent) {
     const p = T(t.parent);
     if (p && p.st === 'done' && p.auto) uncompleteTask(p);
@@ -237,9 +238,10 @@ export function doneAll(blockId) {
  *  Um commit só: o ↩ desfaz tudo. BOSS não cancela por aqui (tire dos BOSSES antes). */
 export function cancelBlock(blockId) {
   const b = B(blockId);
-  if (!b || b.st === 'done' || b.group === 'bs') return;
+  if (!b || b.st === 'done') return;
   return commit(['quests'], () => {
     const d = today(); let n = 0;
+    if (b.group === 'bs') S.quests.bosses = S.quests.bosses.filter((x) => x.block !== b.id || x.st === 'done'); // v11.5: boss também se cancela (sem XP)
     for (const t of S.quests.tasks) if (t.block === b.id && (R.isOpen(t) || t.st === 'sent')) { t.st = 'cancel'; t.cancelAt = d; n++; }
     Object.assign(b, { st: 'done', doneAt: d, xp: 0, canceled: true });
     return { msg: `✕ "${R.blockName(b)}" cancelado${n ? ` (${n} tarefa${n > 1 ? 's' : ''} junto)` : ''}. Dá pra desfazer no ↩.` };

@@ -44,7 +44,7 @@ export function ritualDone(rid, at) {
   return commit(['core'], () => {
     const td = today();
     if (r.last === td) return { msg: 'Já marcado hoje.' };
-    S.core.ritualLog.push({ id: uid('rl'), rid, date: td, xp: R.ritualXp(r), prevLast: r.last || null, ...(r.sd?.length ? { sd: r.sd } : {}), prev: { plan: r.plan, rs: r.rs, lambeBase: r.lambeBase } }); // v10.13: o ↺ devolve o dia marcado e as moscas
+    S.core.ritualLog.push({ id: uid('rl'), rid, date: td, h: new Date().getHours(), xp: R.ritualXp(r), prevLast: r.last || null, ...(r.sd?.length ? { sd: r.sd } : {}), prev: { plan: r.plan, rs: r.rs, lambeBase: r.lambeBase } }); // v10.13: o ↺ devolve o dia marcado e as moscas
     r.last = td;
     delete r.sd; // v10.13: os passos zeram pra próxima vez
     delete r.plan; // feito: o dia marcado já cumpriu o papel

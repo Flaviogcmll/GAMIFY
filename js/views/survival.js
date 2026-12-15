@@ -116,6 +116,7 @@ function ritmoBanner(td) {
       <section class="rt-box"><h3 class="rt-h">🗓 Por dia da semana <small class="meta">· seu melhor dia: ${m.pace[best] ? DOW[best] : '–'}</small></h3><div class="rt-sem">${sem}</div></section>
       <section class="rt-box"><h3 class="rt-h">📈 Picos e o dia seguinte</h3><ul class="rt-l">${picos}</ul></section>
       <section class="rt-box"><h3 class="rt-h">🔁 As que mais voltam <small class="meta">· grandes demais? quebre em passos</small></h3><ul class="rt-l">${rem}</ul></section></div>
+      <div class="row" style="justify-content:center;margin:8px 0"><button class="btn sm pri" data-act="relat-open" title="Suas melhores horas, dias, onde você adia e sugestões de 1 toque">📊 RELATÓRIO DA SEMANA</button></div>
       <p class="meta rt-dica">Constância ganha de pico: um dia de ${n1(m.media14)} todo dia rende mais que 40 num dia e 0 nos três seguintes. ${m.sem ? `${m.sem} das feitas nesse tempo não tinham prazo.` : ''}</p>
       ${bauParte()}`;
   })();

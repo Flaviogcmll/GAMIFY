@@ -331,6 +331,15 @@ export function bodyClock(s, now = new Date()) {
   return { key, ...PHASES[key], when, tip: `${PHASES[key].tip} (Pros seus horários: das ${when}.)`, toBed: key === 'sono' ? 0 : toBed, bed: n.bed, wake: n.wake, sleepH: Math.round(((wake - bed + 1440) % 1440) / 6) / 10,
     meal: meal ? { at: hhmm(meal.at), in: meal.in } : null, coffeeUntil: hhmm(Math.min(wake + 8 * 60, 15 * 60)), trainUntil: hhmm(bed - 4 * 60) };
 }
+/** v11.5 (pedido do dono: "no MEU DIA as dicas de neurociência: o horário do dia bom pra fazer tal coisa"): a fase do relógio do corpo
+ *  de uma hora qualquer ('14' ou '14:30'), pelos horários de acordar e dormir do dono. Mesma conta do bodyClock. */
+export function faseAt(s, h) {
+  const n = neuro(s), [a, b] = String(h).split(':'), t = (+a * 60 + (+b || 0)) % 1440, wake = hm(n.wake), bed = hm(n.bed);
+  const since = (t - wake + 1440) % 1440, awake = (bed - wake + 1440) % 1440 || 960, toBed = awake - since;
+  return since >= awake ? 'sono' : toBed <= 60 ? 'recolher' : toBed <= 180 ? 'desacelerar' : since < 60 ? 'despertar' : since < 300 ? 'foco' : since < 480 ? 'vale' : 'pico2';
+}
+/** o que combina com cada fase (curto, pra caber ao lado da hora) */
+export const FASE_BOM = { despertar: 'luz, água, sem tela', foco: 'a tarefa mais pesada', vale: 'mensagens, ligações, leve', pico2: 'treino, fechar pendências', desacelerar: 'parar de trabalhar', recolher: 'fechar o dia', sono: 'dormir' };
 // ───────────────────────── v5.16: BULLET JOURNAL (Ryder Carroll) ─────────────────────────
 // A) MIGRAÇÃO DO MÊS: "se não vale reescrever, não vale fazer". Candidatas: tarefas das LISTAS abertas, sem prazo
 // ou antigas (criadas há 30+ dias e com prazo a mais de 7 dias). Atrasadas ficam com a revisão de "o que ficou pra trás".
@@ -402,6 +411,13 @@ export function isPlano(s, x) {
 }
 /** o mês do plano (o dele, ou o do bloco plano) */
 export const planoMes = (s, x) => x?.mes || (x?.block && (s.quests?.blocks || []).find((y) => y.id === x.block)?.mes) || '';
+/** v11.5 (pedido do dono: "planos são como sementes, têm todo o potencial"): o plano cresce conforme chega perto.
+ *  SEMENTE 🌰 = algum dia (sem mês) · BROTO 🌱 = mês que ainda vai chegar · MUDA 🌿 = este mês ou o próximo (já dá pra plantar num dia). */
+export function planoFase(s, x, td = today()) {
+  const m = planoMes(s, x); if (!m) return { k: 'semente', icon: '🌰', name: 'SEMENTE', dica: 'algum dia: guardada, com todo o potencial' };
+  const cur = td.slice(0, 7), prox = addMes(cur, 1);
+  return m <= prox ? { k: 'muda', icon: '🌿', name: 'MUDA', dica: 'tá chegando: já dá pra plantar num dia' } : { k: 'broto', icon: '🌱', name: 'BROTO', dica: 'brotando pro mês dele' };
+}
 export const MESES = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
 export const MESES_LONGO = ['JANEIRO', 'FEVEREIRO', 'MARÇO', 'ABRIL', 'MAIO', 'JUNHO', 'JULHO', 'AGOSTO', 'SETEMBRO', 'OUTUBRO', 'NOVEMBRO', 'DEZEMBRO'];
 export const mesNome = (m, longo = false) => (m ? `${(longo ? MESES_LONGO : MESES)[+m.slice(5, 7) - 1]}${longo ? ' DE ' : '/'}${longo ? m.slice(0, 4) : m.slice(2, 4)}` : '');
