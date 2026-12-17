@@ -418,6 +418,8 @@ const APP_FEITOS = [
   'tmxo4nq3615rw', 'tmxo4nw7hem58', 'tmxo4nyf56nl8', 'tmxo4pgmxtqzi', 'tmxontur5gtsi', 'tmxoqrng1bu9c', 'tmxoqvm2eakw9', 'tmxor26dn9nu3', 'tmxor4qjd876d', 'tmxor7l5clp6f', 'tmxor7pyousiz', 'tmxor8c0f8ljq', 'tmxor8wrbeokr', 'tmxor95d3xnh7', 'tmxorbjziqs75', 'tmxord83pbol8', 'tmxorj8tifb4m', 'tmxorl7m1ss9l', 'tmxormbz4jm31', 'tmxornznkv0gq', 'tmxorocgvc047', 'tmxorpri7mkdr', 'tmxorqxbiedaq', 'tmxorsdlx30ud', 'tmxoruz24hbld', 'tmxorx8wyjt9x', 'tmxorydtfkado', 'tmxorypqywz0q',
   // v12.2 (abertos: rolagem suave tmxoqs2p4wwu1/tmxoqs4i8f06i, a ideia de RECORRENTES tmxroid25lz0l e a arte do dono tmxb65d0rjfmm)
   'tmxozx8hox118', 'tmxp02rrtctmg', 'tmxp03hc80e8c', 'tmxp05gynnpk6', 'tmxp08z4tfm69', 'tmxp0avusp0jr', 'tmxp0dii29y3l', 'tmxp0ev1uxq41', 'tmxp0g9zdpujm', 'tmxp0ixbj19r4', 'tmxp0k5fbz75c', 'tmxp0l8d2frke', 'tmxp3210gg1fb', 'tmxp34kyu1lhh', 'tmxrocsjzodwh', 'tmxroeucmqz6a', 'tmxroj3y4swcm', 'tmxrokuhf6wfz',
+  // v12.3: a LISTA ÚNICA dos rituais
+  'tmxroid25lz0l',
 ];
 // ───────────────────────── v4.3: a VILA saiu (o XP e o gold das obras voltam pro saldo) ─────────────────────────
 function dropVillage() {

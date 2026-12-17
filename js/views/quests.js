@@ -17,6 +17,7 @@ import { soltas } from '../organiza.js';
 import { payChip } from '../pagamentos.js';
 import { muralPc } from '../mural.js';
 import { fig } from '../elenco.js';
+import { ritLista } from '../ritlista.js';
 
 const sortOrd = (a, b) => a.ord - b.ord;
 /** v7.1: ORDENAR pelo menu ≡ (só na tela: a ordem guardada não muda). Uma escolha por janela, lembrada no aparelho.
@@ -254,6 +255,14 @@ function espelhos(ui) {
         <div class="bbtns"><button class="icon-btn" data-act="jump-block" data-id="${b.id}" title="Ir até o bloco">📍</button></div></div></article>`; })];
   return `<section class="espelhos"><h3 class="esp-h">🪞 ESPELHOS <small class="meta">🔁 que moram em outros lugares</small></h3><div class="mcols">${cols3(cards)}</div></section>`;
 }
+/** v12.3 (pedido do dono: "não tô gostando de como está RECORRENTES e RITUAIS"): a janela RITUAIS abre numa LISTA ÚNICA
+ *  (todos os 🔁, daqui e de outros blocos, pelo próximo dia). ▦ BLOCOS mostra o jeito de antes (blocos + espelhos). */
+function ritVista(ui, win) {
+  let v = 'lista'; try { v = localStorage.getItem('gamify-ui:rit-vista') || 'lista'; } catch { /* */ }
+  const tog = `<div class="row rit-vista">${[['lista', '📋 LISTA'], ['blocos', '▦ BLOCOS']].map(([k, n]) => `<button class="btn sm ${v === k ? 'pri' : 'ghost'}" data-act="rit-vista" data-v="${k}">${n}</button>`).join('')}<small class="meta">${v === 'lista' ? 'todos os 🔁 pelo próximo dia, de onde quer que venham' : 'os blocos daqui e os 🪞 espelhos'}</small></div>`;
+  if (v === 'blocos') return tog + group(win.base, ui, win).replace('class="group ', 'class="group wide ') + espelhos(ui);
+  return `${tog}<div class="rit-lista-g"><div class="todas-top"><form class="addline todas-add" data-form="win-add" data-win="w:${win.id}" autocomplete="off"><input class="inp" name="text" placeholder="+ novo ritual" aria-label="Novo ritual"></form></div>${ritLista()}</div>`;
+}
 /** a ordem das janelas é sua: arraste um nome de janela sobre outro (PC). LISTAS fica sempre na frente: é dela que tudo deriva. */
 function qtabs() {
   let saved = [];
@@ -301,7 +310,8 @@ export function viewQuests(ui) {
   const sem = soltas().length; // v9.5: tarefas sem casa (eram da TODAS): o app pergunta pra onde vão
   const mudanca = sem ? `<div class="banner info mud-b">📦 <b>${sem} tarefa${sem === 1 ? '' : 's'} sem casa</b> (eram da janela TODAS, que saiu). <button class="btn sm pri" data-act="mudanca">ESCOLHER PRA ONDE VÃO</button></div>` : '';
   const body = tab === 'boss' ? bossPanel(ui)
-    : group(win ? win.base : tab, ui, win).replace('class="group ', 'class="group wide ') + (win?.id === R.RIT_WIN ? espelhos(ui) : '');
+    : win?.id === R.RIT_WIN ? ritVista(ui, win)
+    : group(win ? win.base : tab, ui, win).replace('class="group ', 'class="group wide ');
   const wfill = /^#[0-9a-f]{6}$/i.test(S.core.winCor?.[tab] || '') ? S.core.winCor[tab] : ''; // v12.1: cor escolhida no ✎
   // v12.1 (pedido do dono): RECOLHER e ≡ (ordenar por urgência) moram ao lado do ORGANIZAR e da linha de escrever
   // v12.2 (pedido do dono: "menus muito complexos"): tudo num botão só, ⋯ AÇÕES, ao lado da linha de escrever
@@ -387,6 +397,7 @@ export function extendQuests(ACTIONS, FORMS, render) {
       openModal(`<form data-form="cad-bloco" data-id="${c.id}" autocomplete="off"><h2>＋ bloco novo em 📒 ${esc(c.name)}</h2>
         <input class="inp" name="name" maxlength="80" required autofocus placeholder="nome do bloco" aria-label="Nome do bloco">
         <div class="actions"><button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">＋ CRIAR</button></div></form>`); },
+    'rit-vista': (d) => { try { localStorage.setItem('gamify-ui:rit-vista', d.v); } catch { /* */ } render(); },
     'cad-up': (d) => A.moveCaderneta(d.id, -1), 'cad-down': (d) => A.moveCaderneta(d.id, 1), // v12.2: ordem das cadernetas
     'cad-rename': (d) => { const c = (S.quests.cadernetas || []).find((x) => x.id === d.id); if (c) cadNome(c.name, c.win, c.id); },
     'cad-del': (d) => { const c = (S.quests.cadernetas || []).find((x) => x.id === d.id); if (!c) return; ask('💥 Explodir a caderneta?', `"${esc(c.name)}" some e os blocos dela ficam soltos na janela (nada é apagado). Dá pra desfazer no ↩.`, '💥 EXPLODIR', false).then((ok) => { if (!ok) return; const el = document.querySelector(`.caderneta[data-cad="${c.id}"]`), n = S.quests.blocks.filter((b) => b.cad === c.id && b.st !== 'done').length; explosao(el, n, () => { const r = A.explodeCaderneta(c.id); if (r?.msg) toast(esc(r.msg), 'good'); }); }); },
