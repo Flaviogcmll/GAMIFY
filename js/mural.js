@@ -38,15 +38,23 @@ function place(m) {
     const em = ps.slice(0, i).filter((k) => Math.abs(k.x - p.x) < w - 24 && p.y >= k.y + k.h0 - 12);
     if (em.length) p.off = Math.max(...em.map((k) => k.off + k.h - k.h0));
   });
-  let fundo = 0;
+  // v12.5: caderneta que ainda não tem lugar no mural fica EM CIMA (como era antes de virar item do quadro); os outros descem junto
+  const cadTop = [0, 0];
+  for (const it of items) {
+    if (it.dataset.x != null || !it.classList.contains('cad-item')) continue;
+    const c = cadTop[0] <= cadTop[1] ? 0 : 1;
+    it.style.left = c * (w + GAP) + 'px'; it.style.top = cadTop[c] + 'px'; cadTop[c] += it.offsetHeight + GAP;
+  }
+  const topo = Math.max(...cadTop);
+  let fundo = topo;
   for (const p of ps) {
-    const top = Math.max(0, p.y + p.off);
+    const top = Math.max(0, p.y + p.off) + topo;
     p.it.style.left = p.x + 'px'; p.it.style.top = top + 'px';
     fundo = Math.max(fundo, top + p.h);
   }
   const col = [fundo ? fundo + GAP : 0, fundo ? fundo + GAP : 0];
   for (const it of items) {
-    if (it.dataset.x != null) continue;
+    if (it.dataset.x != null || it.classList.contains('cad-item')) continue;
     const c = col[0] <= col[1] ? 0 : 1;
     it.style.left = c * (w + GAP) + 'px'; it.style.top = col[c] + 'px'; col[c] += it.offsetHeight + GAP;
   }
@@ -62,7 +70,7 @@ const altura = (m) => { m.style.height = Math.max(160, ...[...m.querySelectorAll
 /** o desenho em colunas vira mural sem mudar nada de lugar (mede onde cada post-it está agora) */
 function congela(cols) {
   const base = cols.getBoundingClientRect(), W = cols.clientWidth;
-  const its = [...cols.querySelectorAll('.mitem')].map((it) => { const r = it.getBoundingClientRect(); return [it, r.left - base.left, r.top - base.top]; });
+  const its = [...cols.querySelectorAll(':scope > .mcol > .mitem')].map((it) => { const r = it.getBoundingClientRect(); return [it, r.left - base.left, r.top - base.top]; });
   cols.classList.replace('mcols', 'mural');
   for (const [it, x, y] of its) { it.classList.add('mcol'); it.dataset.bid ||= it.querySelector('article.block[data-drop-block]')?.dataset.dropBlock || ''; it.dataset.x = x / W; it.dataset.y = Math.round(y); it.dataset.h = it.offsetHeight; it.style.order = ''; cols.appendChild(it); }
   cols.querySelectorAll(':scope > .mcol[data-col]').forEach((c) => c.remove());
@@ -74,6 +82,7 @@ let mv = null;
 document.addEventListener('pointerdown', (e) => {
   const h = e.target.closest?.('[data-handle="block"]');
   if (!h || !muralPc() || e.button || e.ctrlKey || e.metaKey) return; // v11.4: Ctrl + clique = selecionar (selecao.js)
+  if (h.closest('.cad-folhas')) return; // v12.5: bloco DENTRO de uma caderneta se arrasta pelo arrastar.js (sai dela ou muda de lugar lá dentro)
   let m = h.closest('.mural, .mcols[data-mural-key]');
   if (!m) return;
   e.preventDefault(); e.stopImmediatePropagation(); // o arrastar de colunas (arrastar.js) não entra
@@ -95,8 +104,8 @@ document.addEventListener('pointermove', (e) => {
   mv.it.style.left = Math.max(0, Math.min(W - w, mv.l0 + e.clientX - mv.x0)) + 'px';
   mv.it.style.top = Math.max(0, mv.t0 + e.clientY - mv.y0) + 'px';
   altura(mv.m);
-  { mv.it.style.visibility = 'hidden'; const capa = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-cad-drop], .caderneta[data-cad]'); mv.it.style.visibility = ''; document.querySelectorAll('.cad-capa.over').forEach((x) => x !== capa && x.classList.remove('over')); capa?.classList.add('over'); }
-  { mv.it.style.visibility = 'hidden'; const alvo = alvoBloco(e, mv.it); mv.it.style.visibility = ''; document.querySelectorAll('article.block.merge-over').forEach((x) => x !== alvo && x.classList.remove('merge-over')); alvo?.classList.add('merge-over'); }
+  if (!mv.it.classList.contains('cad-item')) { mv.it.style.visibility = 'hidden'; const capa = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-cad-drop], .caderneta[data-cad]'); mv.it.style.visibility = ''; document.querySelectorAll('.cad-capa.over').forEach((x) => x !== capa && x.classList.remove('over')); capa?.classList.add('over'); }
+  if (!mv.it.classList.contains('cad-item')) { mv.it.style.visibility = 'hidden'; const alvo = alvoBloco(e, mv.it); mv.it.style.visibility = ''; document.querySelectorAll('article.block.merge-over').forEach((x) => x !== alvo && x.classList.remove('merge-over')); alvo?.classList.add('merge-over'); }
   if (e.clientY < 70) scrollBy(0, -12); else if (e.clientY > innerHeight - 70) scrollBy(0, 12);
 }, true);
 /** v12.1 (pedido do dono): soltar um bloco no CORPO de outro bloco aberto = vira subtarefa dele (pergunta antes) */
@@ -114,8 +123,9 @@ function soltaMural(e) {
   d.it.classList.remove('pi-solto');
   document.querySelectorAll('.cad-capa.over').forEach((x) => x.classList.remove('over'));
   // v10.24 📒 soltou em cima da CAPA de uma caderneta: guarda o bloco nela (não grava posição)
-  if (e?.clientX != null) { d.it.style.visibility = 'hidden'; const capa = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-cad-drop], .caderneta[data-cad]'); d.it.style.visibility = ''; if (capa && d.it.dataset.bid) { A.setBlockCad([d.it.dataset.bid], (capa.dataset.cadDrop || capa.dataset.cad)); sfx('drop'); return; } }
-  if (e?.clientX != null && d.it.dataset.bid) {
+  const ehCad = d.it.classList.contains('cad-item'); // v12.5: a caderneta anda como um bloco (não entra em outra nem vira subtarefa)
+  if (e?.clientX != null && !ehCad) { d.it.style.visibility = 'hidden'; const capa = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-cad-drop], .caderneta[data-cad]'); d.it.style.visibility = ''; if (capa && d.it.dataset.bid) { A.setBlockCad([d.it.dataset.bid], (capa.dataset.cadDrop || capa.dataset.cad)); sfx('drop'); return; } }
+  if (e?.clientX != null && d.it.dataset.bid && !ehCad) {
     d.it.style.visibility = 'hidden'; const alvo = alvoBloco(e, d.it); d.it.style.visibility = '';
     document.querySelectorAll('article.block.merge-over').forEach((x) => x.classList.remove('merge-over'));
     if (alvo) { juntar(d.it.dataset.bid, alvo.dataset.dropBlock); return; }

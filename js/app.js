@@ -130,13 +130,12 @@ function header() {
   // v5.16: GAMIFY como logo; onde os dados estão vira um iconezinho com legenda (sem textinho)
   const where = status.mode === 'local' ? ['💻', 'Seus dados estão só neste aparelho. Conecte o Google Drive em PERKS pra sincronizar.'] : status.error ? ['⚠', 'Erro ao salvar: ' + status.error] : status.saving ? ['⏳', 'Salvando…'] : ['☁', 'Salvo no Google Drive'];
   return `<span class="brand"><a class="logo" href="#quests" title="GAMIFY">${px('fire', 20)}<span class="lgo">GAMIFY</span></a><span class="savewhere ${status.error ? 'bad' : ''}" title="${esc(where[1])}" aria-label="${esc(where[1])}">${where[0]}</span></span>
-    <div class="hero"><div class="lv"><span>NV</span><b>${tot.level}</b></div>
-      <div class="who"><div class="t">⚔ ${esc(tot.title)}</div>${segBar(tot.pct, 'sm')}<div class="x">${fmtN(tot.into)}/${fmtN(tot.need)} XP · CAP. ${esc(ch.n)} ${esc(ch.title)}</div></div></div>
+    <!-- v12.5 (pedido do dono): o NÍVEL saiu do topo (mora na FEIRA); no lugar, a BUSCA grande: achar qualquer tarefa, bloco ou ritual -->
+    <button type="button" class="busca-top" data-act="find" title="Buscar e ir direto (Ctrl+K)" aria-label="Buscar"><span class="bt-i">🔍</span><span class="bt-ph">procurar tarefa, bloco, ritual…</span><kbd>Ctrl K</kbd></button>
     <div class="row" style="gap:6px;flex-wrap:nowrap">
-      <div class="wallet">${ideiaBtn()}${inboxBtn()}${drivePill()}<div class="coin"><small>XP</small><b class="acc">${fmtN(tot.balance)}</b></div><div class="coin"><small>FERRO</small><b class="gold">${fmtN(tot.gold)}</b></div><div class="coin" style="min-width:52px"><small>🎟</small><b class="tk">${tot.tickets}</b></div></div>
+      <div class="wallet">${ideiaBtn()}${inboxBtn()}${drivePill()}<a class="coin" href="#shop" title="XP pra gastar na FEIRA · nível ${tot.level} (${esc(tot.title)})"><small>XP · NV ${tot.level}</small><b class="acc">${fmtN(tot.balance)}</b></a><div class="coin"><small>FERRO</small><b class="gold">${fmtN(tot.gold)}</b></div><div class="coin" style="min-width:52px"><small>🎟</small><b class="tk">${tot.tickets}</b></div></div>
       <div class="tools">${using.map((p) => `<button class="timer-chip" data-act="goto-bag" title="${esc(p.item)}" data-countdown="${p.endsAt}">${mmss(p.endsAt - Date.now())}</button>`).join('')}
         <button class="btn sm" data-act="undo" data-undo-btn ${A.undoState().undo ? '' : 'disabled'} title="Desfazer (Ctrl+Z)" aria-label="Desfazer">↩</button><button class="btn sm" data-act="redo" data-redo-btn ${A.undoState().redo ? '' : 'disabled'} title="Refazer (Ctrl+Y)" aria-label="Refazer">↪</button>
-        <button class="btn sm" data-act="find" title="Buscar e ir direto (Ctrl+K)" aria-label="Buscar">🔍</button>
         <button class="btn sm" data-act="mode" title="Dia/noite (N)">${px(night ? 'moon' : 'sun', 12)}</button>
         <button class="btn sm ${ambienceOn() ? 'pri' : ''}" data-act="music" title="Lo-fi da fogueira">${px('music', 12)}</button>
         <button class="btn sm ${prefs.mute ? 'pri' : ''}" data-act="mute" title="${prefs.mute ? 'Som desligado: toque pra ligar' : 'Desligar todo o som do app'}" aria-label="Som">${prefs.mute ? '🔇' : '🔊'}</button>
@@ -790,7 +789,7 @@ const FORMS = {
     closeModal();
     // v9.9: MUDAR DE LUGAR (outro bloco/janela, ou virar bloco novo/BOSS)
     const mv = f.move?.value;
-    if (mv) { const m = mv.startsWith('blk:') ? A.taskToBlock(t.id, mv.slice(4)) : A.moveToBlock(t.id, destBlock(mv)); if (m?.error) { toast(esc(m.error), 'bad'); return; } sfx('upgrade'); toast(m?.msg ? esc(m.msg) : '📦 Mudou de lugar.', 'good'); if (mv.startsWith('blk:')) return; }
+    if (mv) { const m = mv.startsWith('blk:') ? A.taskToBlock(t.id, ...mv.slice(4).split('|cad:')) : A.moveToBlock(t.id, destBlock(mv)); if (m?.error) { toast(esc(m.error), 'bad'); return; } sfx('upgrade'); toast(m?.msg ? esc(m.msg) : '📦 Mudou de lugar.', 'good'); if (mv.startsWith('blk:')) return; }
     if (natu === 'plano') { if (t.due && !(await setDue(t.id, '', { reopen: () => editTask(t.id) }))) return; A.setPlano('t', t.id, true, f.mes?.value || ''); return; }
     if (natu === 'comp' && t.plano) { if (due) { A.planoToDia('t', t.id, due); return; } A.setPlano('t', t.id, false); }
     if ((due || null) !== (t.due || null) || box) { const cost = A.reschedCost(t, due || null); if (await setDue(t.id, due, { extra: box ? { box } : {}, reopen: () => editTask(t.id) }) && cost) primoReact('remarcou', { xp: cost }); }
@@ -808,6 +807,7 @@ const FORMS = {
     const patch = { ...mk, title: title.trim(), due: f.due.value || null, group: gw ? gw.base : gv, win: gw ? gw.id : undefined, prio: f.prio?.checked || undefined };
     if (f.cycle) { patch.cycle = f.cycle.checked || undefined; patch.volta = voltaOf(f); patch.cobra = cobraOf(f); if (patch.cobra && !patch.due) patch.due = R.nextVolta(patch.volta, today()) || today(); } // v12 🔁 bloco ritual
     if (f.premio) patch.premio = f.premio.value.trim().replace(/^🎁\s*/u, '') || undefined; // v10.18 🎁 recompensa do bloco
+    if (f.conta) patch.conta = f.conta.checked ? { log: [], ...(b.conta || {}), preco: +f.conta_preco?.value > 0 ? +f.conta_preco.value : undefined } : undefined; // v12.5 🧮 CONTAGEM
     if (b.st !== 'done') { waitPatch(b, f, col, patch); if (patch.st !== 'wait' && b.st !== 'wait') patch.st = b.st === 'doing' ? 'doing' : ''; } // v10.7: o mesmo AGUARDANDO da tarefa
     const natu = f.querySelector('[name=natu]:checked')?.value; // v10.16 🌱 PLANO
     if (natu === 'plano') { patch.due = null; patch.plano = true; patch.mes = f.mes?.value || undefined; patch.at = undefined; patch.dias = undefined; }

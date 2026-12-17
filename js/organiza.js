@@ -34,9 +34,13 @@ export function destOptions(sel = '') {
   return out.join('');
 }
 /** v9.9 (pedido do dono): "📦 MUDAR DE LUGAR" na janela da tarefa: qualquer bloco de qualquer janela, ou virar um bloco novo (ou BOSS) */
+/** v12.5 (pedido do dono: "mover pra caderneta e virar bloco lá, num movimento só"): cada caderneta vira um destino */
+const cadOpts = () => { const l = S.quests.cadernetas || []; if (!l.length) return '';
+  const wn = (k) => (k === 'bs' ? 'BOSSES' : k?.startsWith('w:') ? R.windows(S).find((w) => 'w:' + w.id === k)?.name : R.GROUPS[k]?.short) || '';
+  return `<optgroup label="📒 VIRAR UM BLOCO NUMA CADERNETA">${l.map((c) => `<option value="blk:${c.win === 'bs' ? 'boss' : esc(c.win)}|cad:${c.id}">📒 ${esc(c.name)} · ${esc(wn(c.win))}</option>`).join('')}</optgroup>`; };
 export function moveOptions(t) {
   const wins = R.assuntos(S).slice(1);
-  return `<option value="">— fica onde está${t?.block ? ' (' + esc(R.findBlock(S, t.block)?.title || '') + ')' : ''} —</option>${destOptions('').replace(new RegExp(`<option value="${t?.block}"[^>]*>[^<]*</option>`), '')}<optgroup label="✨ VIRAR UM BLOCO NOVO">${wins.map(([k, n]) => `<option value="blk:${k}">✨ bloco novo em ${esc(n)}</option>`).join('')}<option value="blk:boss">👹 virar um BOSS</option></optgroup>`;
+  return `<option value="">— fica onde está${t?.block ? ' (' + esc(R.findBlock(S, t.block)?.title || '') + ')' : ''} —</option>${destOptions('').replace(new RegExp(`<option value="${t?.block}"[^>]*>[^<]*</option>`), '')}<optgroup label="✨ VIRAR UM BLOCO NOVO">${wins.map(([k, n]) => `<option value="blk:${k}">✨ bloco novo em ${esc(n)}</option>`).join('')}<option value="blk:boss">👹 virar um BOSS</option></optgroup>${cadOpts()}`;
 }
 /** resolve o valor escolhido ('new:<janela>' cria/acha o AVULSAS) e devolve o id do bloco */
 export const destBlock = (v) => (!v ? null : v.startsWith('new:') ? A.avulsasBlock(v.slice(4)) : v);

@@ -131,6 +131,15 @@ export async function calDrop(key, from, tgt) {
   A.setPlano(kind, id, true, mes); return done();
 }
 
+/** v12.5 (pedido do dono: "navegar mais fluido"): DOIS CLIQUES num dia do MÊS ou da SEMANA abre o MEU DIA dele; num mês do ANO abre o MÊS */
+document.addEventListener('dblclick', (e) => {
+  const ui = window.__ui; if (!ui || e.target.closest?.('button, a, input, select, textarea, .dia-drag, [data-act="dia-pick"]')) return;
+  const dia = e.target.closest?.('.cal-d[data-d], [data-sem-d]'), mes = e.target.closest?.('.ano-m[data-m]');
+  if (dia) { ui.agDay = diffDays(today(), dia.dataset.d || dia.dataset.semD); ls.set(VIEW_KEY, '0'); }
+  else if (mes) { ui.agDay = diffDays(today(), R.diaNoMes(ancora(ui), mes.dataset.m)); ls.set(VIEW_KEY, 'mes'); }
+  else return;
+  e.preventDefault(); getSelection?.()?.removeAllRanges?.(); sfx('tab'); window.__render?.(); scrollTo({ top: 0, behavior: 'smooth' });
+});
 export function extendMes(ACTIONS) {
   extendMigra(ACTIONS);
   Object.assign(ACTIONS, {

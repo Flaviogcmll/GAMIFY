@@ -139,6 +139,11 @@ function hist() {
 }
 
 /** v12.1: o saldo vira toda segunda (R.POUPA fica). Mostra quanto tem, quando vira e o que fica. */
+/** v12.5 (pedido do dono: "o nível sai do topo e mora na FEIRA, junto do XP"): NÍVEL, título, barra e capítulo */
+function nivelCard(tot) {
+  const ch = S.core.chapter || {};
+  return `<div class="feira-nivel"><div class="fn-lv"><small>NÍVEL</small><b class="num">${tot.level}</b></div><div class="fn-t"><b>⚔ ${esc(tot.title)}</b>${segBar(tot.pct, 'sm')}<small class="meta"><span class="num">${fmtN(tot.into)}/${fmtN(tot.need)}</span> XP pro próximo nível${ch.n ? ` · CAP. ${esc(ch.n)} ${esc(ch.title || '')}` : ''}</small></div><div class="fn-tk" title="tickets 🎟 (as recompensas grandes)"><small>🎟</small><b class="num">${tot.tickets}</b></div></div>`;
+}
 function carteiraLinha(tot) {
   if (!R.neuroOn(S, 'zera')) return '';
   const td = today(), seg = addDays(weekStart(td), 7), dias = diffDays(td, seg), last = (S.core.zera?.log || []).slice(-1)[0];
@@ -158,7 +163,7 @@ export function viewShop(ui) {
       + vitrine('fer', '⚒ FERREIRO', 'Conquistas da vida real: XP + gold. Cada nível destrava itens novos. Uma BARRACA por categoria.', barracas(tot, shop, ui));
   return `<div class="page-title"><div><h1><em>feira</em>.</h1></div></div>
     ${shop.locked ? `<div class="banner bad">🔒 Loja trancada: ${shop.overdue} tarefas atrasadas. Resolva ou remarque TODAS e ela abre. <a href="#agenda">ver prazos →</a></div>` : ''}
-    ${carteiraLinha(tot)}
+    ${nivelCard(tot)}${carteiraLinha(tot)}
     ${tiles(TABS.map(([k, n]) => ({ label: '', value: n + (k === 'mochila' && R.bag(S).length ? ` · ${R.bag(S).length}` : ''), cls: 'gold', act: 'ltab', data: { tab: k }, on: tab === k, tone: k === 'loja' ? 'premio' : 'neutro' }))).replace('stats tiles', 'stats tiles feira-tiles')}
     ${body}`;
 }
