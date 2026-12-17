@@ -3667,3 +3667,18 @@ details.bmais > .bpop .btn { justify-content: flex-start; white-space: nowrap; }
 .pcmd4 > details[open] > summary { background: color-mix(in srgb, var(--c-premio) 25%, var(--panel)); }
 .pcmd-wrap.pcmd4:has(details[open]) { padding-bottom: 58px; }
 .pcmd4 > details > .pcmds { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; }
+/* ───── v12.3 LISTA ÚNICA DOS RITUAIS (janela RITUAIS e RECORRENTES) ───── */
+.rit-vista { gap: 6px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; }
+.rit-lista-g .todas-top { margin-bottom: 8px; }
+ul.ritlista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ritlista .rl-i { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 8px 10px; background: var(--panel); border: 2px solid var(--borda-2, var(--line)); border-left: 5px solid var(--c-espera); border-radius: 8px; }
+.ritlista .rl-i[data-color="red"] { border-left-color: var(--c-urg); }
+.ritlista .rl-i[data-color="yellow"] { border-left-color: var(--c-atencao); }
+.ritlista .rl-i.feito { opacity: .7; }
+.ritlista .rl-t { min-width: 0; cursor: var(--cur-hand, pointer); }
+.ritlista .rl-t b { display: block; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ritlista .rl-t small { display: block; color: var(--dim); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ritlista .rl-q { white-space: nowrap; font-family: var(--f-mono); }
+.ritlista .check { flex: none; }
+.rl-mais { margin: 6px 0 0; }
+@media (max-width: 700px) { .ritlista .rl-i { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; } .ritlista .rl-i .moscas { display: none; } .ritlista .rl-q { font-size: 10px; } }

@@ -10,6 +10,7 @@ import { vitrine } from '../elenco.js';
 import { moscasHtml } from '../moscas.js';
 import { rotinaBody } from './rotina.js';
 import { isCollapsed } from '../recolher.js';
+import { ritLista } from '../ritlista.js'; // v12.3: lista única dos 🔁
 const topoOf = (k) => `assets/topo/${k}-${lightNow() === 'noite' ? 'noite' : 'dia'}.webp`;
 
 
@@ -148,9 +149,8 @@ export function ritualRow(r, td = today()) {
 function ritualsPart(td) {
   // v12 (pedido do dono): os RITUAIS viraram tarefas 🔁 e moram na janela RITUAIS das MISSÕES. Aqui ficam só os que vencem nos próximos 3 dias + o atalho.
   const velhos = [...S.core.rituals].sort((a, b) => (R.ritualStatus(a, td).left ?? 99) - (R.ritualStatus(b, td).left ?? 99));
-  const perto = S.quests.tasks.filter((t) => t.cycle && t.cobra && R.isOpen(t) && t.st !== 'sent' && t.due && t.due <= addDays(td, 3)).sort((a, b) => (a.due < b.due ? -1 : 1));
-  return `<div class="rec-rit" id="v-rituais"><h3 class="rec-h">🔁 RITUAIS <small class="meta">o que vence até daqui a 3 dias</small><button class="btn sm" data-act="rit-janela">🔁 ABRIR A JANELA RITUAIS</button></h3>
-    <ul class="tasks">${perto.map((t) => taskRow(t)).join('')}</ul>${perto.length ? '' : '<div class="empty">nada de ritual nos próximos 3 dias.</div>'}
+  return `<div class="rec-rit" id="v-rituais"><h3 class="rec-h">🔁 RITUAIS <small class="meta">todos, pelo próximo dia</small><button class="btn sm" data-act="rit-janela">🔁 ABRIR A JANELA RITUAIS</button></h3>
+    ${ritLista({ max: 8, mais: 'na janela RITUAIS' })}
     ${velhos.length ? `<div class="list">${velhos.map((r) => ritualRow(r, td)).join('')}</div>` : ''}${melhoresDatas([...velhos, ...R.ritTarefas(S)], td)}</div>`;
 }
 /** v10.19 MELHORES DATAS (pedido do dono): pela média de quando você FEZ cada ritual, a frequência que combina com a sua rotina + APLICAR */
