@@ -206,12 +206,13 @@ export function taskToBlock(id, dest = 'bd', cad = null) {
     const title = t.text.replace(/\s*\(\d+\s*XP\)/i, '').replace(/^\s*(↳|>|⚔)\s*/, '').trim();
     const blk = { id: uid('k'), group, ...(win ? { win: win.id } : {}), title, color: 'green', st: t.st === 'wait' ? 'wait' : '', due: t.due || null, created: today(), ord: maxOrd() + 1 };
     for (const k of ['star', 'home', 'money', 'goal']) if (t[k]) blk[k] = true; // v10.7: os marcadores vão junto
-    if (cad && group !== 'bs' && (S.quests.cadernetas || []).some((c) => c.id === cad)) blk.cad = cad; // v11.1: a caderneta protege o que nasce dentro dela
+    if (cad && (S.quests.cadernetas || []).some((c) => c.id === cad)) blk.cad = cad; // v11.1: a caderneta protege o que nasce dentro dela
     S.quests.blocks.push(blk);
     for (const k of S.quests.tasks.filter((x) => x.parent === t.id)) { k.block = blk.id; delete k.parent; k.text = k.text.replace(/^\s*(↳|>)\s*/, ''); }
     S.quests.tasks = S.quests.tasks.filter((x) => x !== t);
     if (group === 'bs') S.quests.bosses.push({ id: uid('b'), text: title, xp: R.C.XP_BOSS, st: '', ord: maxOrd() + 1, block: blk.id });
-    return { block: blk, msg: `Virou ${group === 'bs' ? 'um BOSS' : 'bloco'} em ${win ? win.name : group === 'bs' ? 'BOSSES' : R.GROUPS[group].short}.` };
+    const cn = blk.cad && S.quests.cadernetas.find((c) => c.id === blk.cad)?.name;
+    return { block: blk, msg: `Virou ${group === 'bs' ? 'um BOSS' : 'bloco'} em ${win ? win.name : group === 'bs' ? 'BOSSES' : R.GROUPS[group].short}${cn ? ` · 📒 ${cn}` : ''}.` };
   });
 }
 /** troca o nome de uma lista ou janela (vazio = volta ao padrão) */
@@ -280,9 +281,33 @@ export function setWeekBoss(id, ws = weekStart(today())) {
 }
 /** arrastar bloco: reordena na coluna ou muda de coluna (BREAKDOWN / TRABALHO / CAPTAÇÕES) */
 /** v10.19 MURAL (PC): posição livre dos post-its. list = [{ id, x (fração da largura), y (px), z }] */
+/** v12.5: um item do quadro das MISSÕES é um bloco (id) ou uma caderneta ('cad:<id>'): os dois têm ord, col, pos e z */
+const itemOf = (id) => (String(id).startsWith('cad:') ? (S.quests.cadernetas || []).find((c) => c.id === String(id).slice(4)) : B(id)) || null;
+/** v12.5 🧮 CONTAGEM (pedido do dono: "quantas marmitas pedi no mês, pra passar o dinheiro no fim"): ＋1 grava o dia; −1 tira a última deste mês */
+export function contaAdd(id, n = 1) {
+  const b = B(id); if (!b) return;
+  return commit(['quests'], () => {
+    const c = (b.conta = { log: [], ...(b.conta || {}) }); c.log = [...(c.log || [])];
+    const mes = today().slice(0, 7);
+    if (n > 0) c.log.push({ d: today(), h: new Date().getHours() });
+    else { const i = c.log.map((x) => x.d.slice(0, 7)).lastIndexOf(mes); if (i < 0) return { msg: null }; c.log.splice(i, 1); }
+    const k = c.log.filter((x) => x.d.slice(0, 7) === mes).length;
+    return { msg: `🧮 ${R.blockName(b)}: ${k} este mês${c.preco ? ` · $ ${(k * c.preco).toLocaleString('pt-BR')}` : ''}` };
+  }, { label: 'contagem' });
+}
+/** v12.5 ▲▼ da caderneta: troca o lugar de dois itens vizinhos do quadro (ordem, coluna e posição no mural) */
+export function swapItems(a, aOrd, b, bOrd) {
+  const x = itemOf(a), y = itemOf(b); if (!x || !y) return;
+  return commit(['quests'], () => {
+    const xo = x.ord ?? aOrd, yo = y.ord ?? bOrd;
+    x.ord = yo === xo ? yo + (aOrd < bOrd ? 0.001 : -0.001) : yo; y.ord = xo;
+    for (const k of ['col', 'pos']) { const t = x[k]; if (y[k] != null) x[k] = y[k]; else delete x[k]; if (t != null) y[k] = t; else delete y[k]; }
+    return { msg: null };
+  }, { label: 'mudar a ordem' });
+}
 export function setBlockPos(list) {
   return commit(['quests'], () => {
-    for (const p of list || []) { const b = B(p.id); if (!b) continue; b.pos = { x: Math.round(Math.max(0, Math.min(1, +p.x || 0)) * 1e4) / 1e4, y: Math.max(0, Math.round(+p.y || 0)) }; if (p.h > 0) b.pos.h = Math.round(p.h); /* v11: a altura na hora de gravar (os de baixo acompanham quando ele abre) */ if (p.z) b.z = p.z; }
+    for (const p of list || []) { const b = itemOf(p.id); if (!b) continue; b.pos = { x: Math.round(Math.max(0, Math.min(1, +p.x || 0)) * 1e4) / 1e4, y: Math.max(0, Math.round(+p.y || 0)) }; if (p.h > 0) b.pos.h = Math.round(p.h); /* v11: a altura na hora de gravar (os de baixo acompanham quando ele abre) */ if (p.z) b.z = p.z; }
   }, { label: 'mover post-it' });
 }
 /** ▦ ARRUMAR: os post-its desta janela voltam pras colunas.
@@ -290,7 +315,7 @@ export function setBlockPos(list) {
  *  (de cima pra baixo, da esquerda pra direita) e as colunas se alternam de novo */
 export function clearBlockPos(ids) {
   return commit(['quests'], () => {
-    const bs = (ids || []).map(B).filter(Boolean), ords = bs.map((b) => b.ord || 0).sort((a, z) => a - z);
+    const bs = (ids || []).map(itemOf).filter(Boolean), ords = bs.map((b) => b.ord || 0).sort((a, z) => a - z);
     bs.sort((a, z) => (a.pos?.y ?? 1e9) - (z.pos?.y ?? 1e9) || (a.pos?.x ?? 0) - (z.pos?.x ?? 0)).forEach((b, i) => { b.ord = ords[i]; delete b.pos; delete b.z; delete b.col; });
     return { msg: '▦ Post-its arrumados em colunas. ↩ desfaz.' };
   });

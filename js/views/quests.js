@@ -59,7 +59,7 @@ const NCOL = () => 2; // v10 (pedido do dono): 2 colunas, 3 ficava apertado pra 
 const colOf = (b, i, n = NCOL(), solto) => (!solto && Number.isInteger(b?.col) && b.col >= 0 ? b.col % n : i % n);
 /** v10.22 (pedido do dono): o post-it se arrasta pela FITA ADESIVA de cima (no lugar do ⠿).
  *  v11 (pedido do dono): a fita NUNCA some; o ALFINETE é uma bolinha logo acima dela (apagadinha = solto; vermelha fincada = fixado) */
-const fita = (b, boss) => (!b ? '' : `<span class="fita" data-handle="block" data-id="${b.id}" title="Segure a fita e arraste o post-it" aria-label="Arrastar o bloco"></span>${boss || b.st === 'done' ? '' : alfinete(b)}`);
+const fita = (b, boss) => (!b ? '' : `<span class="fita" data-handle="block" data-id="${b.id}" title="Segure a fita e arraste${b.cad === true ? ' a caderneta' : ' o post-it'}" aria-label="Arrastar"></span>${boss || b.st === 'done' || b.cad === true ? '' : alfinete(b)}`);
 /** v11 📍 FIXAR: o bloco fixado fica no LUGAR em que estava (mesmo com ≡ ORDENAR) e continua arrastável pela fita */
 const alfinete = (b) => `<button type="button" class="alfinete ${b.fixo ? 'on' : ''}" data-act="fixar" data-id="${b.id}" title="${b.fixo ? 'Fixado com alfinete: fica neste lugar mesmo ordenando (toque pra soltar)' : 'Fixar com alfinete: o post-it fica neste lugar mesmo ordenando'}" aria-label="${b.fixo ? 'Soltar o alfinete' : 'Fixar com alfinete'}"><i></i></button>`;
 /** v11: ordenado (≡), os fixados ficam no lugar deles e só os soltos se reordenam nas outras vagas */
@@ -67,14 +67,14 @@ const pinSort = (orig, sorted) => { const pins = new Set(orig.filter((b) => b.fi
 const cols3 = (items, blocks = [], ordenado = false) => {
   const n = NCOL(), cs = Array.from({ length: n }, () => []);
   // v10.24: ordenado (≡) ignora a coluna guardada, mas a FITA continua (antes sumia: o dono achou que ela não existia no PC)
-  items.forEach((h, i) => cs[colOf(blocks[i], i, n, ordenado)].push(`<div class="mitem" style="order:${i}">${fita(blocks[i])}${h}</div>`));
+  items.forEach((h, i) => cs[colOf(blocks[i], i, n, ordenado)].push(`<div class="mitem ${blocks[i]?.cad === true ? 'cad-item' : ''}" style="order:${i}" ${blocks[i] ? `data-bid="${blocks[i].id}" data-i="${i}" data-ord="${blocks[i].ord ?? 0}"` : ''}>${fita(blocks[i])}${h}</div>`));
   return cs.map((c, k) => `<div class="mcol" data-col="${k}">${c.join('')}</div>`).join('');
 };
 /** v10.19 MURAL (pedido do dono; saiu na v11.1 e VOLTOU na v11.3): no PC, se algum bloco desta janela já tem lugar (b.pos), os post-its ficam
  *  soltos (mural.js posiciona); senão, as colunas de sempre (o 1º arrasto pela fita congela as colunas e vira mural). Ordenado (≡) sempre usa colunas. */
 function board(htmls, blocks, key, qs) {
   if (!(muralPc() && !qs && blocks.some((b) => b?.pos))) return `<div class="mcols" data-mural-key="${key}">${cols3(htmls, blocks, !!qs)}</div>`;
-  return `<div class="mural" data-mural-key="${key}">${htmls.map((h, i) => { const b = blocks[i], p = b?.pos; return `<div class="mitem mcol" ${b ? `data-bid="${b.id}"` : ''} ${p ? `data-x="${p.x}" data-y="${p.y}"${p.h ? ` data-h="${p.h}"` : ''}` : ''} style="z-index:${b?.z || 1}">${fita(b)}${h}</div>`; }).join('')}</div>`;
+  return `<div class="mural" data-mural-key="${key}">${htmls.map((h, i) => { const b = blocks[i], p = b?.pos; return `<div class="mitem mcol ${b?.cad === true ? 'cad-item' : ''}" ${b ? `data-bid="${b.id}" data-i="${i}" data-ord="${b.ord ?? 0}"` : ''} ${p ? `data-x="${p.x}" data-y="${p.y}"${p.h ? ` data-h="${p.h}"` : ''}` : ''} style="z-index:${b?.z || 1}">${fita(b)}${h}</div>`; }).join('')}</div>`;
 }
 /** ▦ ARRUMAR: aparece no PC quando os post-its estão soltos; volta tudo pras colunas */
 const muralArrumar = (blocks) => (muralPc() && blocks.some((b) => b?.pos) ? `<button class="btn sm" data-act="mural-arrumar" data-ids="${blocks.filter((b) => b?.pos).map((b) => b.id).join(',')}" title="Os post-its soltos voltam pras colunas (dá pra desfazer no ↩)">▦ ARRUMAR</button>` : '');
@@ -96,11 +96,11 @@ function bossPanel(ui) {
   const cads = A.cadernetas('bs'), cadIds = new Set(cads.map((c) => c.id)), blkOf = (b) => R.findBlock(S, b.block);
   const solto = list.filter((b) => !cadIds.has(blkOf(b)?.cad)), active = list.map(blkOf).filter(Boolean);
   const urg = S.quests.tasks.filter((t) => t.block && R.isOpen(t) && t.st !== 'wait' && t.color === 'red' && R.findBlock(S, t.block)?.group === 'bs').length;
+  const mx = mixCads(cads, active, solto.map(blkOf), solto.map(card), (b) => card(S.quests.bosses.find((x) => x.block === b.id) || { block: b.id, text: b.title }), bqs);
   return `<div class="group" data-group="bs" data-win="boss"><!-- v11.5: sem "wide" (igual às outras janelas) · v10.4 (pedido do dono): a faixa vermelha "BOSSES" saiu; a aba já diz onde você está -->
     <p class="bhelp">👹 Meta grande. Cada tarefa feita tira vida; zerou, ele cai.</p>
-    <div class="todas-top"><button class="cad-novo" data-act="cad-new" data-win="bs" title="Nova caderneta: junta os bosses de um tema e recolhe como um banner"><span class="cad-elastico" aria-hidden="true"></span>📒 + CADERNETA</button><form class="addline todas-add" data-form="win-add" data-win="bs" autocomplete="off"><input class="inp" name="text" placeholder="+ novo boss ou tarefa" aria-label="Novo boss ou tarefa nos BOSSES"></form><details class="qmenu qacts"><summary class="btn sm ${urg ? 'urg-n' : ''}" title="Organizar, PRA HOJE, recolher, ordenar e o que aparece">⋯ AÇÕES${urg ? ` <small class="qh-m">🔥 ${urg}</small>` : ''}</summary><div class="qpop"><button class="btn sm ghost" data-act="organizar" title="Dar prazo pro que está sem">🗂 ORGANIZAR</button><button class="btn sm ghost" data-act="urg-open" title="As PRA HOJE (vencem hoje ou já passaram)">🔥 PRA HOJE · ${urg}</button>${bqs ? '' : muralArrumar(solto.map(blkOf))}<!--qtools--></div></details></div>
-    ${cadsHtml('bs', active, ui, (b) => card(S.quests.bosses.find((x) => x.block === b.id) || { block: b.id, text: b.title }))}
-    ${solto.length ? board(solto.map(card), solto.map(blkOf), 'boss', bqs) : cads.length ? '' : '<div class="empty">nenhum boss. Dê um nome à meta grande e quebre em subtarefas.</div>'}
+    <div class="todas-top"><button class="cad-novo" data-act="cad-new" data-win="bs" title="Nova caderneta: junta os bosses de um tema e recolhe como um banner"><span class="cad-elastico" aria-hidden="true"></span>📒 + CADERNETA</button><form class="addline todas-add" data-form="win-add" data-win="bs" autocomplete="off"><input class="inp" name="text" placeholder="+ novo boss ou tarefa" aria-label="Novo boss ou tarefa nos BOSSES"></form><button class="btn sm" data-act="organizar" title="Dar prazo pro que está sem">🗂 ORGANIZAR</button><button class="btn sm ${urg ? 'urg-n' : ''}" data-act="urg-open" title="As PRA HOJE (vencem hoje ou já passaram)">🔥 ${urg}</button><!--qtools-->${bqs ? '' : muralArrumar(mx.blocks)}</div>
+    ${mx.blocks.length ? board(mx.htmls, mx.blocks, 'boss', bqs) : '<div class="empty">nenhum boss. Dê um nome à meta grande e quebre em subtarefas.</div>'}
     ${hidden > 0 ? `<button class="more" data-act="toggle-stalled">⬛ ${hidden} parado(s) · mostrar</button>` : ''}
     ${cemiterio()}</div>`;
 }
@@ -149,7 +149,7 @@ function blockCard(b, ui, opts = {}) {
   return `<article class="block ${closed ? 'closed' : ''} ${boss ? 'boss-b' : ''} ${paused ? 'paused' : ''} ${shut ? 'collapsed' : ''} ${rev ? 'reviewed' : ''}" data-color="${b.st === 'wait' ? 'purple' : b.color === 'black' ? 'black' : b.plano ? 'plano' : b.color || 'none'}" data-drop-block="${b.id}">
     <div class="bh"><div class="stripe"></div>
       <button class="icon-btn bchev" data-act="collapse" data-k="b:${b.id}" aria-label="Recolher bloco"><span class="chev">${shut ? '▸' : '▾'}</span></button><div class="bt" data-act="${boss ? 'edit-boss' : 'edit-block'}" data-id="${boss ? boss.id : b.id}">${head}</div>
-      <div class="bbtns">${boss ? `<button class="icon-btn" data-act="boss-toggle" data-id="${boss.id}" aria-label="${bdone ? 'Reabrir' : 'Resolver'} boss" title="${bdone ? 'Reabrir' : 'Resolver na hora'}">${bdone ? '↺' : '⚔'}</button>` : ''}${!closed && open.length ? `<button class="icon-btn done-all" data-act="done-all" data-id="${b.id}" title="Concluir todas as tarefas deste bloco" aria-label="Concluir tudo">✓</button>` : ''}${closed && !rev ? '' : rev ? `<button class="icon-btn rev-ic on" data-act="review-block" data-id="${b.id}" title="Revisado (o selo dura 7 dias): toque pra tirar" aria-label="Revisado">👁</button>` : ''}<details class="bmais"><summary class="icon-btn" title="Mais ações do bloco" aria-label="Mais ações do bloco">⋯</summary><div class="bpop">${closed ? '' : `<button class="btn sm ghost" data-act="review-block" data-id="${b.id}" title="Olhei e está tudo em ordem (o selo dura 7 dias)">👁 ${rev ? 'TIRAR REVISADO' : 'REVISADO'}</button>`}<button class="btn sm ghost" data-act="sort" data-block="${b.id}">⇅ ORGANIZAR POR DATA</button><button class="btn sm ghost" data-act="pin-block" data-id="${b.id}">🗒 ${pinned.includes(b.id) ? 'TIRAR O POST-IT' : 'POST-IT NA TELA'}</button>${!closed && open.length ? `<button class="btn sm ghost" data-act="explodir" data-id="${b.id}" title="O bloco é concluído e some, e cada tarefa vira um bloco novo aqui">💥 EXPLODIR</button>` : ''}${!closed ? `<button class="btn sm ghost danger" data-act="cancel-block" data-id="${b.id}" title="Sem XP; dá pra desfazer">✕ CANCELAR BLOCO</button>` : ''}</div></details></div>${closed ? '' : bTrem(open)}
+      ${b.conta && !closed ? contaCtl(b) : ''}<div class="bbtns">${boss ? `<button class="icon-btn" data-act="boss-toggle" data-id="${boss.id}" aria-label="${bdone ? 'Reabrir' : 'Resolver'} boss" title="${bdone ? 'Reabrir' : 'Resolver na hora'}">${bdone ? '↺' : '⚔'}</button>` : ''}${!closed && open.length ? `<button class="icon-btn done-all" data-act="done-all" data-id="${b.id}" title="Concluir todas as tarefas deste bloco" aria-label="Concluir tudo">✓</button>` : ''}${!closed ? `<button class="icon-btn cancel-all" data-act="cancel-block" data-id="${b.id}" title="Cancelar o bloco inteiro (sem XP; dá pra desfazer)" aria-label="Cancelar bloco">✕</button>` : ''}${!closed && open.length ? `<button class="icon-btn explode-ic" data-act="explodir" data-id="${b.id}" title="💥 Explodir: o bloco é concluído e some, e cada tarefa vira um bloco novo aqui" aria-label="Explodir bloco">💥</button>` : ''}${closed ? '' : `<button class="icon-btn rev-ic ${rev ? 'on' : ''}" data-act="review-block" data-id="${b.id}" title="${rev ? 'Revisado (o selo dura 7 dias): toque pra tirar' : 'Marcar como revisado: olhei e está tudo em ordem (o selo dura 7 dias)'}" aria-label="Revisado">👁</button>`}<button class="icon-btn" data-act="sort" data-block="${b.id}" title="Organizar por data">⇅</button><button class="icon-btn ${pinned.includes(b.id) ? 'on' : ''}" data-act="pin-block" data-id="${b.id}" title="${pinned.includes(b.id) ? 'Tirar o post-it da tela' : 'Virar post-it na tela (fica sempre à mão, em qualquer aba)'}" aria-label="Post-it na tela">🗒</button></div>${closed ? '' : bTrem(open)}
     </div>
     ${shut && !closed ? addLine('shut-add') : ''}
     <div class="bbody">${closed || shut ? '' : addLine('')}
@@ -159,19 +159,31 @@ function blockCard(b, ui, opts = {}) {
   </article>`;
 }
 
-/** v10.24 📒 CADERNETAS (pedido do dono): uma faixa com capa de couro e elástico; toque na capa abre/fecha; dentro, os blocos dela em colunas.
- *  Arraste um bloco pela fita até a capa pra guardar; arraste pra fora (pros blocos soltos) pra tirar. Começa fechada. */
-function cadsHtml(key, active, ui, cardOf = (b) => blockCard(b, ui)) {
-  const all = A.cadernetas(key);
-  return all.map((c, ci) => {
-    const bs = active.filter((b) => b.cad === c.id), open = isCollapsed('cadopen:' + c.id), urg = bs.filter((b) => b.color === 'red').length;
-    const viv = bs.filter((b) => b.st !== 'done' && b.color !== 'black'), rev = viv.length > 0 && viv.every((b) => R.reviewed(b)); // v12.2: todos os blocos revisados = 👁 verde na capa
-    return `<section class="caderneta ${open ? 'open' : ''} ${rev ? 'cad-revisada' : ''}" data-cad="${c.id}">
+/** v12.5 🧮 CONTAGEM no cabeçalho: − N ＋ (quantas vezes neste mês) e, com preço, quanto deu */
+function contaCtl(b) {
+  const mes = today().slice(0, 7), n = (b.conta.log || []).filter((x) => x.d.slice(0, 7) === mes).length, pr = b.conta.preco || 0;
+  return `<div class="conta-ctl" title="🧮 Contagem deste mês${pr ? ` · $ ${pr.toLocaleString('pt-BR')} cada` : ''} (abra o bloco pra ver os outros meses)"><button type="button" class="icon-btn" data-act="conta-menos" data-id="${b.id}" aria-label="Tirar uma">−</button><b class="num">${n}</b><small>${pr ? `$ ${(n * pr).toLocaleString('pt-BR')}` : 'no mês'}</small><button type="button" class="icon-btn conta-mais" data-act="conta-mais" data-id="${b.id}" aria-label="Contar mais uma">＋</button></div>`;
+}
+/** v10.24 📒 CADERNETAS (pedido do dono): capa de couro e elástico; toque na capa abre/fecha; dentro, os blocos dela.
+ *  Arraste um bloco pela fita até a capa pra guardar; arraste pra fora (pros blocos soltos) pra tirar. Começa fechada.
+ *  v12.5 (pedido do dono: "a caderneta tem que se comportar igual um bloco"): ela mora NO MEIO dos blocos (mesma ordem, coluna e lugar
+ *  no mural: c.ord, c.col, c.pos), com fita pra arrastar; ▲▼ troca com o vizinho. Toda revisada = contorno verde (como o bloco). */
+function cadHtml(c, active, cardOf) {
+  const bs = active.filter((b) => b.cad === c.id), open = isCollapsed('cadopen:' + c.id), urg = bs.filter((b) => b.color === 'red').length;
+  const viv = bs.filter((b) => b.st !== 'done' && b.color !== 'black'), rev = viv.length > 0 && viv.every((b) => R.reviewed(b));
+  return `<section class="caderneta ${open ? 'open' : ''} ${rev ? 'cad-revisada' : ''}" data-cad="${c.id}" ${rev ? 'title="Todos os blocos desta caderneta foram revisados (vale 7 dias)"' : ''}>
       <header class="cad-capa" data-cad-drop="${c.id}" data-act="collapse" data-k="cadopen:${c.id}" title="Toque pra ${open ? 'fechar' : 'abrir'} a caderneta · arraste um bloco pela fita até aqui pra guardar">
-        <span class="cad-elastico" aria-hidden="true"></span><span class="chev">${open ? '▾' : '▸'}</span><b class="cad-nome">${esc(c.name)}</b>${rev ? '<span class="cad-rev" title="Todos os blocos desta caderneta foram revisados (vale 7 dias)">👁</span>' : ''}<small class="cad-n">${bs.length} bloco${bs.length === 1 ? '' : 's'}${urg ? ` · <span class="bad">${urg} pra hoje</span>` : ''}</small>
-        <span class="cad-btns">${ci > 0 ? `<button type="button" class="icon-btn" data-act="cad-up" data-id="${c.id}" title="Subir a caderneta" aria-label="Subir caderneta">▲</button>` : ''}${ci < all.length - 1 ? `<button type="button" class="icon-btn" data-act="cad-down" data-id="${c.id}" title="Descer a caderneta" aria-label="Descer caderneta">▼</button>` : ''}<button type="button" class="icon-btn" data-act="cad-rename" data-id="${c.id}" title="Renomear" aria-label="Renomear caderneta">✎</button><button type="button" class="icon-btn cad-mais" data-act="cad-bloco" data-id="${c.id}" title="Bloco novo já dentro desta caderneta" aria-label="Novo bloco na caderneta">＋</button><button type="button" class="icon-btn" data-act="cad-del" data-id="${c.id}" title="Explodir a caderneta: os blocos ficam soltos na janela" aria-label="Explodir caderneta">💥</button></span></header>
-      ${open ? `<div class="cad-folhas">${bs.length ? `<div class="mcols">${cols3(bs.map(cardOf), bs)}</div>` : '<div class="empty">caderneta vazia: arraste um bloco pela fita até a capa.</div>'}</div>` : ''}</section>`;
-  }).join('');
+        <span class="cad-elastico" aria-hidden="true"></span><span class="chev">${open ? '▾' : '▸'}</span><b class="cad-nome" data-full="${esc(c.name)}">${esc(c.name)}</b><small class="cad-n">${bs.length} bloco${bs.length === 1 ? '' : 's'}${urg ? ` · <span class="bad">${urg} pra hoje</span>` : ''}</small>
+        <span class="cad-btns"><button type="button" class="icon-btn" data-act="cad-up" data-id="${c.id}" title="Subir (troca com o de cima)" aria-label="Subir caderneta">▲</button><button type="button" class="icon-btn" data-act="cad-down" data-id="${c.id}" title="Descer (troca com o de baixo)" aria-label="Descer caderneta">▼</button><button type="button" class="icon-btn" data-act="cad-rename" data-id="${c.id}" title="Renomear" aria-label="Renomear caderneta">✎</button><button type="button" class="icon-btn cad-mais" data-act="cad-bloco" data-id="${c.id}" title="Bloco novo já dentro desta caderneta" aria-label="Novo bloco na caderneta">＋</button><button type="button" class="icon-btn" data-act="cad-del" data-id="${c.id}" title="Explodir a caderneta: os blocos ficam soltos na janela" aria-label="Explodir caderneta">💥</button></span></header>
+      ${open ? `<div class="cad-folhas">${bs.length ? `<div class="mcols cad-in"><div class="mcol" data-col="0">${bs.map((b, i) => `<div class="mitem" style="order:${i}" data-bid="${b.id}">${fita(b)}${cardOf(b)}</div>`).join('')}</div></div>` : '<div class="empty">caderneta vazia: arraste um bloco pela fita até a capa.</div>'}</div>` : ''}</section>`;
+}
+/** junta blocos soltos e cadernetas num quadro só, na ordem guardada (caderneta sem ordem ainda = em cima, como era) */
+function mixCads(cads, active, blocks, htmls, cardOf, qs) {
+  const base = Math.min(0, ...blocks.map((b) => b?.ord ?? 0));
+  const its = blocks.map((b, i) => ({ o: b, h: htmls[i] }));
+  const cs = cads.map((c, i) => ({ o: { id: 'cad:' + c.id, cad: true, ord: c.ord ?? base - (cads.length - i), col: c.col, pos: c.pos, z: c.z }, h: cadHtml(c, active, cardOf) }));
+  const all = qs ? [...cs, ...its] : [...cs, ...its].sort((a, z) => (a.o?.ord ?? 0) - (z.o?.ord ?? 0));
+  return { blocks: all.map((x) => x.o), htmls: all.map((x) => x.h) };
 }
 
 /** `g` = tipo-base (bd, tr, cap, gs). `win` = janela criada pelo dono (só os blocos guardados nela) */
@@ -181,10 +193,10 @@ function group(g, ui, win = null) {
   // v9.5 (pedido do dono): toda janela tem no topo a linha de escrever (pergunta o dia e o bloco), o ORGANIZAR e o 🔥 das urgentes
   const cads = A.cadernetas(win ? 'w:' + win.id : g), cadIds = new Set(cads.map((c) => c.id)), solto = active.filter((b) => !cadIds.has(b.cad));
   const key = win ? 'w:' + win.id : g, urg = S.quests.tasks.filter((t) => t.block && R.isOpen(t) && t.st !== 'wait' && t.color === 'red' && R.catOf(S, t) === key).length;
+  const mx = mixCads(cads, active, solto, solto.map((b) => blockCard(b, ui)), (b) => blockCard(b, ui), qs);
   return `<div class="group" data-group="${g}" data-win="${key}">
-    <div class="todas-top"><button class="cad-novo" data-act="cad-new" data-win="${key}" title="Nova caderneta: junta os blocos de um tema e recolhe como um banner"><span class="cad-elastico" aria-hidden="true"></span>📒 + CADERNETA</button><form class="addline todas-add" data-form="win-add" data-win="${key}" autocomplete="off"><input class="inp" name="text" placeholder="+ escrever" aria-label="Nova tarefa ou bloco nesta janela"></form><details class="qmenu qacts"><summary class="btn sm ${urg ? 'urg-n' : ''}" title="Organizar, PRA HOJE, recolher, ordenar e o que aparece">⋯ AÇÕES${urg ? ` <small class="qh-m">🔥 ${urg}</small>` : ''}</summary><div class="qpop"><button class="btn sm ghost" data-act="organizar" title="Dar prazo pro que está sem">🗂 ORGANIZAR</button><button class="btn sm ghost" data-act="urg-open" title="As PRA HOJE (vencem hoje ou já passaram)">🔥 PRA HOJE · ${urg}</button>${qs ? '' : muralArrumar(solto)}<!--qtools--></div></details></div>
-    ${cadsHtml(key, active, ui)}
-    ${solto.length ? board(solto.map((b) => blockCard(b, ui)), solto, key, qs) : cads.length ? '' : '<div class="empty">nenhum bloco.</div>'}
+    <div class="todas-top"><button class="cad-novo" data-act="cad-new" data-win="${key}" title="Nova caderneta: junta os blocos de um tema e recolhe como um banner"><span class="cad-elastico" aria-hidden="true"></span>📒 + CADERNETA</button><form class="addline todas-add" data-form="win-add" data-win="${key}" autocomplete="off"><input class="inp" name="text" placeholder="+ escrever" aria-label="Nova tarefa ou bloco nesta janela"></form><button class="btn sm" data-act="organizar" title="Dar prazo pro que está sem">🗂 ORGANIZAR</button><button class="btn sm ${urg ? 'urg-n' : ''}" data-act="urg-open" title="As PRA HOJE (vencem hoje ou já passaram)">🔥 ${urg}</button><!--qtools-->${qs ? '' : muralArrumar(mx.blocks)}</div>
+    ${mx.blocks.length ? board(mx.htmls, mx.blocks, key, qs) : '<div class="empty">nenhum bloco.</div>'}
     ${blocks.length > active.length ? `<button class="more" data-act="toggle-stalled">⬛ ${blocks.length - active.length} parado(s) · mostrar</button>` : ''}</div>`;
 }
 
@@ -251,17 +263,35 @@ function espelhos(ui) {
     return `<article class="block espelho ${shut ? 'collapsed' : ''}" data-color="rit"><div class="bh"><div class="stripe"></div><button class="icon-btn bchev" data-act="collapse" data-k="esp:${bid}" aria-label="Recolher espelho"><span class="chev">${shut ? '▸' : '▾'}</span></button><div class="bt" data-act="jump-block" data-id="${bid}" title="Ir até o lugar de verdade (o bloco de origem)"><h3>↗ ${esc(b ? R.blockName(b) : '—')}</h3><div class="bm"><span>🪞 espelho · de ${esc(wn(b))}</span><span>${l.length} 🔁</span></div></div></div>
       ${shut ? '' : `<div class="bbody"><ul class="tasks">${l.sort((a, z) => (a.due || '9').localeCompare(z.due || '9')).map((t) => taskRow(t, { flat: true })).join('')}</ul></div>`}</article>`; }),
     ...bs.map((b) => { const it = S.quests.tasks.filter((t) => t.block === b.id && t.st !== 'cancel'), dn = it.filter((t) => t.st === 'done').length;
-      return `<article class="block espelho" data-color="rit"><div class="bh"><div class="stripe"></div><div class="bt" data-act="edit-block" data-id="${b.id}" title="Abrir o bloco"><h3>🔁 ${esc(R.blockName(b))}</h3><div class="bm"><span>🪞 bloco · de ${esc(wn(b))}</span><span>${dn}/${it.length}</span><span>${b.due ? '◆ ' + fmtDM(b.due) : 'sem prazo'}</span></div></div>
+      return `<article class="block espelho" data-color="rit"><div class="bh"><div class="stripe"></div><div class="bt" data-act="edit-block" data-id="${b.id}" title="Abrir o bloco"><h3>↩ ${esc(R.blockName(b))}</h3><div class="bm"><span>↩ bloco · de ${esc(wn(b))}</span><span>${dn}/${it.length}</span><span>${b.due ? '◆ ' + fmtDM(b.due) : 'sem prazo'}</span></div></div>
         <div class="bbtns"><button class="icon-btn" data-act="jump-block" data-id="${b.id}" title="Ir até o bloco">📍</button></div></div></article>`; })];
-  return `<section class="espelhos"><h3 class="esp-h">🪞 ESPELHOS <small class="meta">🔁 que moram em outros lugares</small></h3><div class="mcols">${cols3(cards)}</div></section>`;
+  return `<section class="espelhos"><h3 class="esp-h">↩ VAI E VOLTA <small class="meta">tarefas dos outros blocos (moram lá; aqui é só o reflexo)</small></h3><div class="mcols">${cols3(cards)}</div></section>`;
+}
+/** v12.5 📋 POR PRAZO (pedido do dono: "não consigo achar nada"): todas as tarefas abertas da janela numa lista só, pelo prazo
+ *  (ATRASADAS, HOJE, AMANHÃ, ESSA SEMANA, MAIS PRA FRENTE, SEM DATA, AGUARDANDO, PLANOS), cada uma dizendo onde mora (📒 caderneta › ◆ bloco › mãe) */
+const QV = 'gamify-ui:qvista';
+const qVista = () => { try { return localStorage.getItem(QV) === 'lista'; } catch { return false; } };
+const limpa = (x) => String(x || '').replace(/^(↳|>|⚔)\s*/, '').replace(/\s*\(\d+\s*XP\)/i, '').trim();
+function prazoLista(key, g, ui) {
+  const td = today(), in7 = addDays(td, 7), cads = S.quests.cadernetas || [];
+  const mine = (t) => { const b = t.block && R.findBlock(S, t.block); if (!b || b.st === 'done' || b.exploded) return false; return key === 'boss' ? b.group === 'bs' : R.catOf(S, t) === key; };
+  const ts = S.quests.tasks.filter((t) => R.isOpen(t) && mine(t) && (ui.showStalled || t.color !== 'black'));
+  const kOf = (t) => (t.st === 'wait' || R.waiting(S, t) ? 'wait' : R.isPlano(S, t) ? 'plano' : !t.due ? 'sem' : t.due < td ? 'late' : t.due === td ? 'hoje' : t.due === addDays(td, 1) ? 'amanha' : t.due <= in7 ? 'sem7' : 'depois');
+  const by = {}; for (const t of ts) (by[kOf(t)] ||= []).push(t);
+  const onde = (t) => { const b = R.findBlock(S, t.block), c = b?.cad && cads.find((x) => x.id === b.cad), m = t.parent && S.quests.tasks.find((x) => x.id === t.parent); return `${c ? '📒 ' + c.name + ' › ' : ''}◆ ${b ? R.blockName(b) : ''}${m ? ' › ' + limpa(m.text) : ''}`; };
+  const G = [['late', '🔴 ATRASADAS'], ['hoje', '📌 HOJE'], ['amanha', '☀ AMANHÃ'], ['sem7', '📆 ESSA SEMANA'], ['depois', '🗓 MAIS PRA FRENTE'], ['sem', '◌ SEM DATA'], ['wait', '⏳ AGUARDANDO'], ['plano', '🌱 PLANOS']];
+  const secs = G.filter(([k]) => by[k]).map(([k, n]) => { const l = by[k].sort((a, z) => (a.due || '9').localeCompare(z.due || '9') || (a.at || '99').localeCompare(z.at || '99')), ck = 'pl:' + k, shut = isCollapsed(ck);
+    return `<section class="pl-g ${shut ? 'collapsed' : ''}" data-k="${k}"><h3 data-act="collapse" data-k="${ck}"><span class="chev">${shut ? '▸' : '▾'}</span> ${n} <small class="num">${l.length}</small></h3>${shut ? '' : `<ul class="tasks">${l.map((t) => taskRow(t, { flat: true, sub: onde(t) })).join('')}</ul>`}</section>`; });
+  return `<div class="plista-g" data-group="${key === 'boss' ? 'bs' : g}" data-win="${key === 'boss' ? 'boss' : key}"><div class="todas-top"><form class="addline todas-add" data-form="win-add" data-win="${key === 'boss' ? 'bs' : key}" autocomplete="off"><input class="inp" name="text" placeholder="+ escrever" aria-label="Nova tarefa ou bloco nesta janela"></form><!--qtools--></div>
+    ${secs.length ? `<div class="plista">${secs.join('')}</div>` : '<div class="empty">nenhuma tarefa aberta nesta janela.</div>'}</div>`;
 }
 /** v12.3 (pedido do dono: "não tô gostando de como está RECORRENTES e RITUAIS"): a janela RITUAIS abre numa LISTA ÚNICA
  *  (todos os 🔁, daqui e de outros blocos, pelo próximo dia). ▦ BLOCOS mostra o jeito de antes (blocos + espelhos). */
 function ritVista(ui, win) {
   let v = 'lista'; try { v = localStorage.getItem('gamify-ui:rit-vista') || 'lista'; } catch { /* */ }
-  const tog = `<div class="row rit-vista">${[['lista', '📋 LISTA'], ['blocos', '▦ BLOCOS']].map(([k, n]) => `<button class="btn sm ${v === k ? 'pri' : 'ghost'}" data-act="rit-vista" data-v="${k}">${n}</button>`).join('')}<small class="meta">${v === 'lista' ? 'todos os 🔁 pelo próximo dia, de onde quer que venham' : 'os blocos daqui e os 🪞 espelhos'}</small></div>`;
+  const tog = `<div class="row rit-vista">${[['lista', '📋 LISTA'], ['blocos', '▦ BLOCOS']].map(([k, n]) => `<button class="btn sm ${v === k ? 'pri' : 'ghost'}" data-act="rit-vista" data-v="${k}">${n}</button>`).join('')}<small class="meta">${v === 'lista' ? 'os rituais e, embaixo, as tarefas vai e volta dos blocos' : 'os blocos daqui e os 🪞 espelhos'}</small></div>`;
   if (v === 'blocos') return tog + group(win.base, ui, win).replace('class="group ', 'class="group wide ') + espelhos(ui);
-  return `${tog}<div class="rit-lista-g"><div class="todas-top"><form class="addline todas-add" data-form="win-add" data-win="w:${win.id}" autocomplete="off"><input class="inp" name="text" placeholder="+ novo ritual" aria-label="Novo ritual"></form></div>${ritLista()}</div>`;
+  return `${tog}<div class="rit-lista-g">${ritLista({ add: `<div class="todas-top"><form class="addline todas-add" data-form="win-add" data-win="w:${win.id}" autocomplete="off"><input class="inp" name="text" placeholder="+ novo ritual" aria-label="Novo ritual"></form></div>` })}</div>`;
 }
 /** a ordem das janelas é sua: arraste um nome de janela sobre outro (PC). LISTAS fica sempre na frente: é dela que tudo deriva. */
 function qtabs() {
@@ -309,18 +339,21 @@ export function viewQuests(ui) {
   const allCol = ckeys.length > 0 && ckeys.every(isCollapsed); // v6.1: o botão voltou (pedido do dono); tocar de novo na janela aberta continua sendo o memento mori
   const sem = soltas().length; // v9.5: tarefas sem casa (eram da TODAS): o app pergunta pra onde vão
   const mudanca = sem ? `<div class="banner info mud-b">📦 <b>${sem} tarefa${sem === 1 ? '' : 's'} sem casa</b> (eram da janela TODAS, que saiu). <button class="btn sm pri" data-act="mudanca">ESCOLHER PRA ONDE VÃO</button></div>` : '';
-  const body = tab === 'boss' ? bossPanel(ui)
+  const lista = qVista() && win?.id !== R.RIT_WIN;
+  const body = lista ? prazoLista(tab === 'boss' ? 'boss' : win ? 'w:' + win.id : tab, win ? win.base : tab, ui)
+    : tab === 'boss' ? bossPanel(ui)
     : win?.id === R.RIT_WIN ? ritVista(ui, win)
     : group(win ? win.base : tab, ui, win).replace('class="group ', 'class="group wide ');
   const wfill = /^#[0-9a-f]{6}$/i.test(S.core.winCor?.[tab] || '') ? S.core.winCor[tab] : ''; // v12.1: cor escolhida no ✎
   // v12.1 (pedido do dono): RECOLHER e ≡ (ordenar por urgência) moram ao lado do ORGANIZAR e da linha de escrever
-  // v12.2 (pedido do dono: "menus muito complexos"): tudo num botão só, ⋯ AÇÕES, ao lado da linha de escrever
-  const qtools = `<button class="btn sm ghost qcol" data-act="collapse-all" title="Recolhe ou abre tudo desta janela de uma vez">${allCol ? '▾ ABRIR TUDO' : '▸ RECOLHER TUDO'}</button>
+  // v12.4 (pedido do dono): volta o RECOLHER e o ≡ à vista, como na v12.1
+  const qtools = `${win?.id === R.RIT_WIN ? '' : `<button class="btn sm ${lista ? 'pri' : 'ghost'} qvista" data-act="qvista" title="${lista ? 'Voltar pros blocos' : 'Todas as tarefas desta janela numa lista só, pelo prazo, dizendo de onde cada uma vem'}">${lista ? '▦ BLOCOS' : '📋 POR PRAZO'}</button>`}<button class="btn sm ghost qcol" data-act="collapse-all" title="Recolhe ou abre tudo desta janela de uma vez">${allCol ? '▾ ABRIR' : '▸ RECOLHER'}</button>
+        <details class="qmenu"><summary class="btn sm ghost qham" title="Ordenar e o que aparece">≡${qs ? `<small class="qh-m">${qs === 'urg' ? 'URGÊNCIA' : 'DATA'}</small>` : ''}${ui.showDone || ui.showStalled ? '<small class="qh-m">👁</small>' : ''}</summary><div class="qpop">
             <small class="qpop-h">ORDENAR OS BLOCOS</small>
             <button class="btn sm ${qs === 'urg' ? 'pri' : 'ghost'}" data-act="qsort" data-v="urg" title="Atrasado, PRA HOJE, ESQUENTANDO… primeiro. Toque de novo pra voltar à sua ordem">${qs === 'urg' ? '☑' : '☐'} POR URGÊNCIA</button>
             <small class="qpop-h">MOSTRAR</small>
             <button class="btn sm ${ui.showDone ? 'pri' : 'ghost'}" data-act="toggle-done">${ui.showDone ? '☑' : '☐'} FEITAS</button>
-            <button class="btn sm ${ui.showStalled ? 'pri' : 'ghost'}" data-act="toggle-stalled" title="⬛ parados: blocos e tarefas com a cor PARADO">${ui.showStalled ? '☑' : '☐'} PARADOS</button>`;
+            <button class="btn sm ${ui.showStalled ? 'pri' : 'ghost'}" data-act="toggle-stalled" title="⬛ parados: blocos e tarefas com a cor PARADO">${ui.showStalled ? '☑' : '☐'} PARADOS</button></div></details>`;
   // v12.2 (pedido do dono): a cor da janela vai na ABA e no FUNDO DA PÁGINA (bem desbotada, tudo a mesma folha), não nos blocos
   return `<div class="quests ${wfill ? 'has-wfill' : ''}" ${wfill ? `style="--wfill:${wfill}"` : ''}><div class="board">
       ${topStrip()}
@@ -372,8 +405,13 @@ function cadNome(name, win, id = '') {
     <input class="inp" name="name" value="${esc(name)}" maxlength="40" required autofocus placeholder="nome da caderneta" aria-label="Nome da caderneta">
     <div class="actions"><button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">${id ? 'SALVAR' : 'CRIAR'}</button></div></form>`);
 }
-// v12.2: os menus ⋯ (AÇÕES da janela e do bloco) fecham ao tocar fora
-document.addEventListener('click', (e) => { for (const d of document.querySelectorAll('details.qacts[open], details.bmais[open]')) if (!d.contains(e.target)) d.open = false; }, true);
+/** v12.5: ▲▼ da caderneta = troca de lugar com o item vizinho do quadro (bloco ou caderneta), na ordem em que aparecem */
+function trocaVizinho(cid, dir) {
+  const it = document.querySelector(`.mitem[data-bid="cad:${cid}"]`), q = it?.closest('.mcols, .mural'); if (!it || !q) return;
+  const l = [...q.querySelectorAll(':scope > .mitem[data-bid], :scope > .mcol > .mitem[data-bid]')].sort((a, z) => +a.dataset.i - +z.dataset.i);
+  const i = l.indexOf(it), o = l[i + dir]; if (!o) return;
+  A.swapItems(it.dataset.bid, +it.dataset.ord, o.dataset.bid, +o.dataset.ord);
+}
 export function extendQuests(ACTIONS, FORMS, render) {
   FORMS['cad-nome'] = (f) => { const r = A.saveCaderneta({ id: f.dataset.id || null, name: f.name.value, win: f.dataset.win }); if (r?.error) { toast(esc(r.error), 'bad'); return; } closeModal(); if (r?.cad) { toggleCollapse('cadopen:' + r.cad); render(); } if (r?.msg) toast(esc(r.msg), 'good'); sfx('upgrade'); };
   FORMS['cad-bloco'] = (f) => {
@@ -397,8 +435,10 @@ export function extendQuests(ACTIONS, FORMS, render) {
       openModal(`<form data-form="cad-bloco" data-id="${c.id}" autocomplete="off"><h2>＋ bloco novo em 📒 ${esc(c.name)}</h2>
         <input class="inp" name="name" maxlength="80" required autofocus placeholder="nome do bloco" aria-label="Nome do bloco">
         <div class="actions"><button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">＋ CRIAR</button></div></form>`); },
+    qvista: () => { try { localStorage.setItem(QV, qVista() ? '' : 'lista'); } catch { /* */ } sfx('tab'); render(); },
     'rit-vista': (d) => { try { localStorage.setItem('gamify-ui:rit-vista', d.v); } catch { /* */ } render(); },
-    'cad-up': (d) => A.moveCaderneta(d.id, -1), 'cad-down': (d) => A.moveCaderneta(d.id, 1), // v12.2: ordem das cadernetas
+    'conta-mais': (d) => { A.contaAdd(d.id, 1); sfx('coin'); }, 'conta-menos': (d) => A.contaAdd(d.id, -1),
+    'cad-up': (d) => trocaVizinho(d.id, -1), 'cad-down': (d) => trocaVizinho(d.id, 1), // v12.2: ordem das cadernetas
     'cad-rename': (d) => { const c = (S.quests.cadernetas || []).find((x) => x.id === d.id); if (c) cadNome(c.name, c.win, c.id); },
     'cad-del': (d) => { const c = (S.quests.cadernetas || []).find((x) => x.id === d.id); if (!c) return; ask('💥 Explodir a caderneta?', `"${esc(c.name)}" some e os blocos dela ficam soltos na janela (nada é apagado). Dá pra desfazer no ↩.`, '💥 EXPLODIR', false).then((ok) => { if (!ok) return; const el = document.querySelector(`.caderneta[data-cad="${c.id}"]`), n = S.quests.blocks.filter((b) => b.cad === c.id && b.st !== 'done').length; explosao(el, n, () => { const r = A.explodeCaderneta(c.id); if (r?.msg) toast(esc(r.msg), 'good'); }); }); },
     explodir: (d) => { const b = R.findBlock(S, d.id); if (!b) return; const n = S.quests.tasks.filter((t) => t.block === b.id && (R.isOpen(t) || t.st === 'sent') && !(t.parent && S.quests.tasks.some((p) => p.id === t.parent && p.block === b.id && R.isOpen(p)))).length;

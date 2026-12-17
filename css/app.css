@@ -3590,27 +3590,11 @@ label.li:has(> input[type="checkbox"]:first-child) > input { width: 20px; height
 .tumba-rip { font-family: var(--f-pixel); font-size: 12px; letter-spacing: 2px; color: var(--dim); }
 .tumba > b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* ───── v12.2 (bloco APP de 17/12): REPAGINADA "CADERNO LIMPO" + MAIS CONTRASTE ─────
-   Regras do guia de estética: o "preto" do app é o AMEIXA escuro (nunca #000); menos enfeite, cores chapadas, bordas e separações mais firmes. */
-:root { --borda: #352329; --borda-2: color-mix(in srgb, #352329 55%, transparent); --ink: #2b1f1d; }
+/* ───── v12.2 (bloco APP de 17/12) ─────
+   v12.4 (pedido do dono): a repaginada "CADERNO LIMPO" saiu (pauta, fitas, blocos tortinhos e bordas de antes voltaram).
+   Fica só a cor --borda, usada pelas janelinhas pequenas. */
+:root { --borda: #352329; --borda-2: color-mix(in srgb, #352329 55%, transparent); }
 :root[data-mode="night"] { --borda: #0f0a0d; --borda-2: color-mix(in srgb, #0f0a0d 70%, transparent); }
-/* papel liso: sai a pauta do fundo e as fitas dos cartões (a fita do bloco fica: é por ela que se arrasta) */
-#main::before { display: none; }
-#main .card:not(.pnote)::before, #main .grid > .card.c12:first-child::before { display: none; }
-.group .mitem > article.block, .group .mitem:nth-child(3n+1) > article.block, .group .mitem:nth-child(3n+2) > article.block { rotate: 0deg; }
-/* bordas e separações ameixa, um pouco mais grossas */
-#main .card, .vitrine, .modal { border-color: var(--borda) !important; }
-#main .card { border-width: 2px; box-shadow: 3px 3px 0 var(--borda-2); }
-.group .mitem > article.block { box-shadow: 2px 3px 0 var(--borda-2); }
-article.block > .bh { border-bottom: 2px solid var(--borda-2); }
-article.block.collapsed > .bh { border-bottom: 0; }
-#main .card > header { border-bottom: 2px solid var(--borda-2); }
-.qbar { border-bottom: 2.5px solid var(--borda) !important; }
-#tabs { border-bottom: 3px solid var(--borda); }
-.btn { border-color: var(--borda); }
-.modal .actions { border-top: 2px solid var(--borda-2); }
-.inp { border-color: color-mix(in srgb, var(--borda) 55%, transparent); }
-#main .card > header h2, article.block .bt h3 { color: var(--ink); }
 
 /* COR DA JANELA (✎ → cor): a aba e o fundo da página na mesma cor, bem desbotada (a folha toda), os blocos continuam de papel */
 #main:has(> .quests.has-wfill) { background: color-mix(in srgb, color-mix(in srgb, var(--wfill) 55%, #9a8f8a) 16%, var(--bg)); }
@@ -3647,26 +3631,6 @@ article.block.collapsed > .bh { border-bottom: 0; }
 .dia-habs > header .hab-ontem { margin-left: auto; padding: 3px 8px; font-size: 10px; }
 .sem-hd .sem-habs { display: block; font-size: 11px; line-height: 1.1; letter-spacing: -1px; white-space: nowrap; overflow: hidden; text-overflow: clip; }
 
-/* ⋯ do bloco: só ✓ (e o 👁 quando revisado) ficam à vista */
-details.bmais { position: relative; display: inline-block; }
-details.bmais > summary { list-style: none; cursor: var(--cur-hand, pointer); font-weight: 700; }
-details.bmais > summary::-webkit-details-marker { display: none; }
-details.bmais > .bpop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; display: flex; flex-direction: column; gap: 5px; min-width: 190px; padding: 8px; background: var(--panel); border: 2px solid var(--borda); border-radius: 10px; box-shadow: 3px 4px 0 var(--borda-2); }
-details.bmais > .bpop .btn { justify-content: flex-start; white-space: nowrap; }
-/* ⋯ AÇÕES da janela (ORGANIZAR, PRA HOJE, recolher, ordenar, mostrar, arrumar) */
-.qacts .qpop { background: var(--panel) !important; border: 2px solid var(--borda) !important; box-shadow: 3px 4px 0 var(--borda-2); min-width: 210px; }
-.qacts .qpop .qpop-h { color: var(--dim); }
-.qacts > summary.urg-n .qh-m { color: var(--c-urg); font-weight: 700; }
-.todas-top .qacts > summary { white-space: nowrap; }
-
-/* botões do PRIMO: 4 grupos; tocar abre os 3 embaixo */
-.pcmd-wrap.pcmd4 { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
-.pcmd4 > details > summary { list-style: none; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 46px; justify-content: center; padding: 5px 2px; font-size: 9px; letter-spacing: 0; white-space: nowrap; overflow: hidden; }
-.pcmd4 > details > summary::-webkit-details-marker { display: none; }
-.pcmd4 > details > summary span { font-size: 16px; line-height: 1; }
-.pcmd4 > details[open] > summary { background: color-mix(in srgb, var(--c-premio) 25%, var(--panel)); }
-.pcmd-wrap.pcmd4:has(details[open]) { padding-bottom: 58px; }
-.pcmd4 > details > .pcmds { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; }
 /* ───── v12.3 LISTA ÚNICA DOS RITUAIS (janela RITUAIS e RECORRENTES) ───── */
 .rit-vista { gap: 6px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; }
 .rit-lista-g .todas-top { margin-bottom: 8px; }
@@ -3682,3 +3646,99 @@ ul.ritlista { list-style: none; margin: 0; padding: 0; display: flex; flex-direc
 .ritlista .check { flex: none; }
 .rl-mais { margin: 6px 0 0; }
 @media (max-width: 700px) { .ritlista .rl-i { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; } .ritlista .rl-i .moscas { display: none; } .ritlista .rl-q { font-size: 10px; } }
+
+/* ───── v12.4 (pedido do dono) ───── */
+/* CADERNETA mais marrom, cor de couro de verdade (era kraft clarinho) */
+.cad-capa, .todas-top .cad-novo {
+  color: #fbefdd; background: var(--tx-couro, none), linear-gradient(180deg, #a9734a, #8f5d39); background-blend-mode: multiply;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 235, 200, .16), inset 5px 0 0 rgba(60, 32, 18, .28), 0 2px 0 #6b4128, 2px 4px 0 var(--shadow, rgba(78, 52, 96, .18));
+}
+.cad-capa::before, .todas-top .cad-novo::before { border-color: rgba(251, 233, 207, .45); }
+.cad-capa .cad-nome { text-shadow: 0 1px 0 rgba(60, 32, 18, .4); }
+.cad-capa .cad-n .bad { color: #ffd2c6; }
+.cad-capa .cad-btns .icon-btn { color: #fbefdd; background: rgba(60, 32, 18, .22); }
+.cad-elastico { background: linear-gradient(90deg, #4a2f36, #6a4650 50%, #4a2f36); opacity: 1; }
+:root[data-mode="day"] .caderneta.open::after, :root:not([data-mode="night"]) .caderneta.open::after { background: var(--tx-couro, none), linear-gradient(180deg, #a9734a, #8f5d39); background-blend-mode: multiply; box-shadow: inset 0 3px 0 rgba(60, 32, 18, .3), 0 3px 0 #6b4128; }
+:root[data-mode="night"] .cad-capa, :root[data-mode="night"] .todas-top .cad-novo { color: #f0dcc4; background: var(--tx-couro, none), linear-gradient(180deg, #6e4a33, #5a3b28); background-blend-mode: multiply; box-shadow: inset 0 0 0 1.5px rgba(240, 220, 196, .14), inset 5px 0 0 rgba(0, 0, 0, .18), 0 2px 0 #2a1a12; }
+:root[data-mode="night"] .caderneta.open::after { background: linear-gradient(180deg, #6e4a33, #5a3b28); box-shadow: inset 0 3px 0 rgba(0, 0, 0, .3), 0 3px 0 #2a1a12; }
+/* janela RITUAIS em duas partes: 🔁 RITUAIS e ↩ VAI E VOLTA */
+.rl-h { margin: 6px 0 8px; font: 700 14px/1.3 var(--f-pixel, var(--f-mono)); display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.rl-h.vv { margin-top: 22px; padding-top: 12px; border-top: 2px dashed color-mix(in srgb, var(--info) 35%, transparent); }
+.rl-h small { font-weight: 500; }
+
+/* v12.5 📒 a CADERNETA mora no meio dos blocos (é um item do quadro, com fita pra arrastar) */
+.mitem.cad-item > .caderneta { margin: 0; }
+.mitem.cad-item > .fita { z-index: 3; }
+.caderneta .cad-in > .mcol { display: flex; flex-direction: column; gap: 14px; width: 100%; }
+.caderneta .cad-capa .cad-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.caderneta .cad-capa .cad-n { white-space: nowrap; }
+.caderneta .cad-capa .cad-btns { flex-shrink: 0; }
+/* toda revisada = contorno verde, igual ao bloco revisado (o 👁 da capa saiu) */
+.caderneta.cad-revisada { outline: 2.5px solid color-mix(in srgb, var(--c-ok) 60%, transparent); outline-offset: 3px; border-radius: 8px 14px 14px 8px; }
+.cad-capa .cad-rev { display: none; }
+/* v12.5 🧮 CONTAGEM no cabeçalho do bloco: − N ＋ */
+.conta-ctl { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px; margin-right: 4px; border-radius: 999px; background: color-mix(in srgb, var(--c-premio) 14%, var(--panel)); border: 1.5px solid color-mix(in srgb, var(--c-premio) 45%, transparent); flex-shrink: 0; }
+.conta-ctl b { font: 700 15px/1 var(--f-mono); min-width: 1.4em; text-align: center; }
+.conta-ctl small { font: 600 10px/1 var(--f-mono); color: var(--dim); white-space: nowrap; }
+.conta-ctl .icon-btn { width: 26px; height: 26px; min-width: 26px; padding: 0; font-weight: 700; }
+.conta-ctl .conta-mais { background: color-mix(in srgb, var(--c-premio) 30%, var(--panel)); }
+.conta-hist span { white-space: nowrap; }
+/* v12.5 (pedido do dono: "o TREM do bloco tá muito fininho, quero ver ele"): maior */
+.block > .bh .b-trem { right: 4px; bottom: 2px; }
+.block > .bh .b-trem img.b-trem-i { height: 42px; }
+.block.collapsed > .bh .b-trem img.b-trem-i { height: 36px; }
+.block > .bh:has(> .b-trem) { min-height: 58px; padding-bottom: 8px; }
+.block > .bh:has(> .b-trem) .bm { padding-right: 46px; }
+
+/* ───── v12.5 REPAGINADA (pedido do dono: "imperfeições, uma variação entre as abas, um pouquinho tortas") ───── */
+/* abas de cima: cada divisória com um jeitinho diferente (inclinação, altura e cantos à mão); a aberta fica reta, na frente */
+.tabs a { rotate: var(--tt, 0deg); translate: 0 var(--ty, 0px); border-radius: var(--tr, 12px 12px 0 0) !important; transition: rotate .2s, translate .2s; transform-origin: 50% 100%; }
+.tabs a:nth-child(1) { --tt: -1.2deg; --ty: 1px; --tr: 14px 10px 0 0; }
+.tabs a:nth-child(2) { --tt: .8deg; --ty: 3px; --tr: 10px 15px 0 0; }
+.tabs a:nth-child(3) { --tt: -.6deg; --ty: 0px; --tr: 13px 11px 0 0; }
+.tabs a:nth-child(4) { --tt: 1.3deg; --ty: 2px; --tr: 9px 14px 0 0; }
+.tabs a:nth-child(5) { --tt: -.9deg; --ty: 4px; --tr: 15px 9px 0 0; }
+.tabs a:hover { --tt: 0deg; --ty: -1px; }
+.tabs a.on { --tt: 0deg; --ty: 0px; }
+/* sub-abas e abas das janelas das MISSÕES também ganham o tortinho */
+.subtabs > *:nth-child(odd), .qbar .seg > button:nth-child(odd) { rotate: -.7deg; }
+.subtabs > *:nth-child(3n), .qbar .seg > button:nth-child(3n) { rotate: .9deg; translate: 0 1px; }
+.subtabs > .on, .qbar .seg > button.on { rotate: 0deg; translate: 0 0; }
+@media (prefers-reduced-motion: reduce) { .tabs a { transition: none; } }
+
+/* BUSCA no topo (no lugar do nível): um campo de papel, sempre à mão */
+.top .busca-top { justify-self: stretch; max-width: 560px; width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 14px; border-radius: 12px 14px 12px 15px; cursor: var(--cur-hand, pointer);
+  background: var(--panel); color: var(--dim); border: 2px dashed color-mix(in srgb, var(--edge) 75%, transparent); font: 600 13px/1.2 var(--f-mono); text-align: left; rotate: -.4deg; box-shadow: inset 0 2px 0 rgba(46, 36, 48, .06); }
+.top .busca-top:hover { border-style: solid; color: var(--ink); rotate: 0deg; }
+.top .busca-top .bt-i { font-size: 16px; }
+.top .busca-top .bt-ph { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top .busca-top kbd { font: 700 10px/1 var(--f-mono); padding: 3px 6px; border-radius: 5px; border: 1.5px solid var(--edge); background: var(--bg); color: var(--dim); }
+.wallet a.coin { text-decoration: none; color: inherit; }
+.wallet a.coin small { white-space: nowrap; }
+@media (max-width: 860px) { .top .busca-top { order: 1; max-width: none; padding: 8px 12px; } .top .busca-top kbd { display: none; } }
+
+/* NÍVEL mora na FEIRA */
+.feira-nivel { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; margin: 0 0 12px; padding: 12px 16px; border-radius: 14px 10px 16px 12px; rotate: -.3deg;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c-premio) 18%, var(--panel)), var(--panel)); border: 2px solid color-mix(in srgb, var(--c-premio) 50%, var(--edge)); box-shadow: 3px 4px 0 var(--shadow, rgba(78, 52, 96, .18)); }
+.feira-nivel .fn-lv, .feira-nivel .fn-tk { display: grid; place-items: center; min-width: 64px; padding: 6px 8px; border-radius: 12px; background: var(--bg); border: 2px solid color-mix(in srgb, var(--c-premio) 55%, transparent); }
+.feira-nivel .fn-lv small, .feira-nivel .fn-tk small { font: 700 10px/1 var(--f-mono); color: var(--dim); }
+.feira-nivel .fn-lv b { font-size: 28px; line-height: 1.1; color: var(--c-premio); }
+.feira-nivel .fn-tk b { font-size: 20px; line-height: 1.2; }
+.feira-nivel .fn-t { display: grid; gap: 6px; min-width: 0; }
+.feira-nivel .fn-t > b { font: 700 15px/1.2 var(--f-pixel, var(--f-mono)); color: var(--c-premio); }
+.feira-nivel .seg-bar > i { background: var(--c-premio); }
+@media (max-width: 560px) { .feira-nivel { grid-template-columns: auto minmax(0, 1fr); } .feira-nivel .fn-tk { display: none; } }
+/* v12.5 📋 POR PRAZO: as tarefas da janela numa lista só, em grupos pelo prazo */
+.plista { display: grid; gap: 14px; }
+.plista .pl-g { background: var(--panel); border: 1.5px solid var(--edge); border-radius: 12px 14px 12px 10px; padding: 8px 12px 10px; box-shadow: 2px 3px 0 var(--shadow, rgba(78, 52, 96, .14)); }
+.plista .pl-g > h3 { margin: 2px 0 6px; font: 700 14px/1.3 var(--f-pixel, var(--f-mono)); cursor: var(--cur-hand, pointer); display: flex; align-items: center; gap: 6px; }
+.plista .pl-g > h3 small { font-size: 12px; color: var(--dim); }
+.plista .pl-g[data-k="late"] { border-color: color-mix(in srgb, var(--c-urg) 55%, var(--edge)); border-radius: 2px; }
+.plista .pl-g[data-k="late"] > h3 { color: var(--c-urg); }
+.plista .pl-g[data-k="hoje"] { border-color: color-mix(in srgb, var(--c-urg) 35%, var(--edge)); }
+.plista .pl-g[data-k="sem7"], .plista .pl-g[data-k="amanha"] { border-color: color-mix(in srgb, var(--c-atencao) 45%, var(--edge)); }
+.plista .pl-g[data-k="wait"] { border-color: color-mix(in srgb, var(--c-espera) 45%, var(--edge)); }
+.plista .pl-g.collapsed { padding-bottom: 4px; }
+.plista li.task .txt small { display: block; font-size: 11px; color: var(--dim); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.caderneta .cad-folhas > .mcols.cad-in { display: block; columns: auto; grid-template-columns: none; }
+.caderneta .cad-folhas > .mcols.cad-in > .mcol { width: 100%; max-width: none; min-width: 0; }
