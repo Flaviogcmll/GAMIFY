@@ -4,11 +4,12 @@
 // fica na caixinha 📬 do topo, com número: você abre quando quiser. Base: PDF de gamificação (no máximo 3 perguntas,
 // "pular" sem culpa, avisos agrupados em lotes) e a aula 016 (olhar a agenda é um hábito seu, não uma cobrança do app).
 import { sugerePending, openSugere } from './sugere.js';
+import { ideiasPending, openIdeias, setePending, openSete } from './ideias.js';
 import { relatorioPending, openRelatorio } from './relatorio.js';
 import { esperaPending, openEspera, maybeEspera, esperaLista } from './espera.js';
 import { S } from './store.js';
 import * as R from './rules.js';
-import { esc, today } from './util.js';
+import { esc, today, fmtDM } from './util.js';
 import { cheioModal } from './bujo.js';
 import { openModal, closeModal, modalOpen } from './ui.js';
 import { sfx } from './audio.js';
@@ -37,6 +38,8 @@ export function inboxItems() {
   else for (const [k, ic, t, d] of reviewInbox()) add(k, ic, t, d, () => window.__review?.(k));
   if (R.migraPending(S)) add('migra', '🗓', 'Migração do mês', `${R.migraBujo(S).n} pra decidir: ainda vale?`, () => window.__migra?.()); // v10.16 bullet journal
   if (esperaPending()) add('espera', '⏳', 'Aguardando há 1 mês', `${esperaLista().length} pra decidir: continua ou ganha prazo?`, openEspera);
+  { const n = ideiasPending(); if (n) add('ideias', '💡', 'Organizar as ideias', `${n} na caixa de entrada: virar tarefa ou apagar`, () => openIdeias(false)); } // v12.2
+  { const x = setePending(); if (x) add('sete', '📅', 'Dia com mais de 7', `${fmtDM(x.d)}: ${x.list.length} coisas, escolha as 7`, () => openSete(x)); } // v12.2
   if (planPending()) add('plan', '🌙', 'Planejar amanhã', 'dar hora pro que importa', openPlanTomorrow);
   if (relatorioPending()) add('relat', '📊', 'Relatório da semana', 'suas melhores horas e o que ajustar (1 toque)', openRelatorio); // v11.5
   if (revisaoPending()) add('revisao', '🧭', 'Revisão da semana', 'domingo: 10 minutinhos', openRevisaoHoje);

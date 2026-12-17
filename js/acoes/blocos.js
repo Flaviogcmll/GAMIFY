@@ -311,6 +311,12 @@ export function saveCaderneta({ id, name, win }) {
     const n = { id: uid('c'), name, win }; l.push(n); return { msg: `📒 Caderneta "${name}" criada: arraste os blocos pela fita até a capa dela.`, cad: n.id };
   }, { label: 'caderneta' });
 }
+/** v12.2 (pedido do dono: "mudar a ordem das cadernetas, às vezes quero uma em cima"): sobe (-1) ou desce (+1) entre as da mesma janela */
+export function moveCaderneta(id, dir) {
+  const l = S.quests.cadernetas || [], c = l.find((x) => x.id === id); if (!c) return;
+  const irmas = l.filter((x) => x.win === c.win), i = irmas.indexOf(c), o = irmas[i + dir]; if (!o) return;
+  return commit(['quests'], () => { const a = l.indexOf(c), b = l.indexOf(o); [l[a], l[b]] = [l[b], l[a]]; return { msg: null }; }, { label: 'ordem da caderneta' });
+}
 export function delCaderneta(id) {
   return commit(['quests'], () => {
     S.quests.cadernetas = (S.quests.cadernetas || []).filter((c) => c.id !== id);

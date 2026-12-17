@@ -11,7 +11,8 @@ function ensure() {
   if (!AC) return null;
   ctx = new AC();
   master = ctx.createDynamicsCompressor();
-  master.connect(ctx.destination);
+  // v12.2 (pedido do dono: "barulho alto que parece caixa de som, UUUHHMMM"): corta todo grave do app (abaixo de ~160 Hz)
+  try { const hp = ctx.createBiquadFilter(), hp2 = ctx.createBiquadFilter(); hp.type = hp2.type = 'highpass'; hp.frequency.value = hp2.frequency.value = 160; hp.Q.value = hp2.Q.value = 0.7; master.connect(hp).connect(hp2).connect(ctx.destination); } catch { master.connect(ctx.destination); }
   for (const k of ['sfx', 'music', 'fire']) { bus[k] = ctx.createGain(); bus[k].connect(master); }
   // v10.24 (pedido do dono: "sons menos secos"): os efeitos passam por um filtro macio que tira o chiado agudo
   try { bus.sfx.disconnect(); const soft = ctx.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 3400; soft.Q.value = 0.5; bus.sfx.connect(soft).connect(master); } catch { /* fica sem o filtro */ }
@@ -89,7 +90,7 @@ const SFX = {
   drop: (t) => { tone(mtof(67), t, 0.08, { type: 'triangle', vol: 0.12 }); noise(t, 0.05, { freq: 600, vol: 0.12 }); },
   scroll: (t) => noise(t, 0.02, { freq: 2600 + Math.random() * 800, vol: 0.025 }),
   pop: (t) => tone(mtof(84 + ((Math.random() * 5) | 0)), t, 0.05, { type: 'sine', vol: 0.06 }),
-  stamp: (t) => { tone(90, t, 0.18, { type: 'sine', slide: 0.5, vol: 0.4 }); noise(t, 0.08, { freq: 900, vol: 0.2 }); },
+  stamp: (t) => { tone(240, t, 0.12, { type: 'triangle', slide: 0.6, vol: 0.12 }); noise(t, 0.08, { freq: 900, vol: 0.2 }); },
   bell: (t) => { tone(880, t, 1.4, { type: 'sine', vol: 0.2 }); tone(1320, t, 1, { type: 'sine', vol: 0.08 }); },
   // v4: sound design de tudo
   click: (t) => noise(t, 0.014, { freq: 5200, vol: 0.05 }),
@@ -182,7 +183,7 @@ function scheduleStep(t, s) {
   if (s === 10) tone(mtof(root + 12), t + sw, beat * 2, { type: 'sine', vol: 0.14, out: 'music', attack: 0.01 });
   if (s === 14) tone(mtof(root + (odd ? 5 : 10)), t + sw, beat * 1.4, { type: 'sine', vol: 0.12, out: 'music', attack: 0.01 });
   const kit = THEME.kit ?? 1;
-  if (kit && (s === 0 || s === 6 || (s === 10 && odd) || (kit > 1 && (s === 8 || (s === 3 && odd))))) tone(110, t, 0.2, { type: 'sine', slide: 0.4, vol: 0.34, out: 'music', attack: 0.003 });
+  if (kit && (s === 0 || s === 6 || (s === 10 && odd) || (kit > 1 && (s === 8 || (s === 3 && odd))))) tone(170, t, 0.12, { type: 'sine', slide: 0.6, vol: 0.16, out: 'music', attack: 0.003 });
   if (!kit && (s === 4 || s === 12)) noise(t + sw, 0.18, { freq: 2600, vol: 0.03, out: 'music', q: 0.5 }); // vassourinha
   if (kit && (s === 4 || s === 12)) { noise(t, 0.12, { freq: 1800, vol: 0.09, out: 'music', q: 0.8 }); tone(190, t, 0.06, { type: 'triangle', vol: 0.05, out: 'music', slide: 0.5 }); }
   if (s === 15 && Math.random() < 0.4) noise(t, 0.05, { freq: 1800, vol: 0.04, out: 'music' });
@@ -250,7 +251,7 @@ export const ambienceOn = () => running;
 /** v8.9 (pedido do dono): 🔇 desliga TODO som do app (efeitos, música, Praga); 🔊 volta como estava */
 export function toggleMute() {
   if (prefs.mute) { prefs.mute = false; prefs.sfx = prefs.sfxPrev ?? 0.6; }
-  else { prefs.mute = true; prefs.sfxPrev = prefs.sfx || 0.6; prefs.sfx = 0; if (running) stopAmbience(); pragaDrone(0); }
+  else { prefs.mute = true; prefs.sfxPrev = prefs.sfx || 0.6; prefs.sfx = 0; if (running) stopAmbience(); }
   savePrefs(); applyVolumes(); return prefs.mute;
 }
 // v8.3 (pedido do dono): sair do app no celular sem fechar a aba deixava a música tocando. Aba escondida = som pausado; voltou = continua.
@@ -287,7 +288,7 @@ export function blip(ch, base = 240, vol = 0.07) {
 const FILES = {};
 const fileBuf = (n) => (FILES[n] ||= fetch(new URL(`assets/sons/${n}.mp3`, document.baseURI).href).then((r) => (r.ok ? r.arrayBuffer() : null)).then((a) => (a ? ctx.decodeAudioData(a) : null)).catch(() => null));
 let heard = false; // o navegador só deixa tocar som depois do 1º toque/clique
-document.addEventListener('pointerdown', () => { heard = true; if (pendingDrone != null) { const l = pendingDrone; pendingDrone = null; pragaDrone(l); } }, { capture: true });
+document.addEventListener('pointerdown', () => { heard = true; }, { capture: true });
 export async function playFile(n, { vol = 1, rate = 1, dur = 0, delay = 0 } = {}) {
   if (prefs.sfx <= 0 || !heard) return;
   try {
@@ -299,21 +300,8 @@ export async function playFile(n, { vol = 1, rate = 1, dur = 0, delay = 0 } = {}
     s.connect(g).connect(bus.sfx); s.start(t); if (dur) s.stop(t + dur + 0.02);
   } catch { /* sem som */ }
 }
-let drone = null, pendingDrone = null;
 /** ronco de fundo da Praga: 0 desliga · 1 baixinho (TREM TRAPAIADO) · 2 forte e mais grave (LAMBEHOMI) */
-export async function pragaDrone(level) {
-  if (!heard) { pendingDrone = level; return; }
-  if (!level || prefs.sfx <= 0) { if (drone) { const d = drone; drone = null; try { d.g.gain.setTargetAtTime(0, ctx.currentTime, 0.5); setTimeout(() => { try { d.s.stop(); } catch { /* */ } }, 2500); } catch { /* */ } } return; }
-  try {
-    if (!ensure()) return; if (ctx.state === 'suspended') ctx.resume();
-    const vol = level >= 2 ? 0.5 : 0.22, rate = level >= 2 ? 0.82 : 1;
-    if (drone) { drone.g.gain.setTargetAtTime(vol, ctx.currentTime, 0.8); drone.s.playbackRate.setTargetAtTime(rate, ctx.currentTime, 1.5); return; }
-    const b = await fileBuf('praga-drone'); if (!b || drone) return;
-    const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.loop = true; s.playbackRate.value = rate; g.gain.value = 0;
-    s.connect(g).connect(bus.sfx); s.start(); g.gain.setTargetAtTime(vol, ctx.currentTime, 1.5);
-    drone = { s, g };
-  } catch { /* sem som */ }
-}
+export async function pragaDrone() { /* v12.2: o ronco da Praga saiu (pedido do dono) */ }
 /** v7.7: UIVO do LAMBEHOMI, gerado no aparelho (sem arquivo): sobe, segura tremendo e cai, com um eco longe */
 export function uivo(vol = 1) {
   if (!heard || prefs.sfx <= 0) return;

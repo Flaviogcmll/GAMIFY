@@ -634,6 +634,22 @@ export function pushTomorrow(ids, { respiro = false } = {}) {
     return { feedback: { msg: respiro ? `🌬 DIA DE RESPIRO: ${list.length} coisa(s) foram pra AMANHÃ, sem custo. Hoje é só o que importa.` : `🌿 ${list.length} coisa(s) foram pra AMANHÃ, sem custo.` } };
   });
 }
+/** v12.2 LIMITE DE 7 POR DIA: o que você não escolheu sai do dia `d` e vai pro próximo dia com vaga (menos de 7), sem custo nem mosca.
+ *  Atrasada não sai (ela usa o adiar normal). Quem está no dia só por "aparece no MEU DIA em" perde só esse dia. */
+export function seteMove(d, ids) {
+  const td = today(), list = ids.map(T).filter((t) => t && R.isOpen(t) && !(t.due && t.due < td));
+  if (!list.length) return;
+  return commit(['quests'], () => {
+    const extra = {}, vaga = (x) => R.cargaDia(S, x, td).length + (extra[x] || 0) < R.SETE;
+    for (const t of list) {
+      let x = addDays(d, 1); for (let i = 0; i < 90 && !vaga(x); i++) x = addDays(x, 1);
+      if ((t.dias || []).includes(d) && t.due !== d && !(d === td && t.due && t.due <= td)) { t.dias = t.dias.filter((y) => y !== d); if (!t.dias.length) delete t.dias; continue; }
+      const old = t.due; t.due = x; t.dueSet = td; followDue(t, old); extra[x] = (extra[x] || 0) + 1;
+      if ((t.dias || []).includes(d)) { t.dias = t.dias.filter((y) => y !== d); if (!t.dias.length) delete t.dias; }
+    }
+    return { feedback: { msg: `📅 ${list.length} coisa(s) foram pro próximo dia com vaga, sem custo.` } };
+  }, { label: 'escolher as 7' });
+}
 /** G) pato de borracha: o que eu tentei, o que funcionou, o que não funcionou (fica na tarefa) */
 export function saveDuck(taskId, note) {
   const t = taskId && T(taskId), n = { date: today(), tried: String(note.tried || '').slice(0, 400), ok: String(note.ok || '').slice(0, 400), nok: String(note.nok || '').slice(0, 400) };

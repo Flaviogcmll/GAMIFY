@@ -17,12 +17,12 @@ import { sfx } from './audio.js';
 const clean = (t) => String(t || '').replace(/\s*\(\d+\s*XP\)/i, '').trim();
 
 // ───────────── Q1: ANOTAR RÁPIDO ─────────────
-export function quickAdd(text = '', where = '', tipo = 'task') {
+export function quickAdd(text = '', where = '', tipo = 'task', ideia = '') { // v12.2: ideia = id da 💡 CAIXA DE ENTRADA (some ao virar tarefa/bloco)
   if (modalOpen()) return;
   const td = today();
   // v9.5 (pedido do dono): a COR sai do prazo sozinha, então o anotar rápido pergunta o DIA e ONDE a tarefa mora (janela/bloco)
   openModal(`<form data-form="quick" autocomplete="off">${quem('brasinha', Math.max(0, Math.min(4, S.core.brasinha?.stage ?? 0)) + 1, 'Piu! Escreve com a minha pena: nada fica sem casa.')}<h2>✎ anotar rápido <button type="button" class="btn sm ghost" data-act="listas" style="float:right" title="Várias coisas de uma vez, tipo lista de mercado">📝 LISTA RÁPIDA</button></h2>
-    <input class="inp" name="text" placeholder="o que veio na cabeça?" aria-label="Tarefa" autofocus data-kbd maxlength="200" value="${esc(text)}">
+    <input class="inp" name="text" placeholder="o que veio na cabeça?" aria-label="Tarefa" autofocus data-kbd maxlength="200" value="${esc(text)}">${ideia ? `<input type="hidden" name="ideia" value="${esc(ideia)}">` : ''}
     <label class="lbl">É</label><div class="row seg qtipo">${[['task', '✎ UMA TAREFA'], ['block', '📦 UM BLOCO NOVO']].map(([v, n], i) => `<label class="btn sm ghost"><input type="radio" name="tipo" value="${v}" ${v === tipo ? 'checked' : ''}> ${n}</label>`).join('')}</div>
     <label class="lbl">Dia <span class="meta">· a cor vem do dia</span></label><div class="row seg qwhen">${[[td, 'HOJE'], [addDays(td, 1), 'AMANHÃ'], ['outro', 'OUTRO'], ['', 'SEM PRAZO'], ['plano', '🌱 PLANO']].map(([d, n], i) => `<label class="btn sm ghost"><input type="radio" name="due" value="${d}" ${i ? '' : 'checked'}> ${n}</label>`).join('')}<input class="inp" type="date" name="dia" aria-label="Outro dia" style="width:auto"></div>${folgaBox(td)}
     <label class="lbl">Onde mora</label><select class="inp" name="dest" aria-label="Janela e bloco">${destOptions(where || (() => { try { return localStorage.getItem('gamify-ui:qdest'); } catch { return null; } })() || 'new:bd')}</select>
@@ -124,6 +124,7 @@ export function extendBujo(ACTIONS, FORMS) {
       const marks = { ...strip.mk }; for (const k of ['star', 'quick', 'home', 'money']) if (f['mk-' + k]?.checked) marks[k] = true;
       const prio = !!f['mk-prio']?.checked;
       if (!text) return;
+      if (f.ideia?.value) A.delIdeia(f.ideia.value, true); // v12.2: a 💡 ideia virou tarefa/bloco
       let due = f.querySelector('[name=due]:checked')?.value || null;
       const plano = due === 'plano'; if (plano) due = null; // v10.16 🌱 PLANO: meta futura, sem dia e sem cobrança (o mês se escolhe no ANO/MÊS da AGENDA)
       if (!plano && (due === 'outro' || f.dia.value)) due = f.dia.value || null; // digitou uma data: ela vale

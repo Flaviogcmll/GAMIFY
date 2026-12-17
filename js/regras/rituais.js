@@ -61,8 +61,8 @@ export function ritualStatus(r, td = today()) {
   if (plan && left > 0) return { next, left, plan, label: `📅 ${when}`, tone: 'good' };
   return { next, left, plan, label: when, tone: left <= 1 ? 'warn' : left <= 2 ? 'warn' : 'good' };
 }
-/** v9.9 (pedido do dono): o selo 👁 REVISADO vale 2 dias (era 24 h) */
-export const REV_MS = 2 * 864e5;
+/** v12.2 (pedido do dono): o selo 👁 REVISADO vale 7 dias (era 2) */
+export const REV_MS = 7 * 864e5;
 export const reviewed = (b, now = Date.now()) => !!b?.rev && now - b.rev < REV_MS;
 /** lista do QUESTS marcada como revisada nos últimos 2 dias (core.rev = { hoje: hora, amanha: hora… }) */
 export const listReviewed = (s, k, now = Date.now()) => reviewed({ rev: s.core?.rev?.[k] }, now);

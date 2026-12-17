@@ -3522,7 +3522,10 @@ li.task { font-size: calc(14.5px * var(--fs)); }
 .qbar .seg button.ritab { color: var(--c-espera) !important; }
 .qbar .seg button.ritab.on { box-shadow: inset 0 3px 0 var(--c-espera) !important; }
 .block[data-color="rit"] { --bc: var(--c-espera); }
-article.block.espelho { border-style: dashed !important; opacity: .95; }
+article.block.espelho { border-style: dashed !important; }
+/* v12.2 (pedido do dono): os ESPELHOS têm cara transparente (são reflexo, não o bloco de verdade) */
+article.block.espelho, article.block.espelho .bh, article.block.espelho .bbody { background: color-mix(in srgb, var(--panel) 35%, transparent) !important; box-shadow: none !important; }
+article.block.espelho .bt h3, article.block.espelho .task { opacity: .82; }
 .espelhos { margin-top: 18px; }
 .espelhos > .esp-h { font-family: var(--f-pixel); color: var(--c-espera); margin: 0 0 4px; }
 .chip.cyc.cobra { border-style: solid; font-weight: 700; }
@@ -3547,13 +3550,6 @@ article.block.espelho { border-style: dashed !important; opacity: .95; }
 .win-cor .wc-sw.on { outline: 3px solid var(--ink); outline-offset: 2px; }
 .win-cor .wc-any { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; cursor: var(--cur-hand, pointer); }
 .win-cor .wc-any input[type=color] { width: 34px; height: 30px; border: 0; padding: 0; background: none; cursor: var(--cur-hand, pointer); }
-/* 🎤 ditar por voz (só aparece se o navegador sabe ouvir) */
-button.mic { flex: none; width: 34px; height: 34px; margin-left: 4px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--ink) 22%, transparent); background: var(--panel); font-size: 15px; line-height: 1; cursor: var(--cur-hand, pointer); vertical-align: middle; }
-button.mic.on { background: color-mix(in srgb, var(--c-urg) 25%, var(--panel)); border-color: var(--c-urg); animation: mic-pulsa 1s ease-in-out infinite; }
-@keyframes mic-pulsa { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--c-urg) 25%, transparent); } }
-form.addline.tem-mic { display: flex; align-items: center; }
-form.addline.tem-mic > .inp { flex: 1; min-width: 0; }
-@media (prefers-reduced-motion: reduce) { button.mic.on { animation: none; } }
 /* v12.1: bloco arrastado no mural em cima do corpo de outro = vai virar subtarefa dele */
 article.block.merge-over { outline: 3px dashed var(--c-acao); outline-offset: 3px; }
 /* v12.1 FEIRA enxuta: saldo que vira na segunda, busca, 3 botões, opções a mais no ⋯ */
@@ -3593,5 +3589,81 @@ label.li:has(> input[type="checkbox"]:first-child) > input { width: 20px; height
 .tumba { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; padding: 22px 10px 10px; border-radius: 60px 60px 8px 8px; background: linear-gradient(180deg, color-mix(in srgb, var(--c-neutro) 30%, var(--panel)), color-mix(in srgb, var(--c-neutro) 18%, var(--panel))); border: 2px solid color-mix(in srgb, var(--ink) 30%, transparent); box-shadow: 0 6px 0 -2px color-mix(in srgb, var(--c-ok) 35%, transparent); min-width: 0; }
 .tumba-rip { font-family: var(--f-pixel); font-size: 12px; letter-spacing: 2px; color: var(--dim); }
 .tumba > b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.block.collapsed .addline.shut-add.tem-mic { display: flex; gap: 6px; }
-.block.collapsed .addline.shut-add.tem-mic button.mic { width: 28px; height: 28px; flex: none; }
+
+/* ───── v12.2 (bloco APP de 17/12): REPAGINADA "CADERNO LIMPO" + MAIS CONTRASTE ─────
+   Regras do guia de estética: o "preto" do app é o AMEIXA escuro (nunca #000); menos enfeite, cores chapadas, bordas e separações mais firmes. */
+:root { --borda: #352329; --borda-2: color-mix(in srgb, #352329 55%, transparent); --ink: #2b1f1d; }
+:root[data-mode="night"] { --borda: #0f0a0d; --borda-2: color-mix(in srgb, #0f0a0d 70%, transparent); }
+/* papel liso: sai a pauta do fundo e as fitas dos cartões (a fita do bloco fica: é por ela que se arrasta) */
+#main::before { display: none; }
+#main .card:not(.pnote)::before, #main .grid > .card.c12:first-child::before { display: none; }
+.group .mitem > article.block, .group .mitem:nth-child(3n+1) > article.block, .group .mitem:nth-child(3n+2) > article.block { rotate: 0deg; }
+/* bordas e separações ameixa, um pouco mais grossas */
+#main .card, .vitrine, .modal { border-color: var(--borda) !important; }
+#main .card { border-width: 2px; box-shadow: 3px 3px 0 var(--borda-2); }
+.group .mitem > article.block { box-shadow: 2px 3px 0 var(--borda-2); }
+article.block > .bh { border-bottom: 2px solid var(--borda-2); }
+article.block.collapsed > .bh { border-bottom: 0; }
+#main .card > header { border-bottom: 2px solid var(--borda-2); }
+.qbar { border-bottom: 2.5px solid var(--borda) !important; }
+#tabs { border-bottom: 3px solid var(--borda); }
+.btn { border-color: var(--borda); }
+.modal .actions { border-top: 2px solid var(--borda-2); }
+.inp { border-color: color-mix(in srgb, var(--borda) 55%, transparent); }
+#main .card > header h2, article.block .bt h3 { color: var(--ink); }
+
+/* COR DA JANELA (✎ → cor): a aba e o fundo da página na mesma cor, bem desbotada (a folha toda), os blocos continuam de papel */
+#main:has(> .quests.has-wfill) { background: color-mix(in srgb, color-mix(in srgb, var(--wfill) 55%, #9a8f8a) 16%, var(--bg)); }
+:root[data-mode="night"] #main:has(> .quests.has-wfill) { background: color-mix(in srgb, color-mix(in srgb, var(--wfill) 55%, #6f6466) 16%, var(--bg)); }
+.qbar .seg button[style*="--wfill"] { background: color-mix(in srgb, color-mix(in srgb, var(--wfill) 55%, #9a8f8a) 30%, var(--panel)) !important; }
+.quests.has-wfill .qbar .seg button.on { background: color-mix(in srgb, color-mix(in srgb, var(--wfill) 55%, #9a8f8a) 16%, var(--bg)) !important; }
+
+/* aba com tudo revisado = circulada de verde (o REVISADO vale 7 dias) */
+.qbar .seg button.allrev { outline: 2.5px solid var(--c-ok); outline-offset: -4px; border-radius: 999px 999px 8px 8px; }
+.qbar .seg button.allrev::before { content: '👁 '; }
+/* caderneta toda revisada: o 👁 verde na capa */
+.cad-capa .cad-rev { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--c-ok); background: color-mix(in srgb, var(--c-ok) 22%, transparent); font-size: 13px; }
+/* fim da caderneta: uma faixa de couro (como a capa), fechando as folhas */
+.caderneta.open::after { content: ''; display: block; height: 20px; margin: -2px 6px 0 14px; border-radius: 0 0 12px 12px; background: var(--tx-couro, none), linear-gradient(180deg, #8a5a3a, #6b4028); background-blend-mode: multiply; box-shadow: inset 0 3px 0 rgba(46, 26, 16, .35), 0 3px 0 #3d2416; }
+:root[data-mode="day"] .caderneta.open::after, :root:not([data-mode="night"]) .caderneta.open::after { background: linear-gradient(180deg, #d9bf98, #c9a77c); box-shadow: inset 0 3px 0 rgba(150, 110, 70, .3), 0 3px 0 rgba(150, 110, 70, .4); }
+:root[data-mode="night"] .caderneta.open::after { background: linear-gradient(180deg, #4a3a38, #3a2d2c); box-shadow: inset 0 3px 0 rgba(0, 0, 0, .3), 0 3px 0 #1f1718; }
+.caderneta.open .cad-folhas { border-radius: 0; }
+
+/* 🔁 RITUAL na linha: a frequência ("semanal", "SEG/QUA", "dia 5") e um azul mais fraco (era chamativo) */
+.chip.cyc { background: transparent; border-color: color-mix(in srgb, var(--info) 30%, transparent); color: color-mix(in srgb, var(--info) 70%, var(--dim)); font-weight: 600; }
+.task.sent { background: color-mix(in srgb, var(--info-soft) 45%, transparent); }
+
+/* MISSÕES DA SEMANA e BOSS DA SEMANA: em cima das abas das janelas, sempre abertos */
+.quests .board > .topstrip { margin: 0 0 14px; }
+
+/* 💡 caixa de entrada (topo) */
+.wallet .ideia-b { min-width: 0; padding: 5px 9px; display: inline-flex; align-items: center; gap: 4px; font-size: 16px; cursor: var(--cur-hand, pointer); }
+.wallet .ideia-b small { font: 700 11px/1 var(--f-mono); color: var(--c-premio); }
+.ideias-l .ideia-i { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.sete-n.bad b { color: var(--c-urg); }
+
+/* 🌱 hábitos no MEU DIA (◄ ONTEM) e os feitos na SEMANA */
+.dia-habs > header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dia-habs > header .hab-ontem { margin-left: auto; padding: 3px 8px; font-size: 10px; }
+.sem-hd .sem-habs { display: block; font-size: 11px; line-height: 1.1; letter-spacing: -1px; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+
+/* ⋯ do bloco: só ✓ (e o 👁 quando revisado) ficam à vista */
+details.bmais { position: relative; display: inline-block; }
+details.bmais > summary { list-style: none; cursor: var(--cur-hand, pointer); font-weight: 700; }
+details.bmais > summary::-webkit-details-marker { display: none; }
+details.bmais > .bpop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; display: flex; flex-direction: column; gap: 5px; min-width: 190px; padding: 8px; background: var(--panel); border: 2px solid var(--borda); border-radius: 10px; box-shadow: 3px 4px 0 var(--borda-2); }
+details.bmais > .bpop .btn { justify-content: flex-start; white-space: nowrap; }
+/* ⋯ AÇÕES da janela (ORGANIZAR, PRA HOJE, recolher, ordenar, mostrar, arrumar) */
+.qacts .qpop { background: var(--panel) !important; border: 2px solid var(--borda) !important; box-shadow: 3px 4px 0 var(--borda-2); min-width: 210px; }
+.qacts .qpop .qpop-h { color: var(--dim); }
+.qacts > summary.urg-n .qh-m { color: var(--c-urg); font-weight: 700; }
+.todas-top .qacts > summary { white-space: nowrap; }
+
+/* botões do PRIMO: 4 grupos; tocar abre os 3 embaixo */
+.pcmd-wrap.pcmd4 { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.pcmd4 > details > summary { list-style: none; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 46px; justify-content: center; padding: 5px 2px; font-size: 9px; letter-spacing: 0; white-space: nowrap; overflow: hidden; }
+.pcmd4 > details > summary::-webkit-details-marker { display: none; }
+.pcmd4 > details > summary span { font-size: 16px; line-height: 1; }
+.pcmd4 > details[open] > summary { background: color-mix(in srgb, var(--c-premio) 25%, var(--panel)); }
+.pcmd-wrap.pcmd4:has(details[open]) { padding-bottom: 58px; }
+.pcmd4 > details > .pcmds { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; }
