@@ -174,7 +174,7 @@ function cadHtml(c, active, cardOf) {
   return `<section class="caderneta ${open ? 'open' : ''} ${rev ? 'cad-revisada' : ''}" data-cad="${c.id}" ${rev ? 'title="Todos os blocos desta caderneta foram revisados (vale 7 dias)"' : ''}>
       <header class="cad-capa" data-cad-drop="${c.id}" data-act="collapse" data-k="cadopen:${c.id}" title="Toque pra ${open ? 'fechar' : 'abrir'} a caderneta · arraste um bloco pela fita até aqui pra guardar">
         <span class="cad-elastico" aria-hidden="true"></span><span class="chev">${open ? '▾' : '▸'}</span><b class="cad-nome" data-full="${esc(c.name)}">${esc(c.name)}</b><small class="cad-n">${bs.length} bloco${bs.length === 1 ? '' : 's'}${urg ? ` · <span class="bad">${urg} pra hoje</span>` : ''}</small>
-        <span class="cad-btns"><button type="button" class="icon-btn" data-act="cad-up" data-id="${c.id}" title="Subir (troca com o de cima)" aria-label="Subir caderneta">▲</button><button type="button" class="icon-btn" data-act="cad-down" data-id="${c.id}" title="Descer (troca com o de baixo)" aria-label="Descer caderneta">▼</button><button type="button" class="icon-btn" data-act="cad-rename" data-id="${c.id}" title="Renomear" aria-label="Renomear caderneta">✎</button><button type="button" class="icon-btn cad-mais" data-act="cad-bloco" data-id="${c.id}" title="Bloco novo já dentro desta caderneta" aria-label="Novo bloco na caderneta">＋</button><button type="button" class="icon-btn" data-act="cad-del" data-id="${c.id}" title="Explodir a caderneta: os blocos ficam soltos na janela" aria-label="Explodir caderneta">💥</button></span></header>
+        <span class="cad-btns"><button type="button" class="icon-btn" data-act="cad-rename" data-id="${c.id}" title="Renomear" aria-label="Renomear caderneta">✎</button><button type="button" class="icon-btn cad-mais" data-act="cad-bloco" data-id="${c.id}" title="Bloco novo já dentro desta caderneta" aria-label="Novo bloco na caderneta">＋</button><button type="button" class="icon-btn" data-act="cad-del" data-id="${c.id}" title="Explodir a caderneta: os blocos ficam soltos na janela" aria-label="Explodir caderneta">💥</button></span></header>
       ${open ? `<div class="cad-folhas">${bs.length ? `<div class="mcols cad-in"><div class="mcol" data-col="0">${bs.map((b, i) => `<div class="mitem" style="order:${i}" data-bid="${b.id}">${fita(b)}${cardOf(b)}</div>`).join('')}</div></div>` : '<div class="empty">caderneta vazia: arraste um bloco pela fita até a capa.</div>'}</div>` : ''}</section>`;
 }
 /** junta blocos soltos e cadernetas num quadro só, na ordem guardada (caderneta sem ordem ainda = em cima, como era) */
@@ -249,6 +249,19 @@ export function sidePanel(ui) {
 
 /** janelas do QUESTS: LISTAS é a janela mãe; depois as fixas e, por fim, as que você criou (chave "w:<id>") */
 const RITK = 'w:' + R.RIT_WIN;
+// v12.6 (pedido do dono: "só de ver a cor eu já sei onde estou"): toda janela tem uma cor própria, bem desbotada, na aba e no fundo da página.
+// A escolhida no ✎ vale; sem escolha, a de fábrica (as das abas) ou uma da roda pelas janelas criadas; 'none' = sem cor.
+const WT_FAB = { bd: '#3f9e94', tr: '#c07a3e', cap: '#a8577f', gs: '#7f9a4a', boss: '#c0504a', [RITK]: '#8d7fae' };
+const WT_RODA = ['#4a6e8f', '#c4687e', '#8a6abf', '#c9a23c', '#5f9a72', '#8a6a4a', '#3f8fae'];
+export function winTint(k) {
+  const v = S.core.winCor?.[k] ?? S.core.winCor?.['g:' + k];
+  if (v === 'none') return '';
+  if (/^#[0-9a-f]{6}$/i.test(v || '')) return v;
+  if (WT_FAB[k]) return WT_FAB[k];
+  if (!k.startsWith('w:')) return '';
+  const i = R.windows(S).filter((w) => !w.rit).findIndex((w) => 'w:' + w.id === k);
+  return i < 0 ? '' : WT_RODA[i % WT_RODA.length];
+}
 const qtAll = () => { const rw = R.ritWin(S); return [['boss', R.TAB_NAMES.boss], ...(rw ? [[RITK, rw.name]] : []), ...R.liveGroups(S).map((g) => [g, R.GROUPS[g].short]), ...R.windows(S).filter((w) => w.id !== R.RIT_WIN).map((w) => ['w:' + w.id, w.name])]; }; // v12: RITUAIS logo depois dos BOSSES
 /** v12 🪞 ESPELHOS (pedido do dono: "o vai e volta continua onde está e ganha um espelho dele na RITUAIS, com um título dizendo de onde vem"):
  *  os 🔁 que moram fora da janela RITUAIS aparecem aqui, agrupados pelo bloco de origem. Tocar no título vai até o lugar de verdade. */
@@ -344,7 +357,7 @@ export function viewQuests(ui) {
     : tab === 'boss' ? bossPanel(ui)
     : win?.id === R.RIT_WIN ? ritVista(ui, win)
     : group(win ? win.base : tab, ui, win).replace('class="group ', 'class="group wide ');
-  const wfill = /^#[0-9a-f]{6}$/i.test(S.core.winCor?.[tab] || '') ? S.core.winCor[tab] : ''; // v12.1: cor escolhida no ✎
+  const wfill = winTint(tab); // v12.1: cor escolhida no ✎ · v12.6: ou a de fábrica
   // v12.1 (pedido do dono): RECOLHER e ≡ (ordenar por urgência) moram ao lado do ORGANIZAR e da linha de escrever
   // v12.4 (pedido do dono): volta o RECOLHER e o ≡ à vista, como na v12.1
   const qtools = `${win?.id === R.RIT_WIN ? '' : `<button class="btn sm ${lista ? 'pri' : 'ghost'} qvista" data-act="qvista" title="${lista ? 'Voltar pros blocos' : 'Todas as tarefas desta janela numa lista só, pelo prazo, dizendo de onde cada uma vem'}">${lista ? '▦ BLOCOS' : '📋 POR PRAZO'}</button>`}<button class="btn sm ghost qcol" data-act="collapse-all" title="Recolhe ou abre tudo desta janela de uma vez">${allCol ? '▾ ABRIR' : '▸ RECOLHER'}</button>
@@ -357,7 +370,7 @@ export function viewQuests(ui) {
   // v12.2 (pedido do dono): a cor da janela vai na ABA e no FUNDO DA PÁGINA (bem desbotada, tudo a mesma folha), não nos blocos
   return `<div class="quests ${wfill ? 'has-wfill' : ''}" ${wfill ? `style="--wfill:${wfill}"` : ''}><div class="board">
       ${topStrip()}
-      <div class="band qbar"><div class="seg">${QTABS.map(([k, t]) => `<button class="${tab === k ? 'on' : ''} ${k === 'listas' ? 'mae' : 'filha'} ${k === RITK ? 'ritab' : ''} ${R.tabReviewed(S, k) ? 'allrev' : ''}" data-act="qtab" data-tab="${k}" ${/^#[0-9a-f]{6}$/i.test(S.core.winCor?.[k] || '') ? `style="--wfill:${S.core.winCor[k]}"` : ''} ${k === 'listas' ? 'title="Janela mãe: tudo passa por aqui"' : 'draggable="true" title="arraste pra mudar a ordem"'}>${k === 'listas' ? '◆ ' : ''}${esc(t)}${n[k] != null ? ` · <b class="num">${n[k]}</b>` : ''}</button>`).join('')}<button class="qadd" data-act="win-new" title="Criar uma janela nova">＋</button></div>
+      <div class="band qbar"><div class="seg">${QTABS.map(([k, t]) => `<button class="${tab === k ? 'on' : ''} ${k === 'listas' ? 'mae' : 'filha'} ${k === RITK ? 'ritab' : ''} ${R.tabReviewed(S, k) ? 'allrev' : ''}" data-act="qtab" data-tab="${k}" ${winTint(k) ? `style="--wfill:${winTint(k)}"` : ''} ${k === 'listas' ? 'title="Janela mãe: tudo passa por aqui"' : 'draggable="true" title="arraste pra mudar a ordem"'}>${k === 'listas' ? '◆ ' : ''}${esc(t)}${n[k] != null ? ` · <b class="num">${n[k]}</b>` : ''}</button>`).join('')}<button class="qadd" data-act="win-new" title="Criar uma janela nova">＋</button></div>
         <div class="qtools"><button class="btn sm ghost" data-act="win-edit" data-id="${tab === 'boss' ? 'boss' : win ? win.id : 'g:' + tab}" title="${tab === 'boss' ? 'Cor da janela BOSSES' : `Renomear, mudar a cor ou apagar esta janela (${esc(win ? win.name : R.GROUPS[tab]?.short || '')})`}">✎</button></div></div>
       ${ui.mm ? mementoCard(ui) : `${chapterDue()}${mudanca}${body.replace('<!--qtools-->', qtools)}`}
     </div>${sidePanel(ui)}</div>`;
@@ -405,7 +418,7 @@ function cadNome(name, win, id = '') {
     <input class="inp" name="name" value="${esc(name)}" maxlength="40" required autofocus placeholder="nome da caderneta" aria-label="Nome da caderneta">
     <div class="actions"><button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">${id ? 'SALVAR' : 'CRIAR'}</button></div></form>`);
 }
-/** v12.5: ▲▼ da caderneta = troca de lugar com o item vizinho do quadro (bloco ou caderneta), na ordem em que aparecem */
+/** v12.5 (v12.6: os botões ▲▼ saíram; fica pra quem chamar): ▲▼ da caderneta = troca de lugar com o item vizinho do quadro (bloco ou caderneta), na ordem em que aparecem */
 function trocaVizinho(cid, dir) {
   const it = document.querySelector(`.mitem[data-bid="cad:${cid}"]`), q = it?.closest('.mcols, .mural'); if (!it || !q) return;
   const l = [...q.querySelectorAll(':scope > .mitem[data-bid], :scope > .mcol > .mitem[data-bid]')].sort((a, z) => +a.dataset.i - +z.dataset.i);

@@ -3742,3 +3742,35 @@ ul.ritlista { list-style: none; margin: 0; padding: 0; display: flex; flex-direc
 .plista li.task .txt small { display: block; font-size: 11px; color: var(--dim); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .caderneta .cad-folhas > .mcols.cad-in { display: block; columns: auto; grid-template-columns: none; }
 .caderneta .cad-folhas > .mcols.cad-in > .mcol { width: 100%; max-width: none; min-width: 0; }
+
+/* ───── v12.6 (pedidos do dono de 17/12) ───── */
+/* logo nova: a fogueirinha desenhada + GAMIFY sem a sombra dura */
+.logo { gap: 6px; }
+.logo .logo-fogo { flex: 0 0 auto; filter: drop-shadow(0 1px 0 color-mix(in srgb, var(--plum, #2e2430) 25%, transparent)); transform-origin: 50% 90%; transition: transform .2s; }
+.logo:hover .logo-fogo { transform: scale(1.08) rotate(-3deg); }
+.logo .lgo { font: 20px/1 var(--f-pixel); letter-spacing: .06em; color: var(--ink); text-shadow: none; }
+@media (max-width: 600px) { .logo .lgo { font-size: 17px; } .logo .logo-fogo { width: 24px; height: 24px; } }
+/* as moscas nas abas das janelas não cortam mais: a fileira ganha respiro em cima e a mosca pousa mais baixo */
+.band.qbar > .seg { padding-top: 12px; overflow-y: visible; }
+.qbar .seg .mosca-guia { top: -11px; right: -6px; }
+@media (max-width: 860px) { .band.qbar > .seg { overflow-y: hidden; padding-top: 14px; } }
+/* "+ escrever" das janelas: campo de verdade, à vista como o ORGANIZAR (antes era tracejado e quase transparente) */
+.todas-top .addline.todas-add .inp { background: var(--panel) !important; border: 2px solid color-mix(in srgb, var(--ink) 55%, transparent) !important; border-radius: var(--rad); color: var(--ink); opacity: 1;
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--ink) 25%, transparent), var(--luz, inset 0 0 0 transparent); font-weight: 600; }
+.todas-top .addline.todas-add .inp::placeholder { color: color-mix(in srgb, var(--ink) 70%, transparent); opacity: 1; }
+.todas-top .addline.todas-add .inp:focus { border-color: var(--c-premio) !important; outline: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-premio) 25%, transparent); }
+.todas-top .addline.todas-add { border: 0 !important; background: none !important; opacity: 1; }
+/* cor da janela: pastel de verdade (sem o cinza da v12.2), da fileira das abas pra baixo e na página toda; a aba aberta tem a mesma cor do fundo (pasta) */
+#main[style*="--wfill"] { --pg: color-mix(in srgb, var(--wfill) 13%, var(--bg)); background: var(--pg) !important; transition: background-color .25s; }
+:root[data-mode="night"] #main[style*="--wfill"] { --pg: color-mix(in srgb, var(--wfill) 14%, var(--bg)); }
+#main[style*="--wfill"] .band.qbar { background: linear-gradient(to top, color-mix(in srgb, var(--ink) 30%, transparent) 2px, var(--pg) 2px) !important; box-shadow: 0 -8px 0 var(--pg); }
+.qbar .seg button[style*="--wfill"] { background: color-mix(in srgb, var(--wfill) 24%, var(--bg)) !important; }
+:root[data-mode="night"] .qbar .seg button[style*="--wfill"] { background: color-mix(in srgb, var(--wfill) 28%, var(--bg)) !important; }
+.quests.has-wfill .qbar .seg button.on { background: var(--pg, var(--bg)) !important; color: var(--ink) !important; }
+/* FEIRA: o bolso (XP · FERRO · 🎟) mora no cartão do NÍVEL, em toda tela */
+.feira-nivel { grid-template-columns: auto minmax(0, 1fr) !important; }
+.feira-nivel .fn-bolso { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.feira-nivel .fn-bolso > span { display: grid; place-items: center; gap: 2px; padding: 6px 4px; border-radius: 12px; background: var(--bg); border: 2px solid color-mix(in srgb, var(--c-premio) 45%, transparent); }
+.feira-nivel .fn-bolso small { font: 700 10px/1 var(--f-mono); color: var(--dim); letter-spacing: .06em; }
+.feira-nivel .fn-bolso b { font: 700 18px/1.2 var(--f-mono); }
+.feira-nivel .fn-bolso b.acc { color: var(--c-premio); }

@@ -142,7 +142,7 @@ function hist() {
 /** v12.5 (pedido do dono: "o nível sai do topo e mora na FEIRA, junto do XP"): NÍVEL, título, barra e capítulo */
 function nivelCard(tot) {
   const ch = S.core.chapter || {};
-  return `<div class="feira-nivel"><div class="fn-lv"><small>NÍVEL</small><b class="num">${tot.level}</b></div><div class="fn-t"><b>⚔ ${esc(tot.title)}</b>${segBar(tot.pct, 'sm')}<small class="meta"><span class="num">${fmtN(tot.into)}/${fmtN(tot.need)}</span> XP pro próximo nível${ch.n ? ` · CAP. ${esc(ch.n)} ${esc(ch.title || '')}` : ''}</small></div><div class="fn-tk" title="tickets 🎟 (as recompensas grandes)"><small>🎟</small><b class="num">${tot.tickets}</b></div></div>`;
+  return `<div class="feira-nivel"><div class="fn-lv"><small>NÍVEL</small><b class="num">${tot.level}</b></div><div class="fn-t"><b>⚔ ${esc(tot.title)}</b>${segBar(tot.pct, 'sm')}<small class="meta"><span class="num">${fmtN(tot.into)}/${fmtN(tot.need)}</span> XP pro próximo nível${ch.n ? ` · CAP. ${esc(ch.n)} ${esc(ch.title || '')}` : ''}</small></div><div class="fn-bolso"><span title="XP pra gastar na FEIRA"><small>XP</small><b class="num acc">${fmtN(tot.balance)}</b></span><span title="FERRO: a moeda do FERREIRO"><small>FERRO</small><b class="num gold">${fmtN(tot.gold)}</b></span><span title="tickets 🎟 (as recompensas grandes)"><small>🎟 TICKETS</small><b class="num tk">${tot.tickets}</b></span></div></div>`; // v12.6: XP, FERRO e 🎟 saíram do topo e moram aqui
 }
 function carteiraLinha(tot) {
   if (!R.neuroOn(S, 'zera')) return '';

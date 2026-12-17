@@ -123,17 +123,19 @@ function applyMode() {
 }
 function setMode(p) { try { localStorage.setItem('gamify-ui:mode', p); } catch { /* */ } applyMode(); render(); }
 // ───────────────────────── RENDER ─────────────────────────
+// v12.6 (pedido do dono: "a logo com a fogueirinha está estranha"): fogueirinha desenhada (chama em duas camadas sobre dois troncos cruzados)
+const LOGO_SVG = `<svg class="logo-fogo" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><path d="M16 2.5c3.2 5 8.6 8.4 8.6 14.6a8.6 8.6 0 0 1-17.2 0c0-4.3 2.2-6.8 4.4-8.6 0 3 1 5.1 3.1 5.4-1-4.2-.2-8.2 1.1-11.4z" fill="#e0783b"/><path d="M16.2 11.5c2 3 4.2 5.1 4.2 8.3a4.4 4.4 0 0 1-8.8 0c0-2.1 1-3.4 2.2-4.3 0 1.3.6 2.3 1.6 2.5-.4-2.2 0-4.5.8-6.5z" fill="#f2c25a"/><rect x="4" y="24.2" width="24" height="4.2" rx="2.1" fill="#8a5a3a" transform="rotate(-13 16 26.3)"/><rect x="4" y="24.2" width="24" height="4.2" rx="2.1" fill="#6e4630" transform="rotate(13 16 26.3)"/></svg>`;
 function header() {
   const tot = R.totals(S), ch = S.core.chapter || {};
   const using = S.loja.purchases.filter((p) => p.status === 'using');
   const night = document.documentElement.dataset.mode === 'night';
   // v5.16: GAMIFY como logo; onde os dados estão vira um iconezinho com legenda (sem textinho)
   const where = status.mode === 'local' ? ['💻', 'Seus dados estão só neste aparelho. Conecte o Google Drive em PERKS pra sincronizar.'] : status.error ? ['⚠', 'Erro ao salvar: ' + status.error] : status.saving ? ['⏳', 'Salvando…'] : ['☁', 'Salvo no Google Drive'];
-  return `<span class="brand"><a class="logo" href="#quests" title="GAMIFY">${px('fire', 20)}<span class="lgo">GAMIFY</span></a><span class="savewhere ${status.error ? 'bad' : ''}" title="${esc(where[1])}" aria-label="${esc(where[1])}">${where[0]}</span></span>
+  return `<span class="brand"><a class="logo" href="#agenda" title="GAMIFY">${LOGO_SVG}<span class="lgo">GAMIFY</span></a><span class="savewhere ${status.error ? 'bad' : ''}" title="${esc(where[1])}" aria-label="${esc(where[1])}">${where[0]}</span></span>
     <!-- v12.5 (pedido do dono): o NÍVEL saiu do topo (mora na FEIRA); no lugar, a BUSCA grande: achar qualquer tarefa, bloco ou ritual -->
     <button type="button" class="busca-top" data-act="find" title="Buscar e ir direto (Ctrl+K)" aria-label="Buscar"><span class="bt-i">🔍</span><span class="bt-ph">procurar tarefa, bloco, ritual…</span><kbd>Ctrl K</kbd></button>
     <div class="row" style="gap:6px;flex-wrap:nowrap">
-      <div class="wallet">${ideiaBtn()}${inboxBtn()}${drivePill()}<a class="coin" href="#shop" title="XP pra gastar na FEIRA · nível ${tot.level} (${esc(tot.title)})"><small>XP · NV ${tot.level}</small><b class="acc">${fmtN(tot.balance)}</b></a><div class="coin"><small>FERRO</small><b class="gold">${fmtN(tot.gold)}</b></div><div class="coin" style="min-width:52px"><small>🎟</small><b class="tk">${tot.tickets}</b></div></div>
+      <div class="wallet">${ideiaBtn()}${inboxBtn()}${drivePill()}</div><!-- v12.6 (pedido do dono): XP, FERRO e 🎟 saíram do topo; moram só na FEIRA -->
       <div class="tools">${using.map((p) => `<button class="timer-chip" data-act="goto-bag" title="${esc(p.item)}" data-countdown="${p.endsAt}">${mmss(p.endsAt - Date.now())}</button>`).join('')}
         <button class="btn sm" data-act="undo" data-undo-btn ${A.undoState().undo ? '' : 'disabled'} title="Desfazer (Ctrl+Z)" aria-label="Desfazer">↩</button><button class="btn sm" data-act="redo" data-redo-btn ${A.undoState().redo ? '' : 'disabled'} title="Refazer (Ctrl+Y)" aria-label="Refazer">↪</button>
         <button class="btn sm" data-act="mode" title="Dia/noite (N)">${px(night ? 'moon' : 'sun', 12)}</button>
@@ -234,6 +236,7 @@ function render() {
   if (cf && !cf.paid && cur !== 'regras') bodyHtml = recolherView(cf);
   if (cf?.auto && !document.hidden) setTimeout(() => { if (R.curfewState(S)?.auto && !document.hidden) A.autoSleepLate(); }, 1500);
   $main.innerHTML = banners.join('') + bodyHtml;
+  { const q = $main.querySelector(':scope > .quests.has-wfill'); if (q) $main.style.setProperty('--wfill', q.style.getPropertyValue('--wfill')); else $main.style.removeProperty('--wfill'); } // v12.6: a cor da janela pinta a página inteira (a variável mora no .quests, o fundo é do #main)
   setStick();
   scrollTo(0, y);
   try { layoutMural($main); } catch (err) { console.error(err); } // v11.3: o MURAL voltou (post-its soltos no PC)
