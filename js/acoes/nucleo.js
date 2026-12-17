@@ -325,6 +325,17 @@ export function syncLists() {
   if (rehomeBlocks()) changed = true; // v10.7: nenhum bloco fica numa janela apagada
   // v12: tarefa de primeiro nível que mora na janela RITUAIS é 🔁 (COBRADO, a cada 7 dias, até você mudar)
   for (const t of S.quests.tasks) if (!t.cycle && !t.parent && R.isOpen(t) && blk.get(t.block)?.win === R.RIT_WIN) { t.cycle = true; t.cobra = true; t.volta ||= { every: 7 }; if (!t.due && !t.plano) { t.due = td; t.dueSet = td; } changed = true; }
+  // v12.4 (pedido do dono): RITUAL = 🔁 que mora na janela RITUAIS (cobrado); em qualquer outro lugar é VAI E VOLTA (sem cobrança)
+  for (const x of [...S.quests.tasks, ...S.quests.blocks]) {
+    if (!x.cycle || x.st === 'done' || x.st === 'cancel' || x.exploded) continue;
+    const rit = ('group' in x ? x.win : blk.get(x.block)?.win) === R.RIT_WIN;
+    if (rit && !x.cobra) {
+      x.cobra = true; x.volta ||= { every: 7 };
+      if (x.st === 'sent') { x.st = ''; x.due = x.backAt && x.backAt > td ? x.backAt : td; x.dueSet = td; for (const k of ['sentAt', 'sentDue', 'backAt']) delete x[k]; }
+      else if (!x.due && !x.plano) { x.due = R.nextVolta(x.volta, td) || td; x.dueSet = td; }
+      changed = true;
+    } else if (!rit && x.cobra) { delete x.cobra; changed = true; }
+  }
   // v11.1: AGUARDANDO lembra quando começou (t.waitAt / b.waitAt); saiu do aguardando, apaga
   for (const x of [...S.quests.tasks, ...S.quests.blocks]) { if (x.st === 'wait' && !x.waitAt) { x.waitAt = td; changed = true; } else if (x.st !== 'wait' && x.waitAt) { delete x.waitAt; changed = true; } }
   // v10.11 (bug do dono): passo aberto cuja mãe foi CONCLUÍDA, CANCELADA ou apagada não fica preso a ela (sumia junto com a mãe ou ficava recuado sozinho):

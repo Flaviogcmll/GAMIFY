@@ -150,7 +150,7 @@ function ritualsPart(td) {
   // v12 (pedido do dono): os RITUAIS viraram tarefas 🔁 e moram na janela RITUAIS das MISSÕES. Aqui ficam só os que vencem nos próximos 3 dias + o atalho.
   const velhos = [...S.core.rituals].sort((a, b) => (R.ritualStatus(a, td).left ?? 99) - (R.ritualStatus(b, td).left ?? 99));
   return `<div class="rec-rit" id="v-rituais"><h3 class="rec-h">🔁 RITUAIS <small class="meta">todos, pelo próximo dia</small><button class="btn sm" data-act="rit-janela">🔁 ABRIR A JANELA RITUAIS</button></h3>
-    ${ritLista({ max: 8, mais: 'na janela RITUAIS' })}
+    ${ritLista({ max: 6, mais: 'na janela RITUAIS' })}
     ${velhos.length ? `<div class="list">${velhos.map((r) => ritualRow(r, td)).join('')}</div>` : ''}${melhoresDatas([...velhos, ...R.ritTarefas(S)], td)}</div>`;
 }
 /** v10.19 MELHORES DATAS (pedido do dono): pela média de quando você FEZ cada ritual, a frequência que combina com a sua rotina + APLICAR */

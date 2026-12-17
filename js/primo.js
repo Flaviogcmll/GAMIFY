@@ -277,9 +277,8 @@ const CMD_GROUPS = [
 ];
 function cmdsHtml(trip) {
   const btn = ([k, i, l, t]) => `<button class="btn sm ${k === 'trip' && trip ? 'pri' : ''}" data-act="pcmd" data-k="${k}" title="${esc(t)}"><span>${i}</span>${k === 'trip' && trip ? 'VOLTEI' : l}</button>`;
-  // v12.2 (pedido do dono: "menus muito complexos"): 4 botões; tocar abre os 3 do grupo (um aberto por vez)
-  const IC = { TRAVEI: '🆘', ORGANIZAR: '🗂', 'DIA DIFERENTE': '🏕', 'MANUTENÇÃO': '🔧' };
-  return `<div class="pcmd-wrap pcmd4">${CMD_GROUPS.map(([g, list]) => `<details class="pcmd-g" name="pcmd"><summary class="btn sm"><span>${IC[g] || '•'}</span>${g}</summary><div class="pcmds">${list.map(btn).join('')}</div></details>`).join('')}</div>`;
+  // v12.4 (pedido do dono): os 4 grupos voltam à vista, com os 3 botões de cada um
+  return `<div class="pcmd-wrap">${CMD_GROUPS.map(([g, list]) => `<div class="pcmd-g"><small>${g}</small><div class="pcmds">${list.map(btn).join('')}</div></div>`).join('')}</div>`;
 }
 /** ▶ 5 MIN sem tarefa escolhida: o SAPO; senão a primeira atrasada/pra hoje; senão a de prazo mais perto */
 function comecarAgora() {

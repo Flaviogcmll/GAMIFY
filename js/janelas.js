@@ -62,8 +62,13 @@ export function voltaField(t, on) {
 }
 /** v12: o 🔁 RITUAL (tarefa e bloco): liga e mostra o jeito de repetir */
 /** v12.1 (pedido do dono): o 🔁 RITUAL é um botão da fileira dos marcadores; ligado, mostra embaixo o jeito de repetir (voltaField) */
-const ritMkb = (on) => mkb('cycle', on, '🔁', 'RITUAL', 'Se repete sozinho. Aparece na janela RITUAIS (onde mora ou num espelho)');
-export const cobraOf = (f) => f.cycle?.checked || undefined; // v12.2: todo 🔁 é cobrado (o LIVRE saiu)
+// v12.4 (pedido do dono): na janela RITUAIS o marcador é 🔁 RITUAL (cobrado: tem dia, atrasar chama a Praga);
+// em qualquer outro bloco é ↩ VAI E VOLTA (sem cobrança: fez, ela sai e volta sozinha no dia; aparece separada na janela RITUAIS)
+const naRit = (b) => b?.win === R.RIT_WIN;
+const ritMkb = (on, rit) => rit ? mkb('cycle', on, '🔁', 'RITUAL', 'Se repete sozinho, com dia certo: atrasar chama a Praga')
+  : mkb('cycle', on, '↩', 'VAI E VOLTA', 'Fez, ela sai e volta sozinha no dia. Sem cobrança. Aparece na janela RITUAIS, na parte VAI E VOLTA');
+// v12.4: cobrado = mora na janela RITUAIS (ritual); fora dela é VAI E VOLTA (sem cobrança). O syncLists acerta se mudar de lugar.
+export const cobraOf = (f) => { if (!f.cycle?.checked) return undefined; const t = S.quests.tasks.find((x) => x.id === f.dataset.id), b = t ? R.findBlock(S, t.block) : R.findBlock(S, f.dataset.id); return naRit(b) || undefined; };
 export const voltaOf = (f) => { const m = f.querySelector('[name=volta_mode]:checked')?.value || ''; if (!f.cycle?.checked) return undefined; if (!m) return cobraOf(f) ? { every: 7 } : undefined; /* v12: COBRADO sempre tem um jeito de repetir */
   if (m === 'n') return { every: +f.volta_n.value > 0 ? +f.volta_n.value : 7 };
   if (m === 'wd') { const wd = [...f.querySelectorAll('[name=volta_wd]:checked')].map((x) => +x.value); return wd.length ? { wd } : { every: 7 }; }
@@ -95,7 +100,7 @@ export function editTask(id) {
 </div><div class="row qd-row">${quickDue(td)}
       ${t.due ? `<span class="minfo" title="${t.due < td ? `Atrasada: concluir agora paga ${Math.round(Math.max(R.C.LATE_MIN, 1 - R.C.LATE_DAY * diffDays(t.due, td)) * 100)}% do XP. ` : ''}Adiar é grátis, mas junta mosca (2ª vez: ⭐ CHATA · 5ª: LAMBEHOMI). Antecipar é de graça.">${t.due < td ? '⏰' : 'ⓘ'}${t.rs ? ` remarcada ${t.rs}x` : ''}</span>` : ''}${t.due && R.isOpen(t) ? `<button type="button" class="btn sm adiar-sem" data-act="adiar-sem" data-id="${id}" title="Tira a data e deixa pra depois. Conta como adiar: junta mosca">⏸ ADIAR SEM DATA</button>` : ''}</div>
     <label class="lbl">Cor</label>${swatches(color, t.due)}
-    <label class="lbl">Marcadores <span class="meta">· toque pra ligar</span></label><div class="mkrow">${mkb('prio', t.prio, '🐸', 'SAPO', 'A que importa: sobe pro topo da fila e o PRIMO cobra ela primeiro')}${mkb('star', p.star, '⭐', 'CHATA', 'Tarefa que você vive adiando: vale x2 (2 adiamentos e ela vira chata sozinha)')}${mkb('quick', p.quick, '⚡', '15 MIN', 'Menos de 15 min: sobe pro topo do bloco e aparece no ⚡ PEGAR NO TRANCO do MEU DIA')}${mkb('home', p.home, '🛡', 'CASA', 'Casa e família: vale mais')}${mkb('money', p.money, '$', 'DINHEIRO', 'Traz dinheiro: vale x1,5')}${mkb('mini', p.mini, '⚔', 'MINI-BOSS', 'Uma vitória no meio do caminho: vale mais XP, solta fogos e dá o BAÚ NA PARADA')}${ritMkb(!!t.cycle || suggestCycle)}</div>${valorField(t, p.money)}
+    <label class="lbl">Marcadores <span class="meta">· toque pra ligar</span></label><div class="mkrow">${mkb('prio', t.prio, '🐸', 'SAPO', 'A que importa: sobe pro topo da fila e o PRIMO cobra ela primeiro')}${mkb('star', p.star, '⭐', 'CHATA', 'Tarefa que você vive adiando: vale x2 (2 adiamentos e ela vira chata sozinha)')}${mkb('quick', p.quick, '⚡', '15 MIN', 'Menos de 15 min: sobe pro topo do bloco e aparece no ⚡ PEGAR NO TRANCO do MEU DIA')}${mkb('home', p.home, '🛡', 'CASA', 'Casa e família: vale mais')}${mkb('money', p.money, '$', 'DINHEIRO', 'Traz dinheiro: vale x1,5')}${mkb('mini', p.mini, '⚔', 'MINI-BOSS', 'Uma vitória no meio do caminho: vale mais XP, solta fogos e dá o BAÚ NA PARADA')}${ritMkb(!!t.cycle || suggestCycle, naRit(R.findBlock(S, t.block)))}</div>${valorField(t, p.money)}
     ${voltaField(t, !!t.cycle || suggestCycle)}</div>
     ${waitBox(t)}
     ${R.isOpen(t) ? ateField(t, color, 'ela') : ''}
@@ -143,7 +148,7 @@ export function editBlock(id) {
     ${b.st !== 'done' && b.group !== 'bs' ? natuField(b, 'b') : ''}
     <label class="lbl" for="b-due">📅 Prazo final <span class="meta">· só do bloco (as subtarefas têm o prazo delas)</span></label><div class="row"><input class="inp" type="date" id="b-due" name="due" value="${b.due || ''}" style="width:auto">
       ${quickDue(td)}</div>
-    <label class="lbl">Marcadores <span class="meta">· toque pra ligar</span></label><div class="mkrow">${mkb('prio', !!b.prio, '🐸', 'SAPO', 'O bloco que importa agora: o PRIMO cobra ele primeiro')}${mkb('star', p.star, '⭐', 'CHATO', 'O bloco que você vive adiando')}${mkb('home', p.home, '🛡', 'CASA', 'Casa e família')}${mkb('money', p.money || R.projectValue(b.title) > 0, '$', 'DINHEIRO', 'Mexe com dinheiro: ganha o 💰 PAGAMENTOS (quanto entrou e quanto falta)')}${mkb('goal', p.goal, '🎯', 'META', 'Uma meta grande (vale mais XP)')}${b.st !== 'done' && b.group !== 'bs' ? ritMkb(!!b.cycle) : ''}</div><p class="meta valor-box" ${p.money || R.projectValue(b.title) > 0 ? '' : 'hidden'} style="margin:6px 0 0">💰 O valor do bloco, o que já entrou e o que falta ficam em <b>💰 PAGAMENTOS</b> (botão aqui embaixo${isMoney(b) ? '' : ', aparece depois de SALVAR'}). Valor de uma tarefa só: ligue o $ na janela dela.</p></div>
+    <label class="lbl">Marcadores <span class="meta">· toque pra ligar</span></label><div class="mkrow">${mkb('prio', !!b.prio, '🐸', 'SAPO', 'O bloco que importa agora: o PRIMO cobra ele primeiro')}${mkb('star', p.star, '⭐', 'CHATO', 'O bloco que você vive adiando')}${mkb('home', p.home, '🛡', 'CASA', 'Casa e família')}${mkb('money', p.money || R.projectValue(b.title) > 0, '$', 'DINHEIRO', 'Mexe com dinheiro: ganha o 💰 PAGAMENTOS (quanto entrou e quanto falta)')}${mkb('goal', p.goal, '🎯', 'META', 'Uma meta grande (vale mais XP)')}${b.st !== 'done' && b.group !== 'bs' ? ritMkb(!!b.cycle, naRit(b)) : ''}</div><p class="meta valor-box" ${p.money || R.projectValue(b.title) > 0 ? '' : 'hidden'} style="margin:6px 0 0">💰 O valor do bloco, o que já entrou e o que falta ficam em <b>💰 PAGAMENTOS</b> (botão aqui embaixo${isMoney(b) ? '' : ', aparece depois de SALVAR'}). Valor de uma tarefa só: ligue o $ na janela dela.</p></div>
     ${b.st !== 'done' && b.group !== 'bs' ? voltaField(b, !!b.cycle) : ''}
     ${b.st !== 'done' ? waitBox(b) : ''}
     ${b.st !== 'done' ? ateField(b, color, 'ele') : ''}

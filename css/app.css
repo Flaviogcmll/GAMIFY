@@ -3590,27 +3590,11 @@ label.li:has(> input[type="checkbox"]:first-child) > input { width: 20px; height
 .tumba-rip { font-family: var(--f-pixel); font-size: 12px; letter-spacing: 2px; color: var(--dim); }
 .tumba > b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* ───── v12.2 (bloco APP de 17/12): REPAGINADA "CADERNO LIMPO" + MAIS CONTRASTE ─────
-   Regras do guia de estética: o "preto" do app é o AMEIXA escuro (nunca #000); menos enfeite, cores chapadas, bordas e separações mais firmes. */
-:root { --borda: #352329; --borda-2: color-mix(in srgb, #352329 55%, transparent); --ink: #2b1f1d; }
+/* ───── v12.2 (bloco APP de 17/12) ─────
+   v12.4 (pedido do dono): a repaginada "CADERNO LIMPO" saiu (pauta, fitas, blocos tortinhos e bordas de antes voltaram).
+   Fica só a cor --borda, usada pelas janelinhas pequenas. */
+:root { --borda: #352329; --borda-2: color-mix(in srgb, #352329 55%, transparent); }
 :root[data-mode="night"] { --borda: #0f0a0d; --borda-2: color-mix(in srgb, #0f0a0d 70%, transparent); }
-/* papel liso: sai a pauta do fundo e as fitas dos cartões (a fita do bloco fica: é por ela que se arrasta) */
-#main::before { display: none; }
-#main .card:not(.pnote)::before, #main .grid > .card.c12:first-child::before { display: none; }
-.group .mitem > article.block, .group .mitem:nth-child(3n+1) > article.block, .group .mitem:nth-child(3n+2) > article.block { rotate: 0deg; }
-/* bordas e separações ameixa, um pouco mais grossas */
-#main .card, .vitrine, .modal { border-color: var(--borda) !important; }
-#main .card { border-width: 2px; box-shadow: 3px 3px 0 var(--borda-2); }
-.group .mitem > article.block { box-shadow: 2px 3px 0 var(--borda-2); }
-article.block > .bh { border-bottom: 2px solid var(--borda-2); }
-article.block.collapsed > .bh { border-bottom: 0; }
-#main .card > header { border-bottom: 2px solid var(--borda-2); }
-.qbar { border-bottom: 2.5px solid var(--borda) !important; }
-#tabs { border-bottom: 3px solid var(--borda); }
-.btn { border-color: var(--borda); }
-.modal .actions { border-top: 2px solid var(--borda-2); }
-.inp { border-color: color-mix(in srgb, var(--borda) 55%, transparent); }
-#main .card > header h2, article.block .bt h3 { color: var(--ink); }
 
 /* COR DA JANELA (✎ → cor): a aba e o fundo da página na mesma cor, bem desbotada (a folha toda), os blocos continuam de papel */
 #main:has(> .quests.has-wfill) { background: color-mix(in srgb, color-mix(in srgb, var(--wfill) 55%, #9a8f8a) 16%, var(--bg)); }
@@ -3647,26 +3631,6 @@ article.block.collapsed > .bh { border-bottom: 0; }
 .dia-habs > header .hab-ontem { margin-left: auto; padding: 3px 8px; font-size: 10px; }
 .sem-hd .sem-habs { display: block; font-size: 11px; line-height: 1.1; letter-spacing: -1px; white-space: nowrap; overflow: hidden; text-overflow: clip; }
 
-/* ⋯ do bloco: só ✓ (e o 👁 quando revisado) ficam à vista */
-details.bmais { position: relative; display: inline-block; }
-details.bmais > summary { list-style: none; cursor: var(--cur-hand, pointer); font-weight: 700; }
-details.bmais > summary::-webkit-details-marker { display: none; }
-details.bmais > .bpop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; display: flex; flex-direction: column; gap: 5px; min-width: 190px; padding: 8px; background: var(--panel); border: 2px solid var(--borda); border-radius: 10px; box-shadow: 3px 4px 0 var(--borda-2); }
-details.bmais > .bpop .btn { justify-content: flex-start; white-space: nowrap; }
-/* ⋯ AÇÕES da janela (ORGANIZAR, PRA HOJE, recolher, ordenar, mostrar, arrumar) */
-.qacts .qpop { background: var(--panel) !important; border: 2px solid var(--borda) !important; box-shadow: 3px 4px 0 var(--borda-2); min-width: 210px; }
-.qacts .qpop .qpop-h { color: var(--dim); }
-.qacts > summary.urg-n .qh-m { color: var(--c-urg); font-weight: 700; }
-.todas-top .qacts > summary { white-space: nowrap; }
-
-/* botões do PRIMO: 4 grupos; tocar abre os 3 embaixo */
-.pcmd-wrap.pcmd4 { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
-.pcmd4 > details > summary { list-style: none; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 46px; justify-content: center; padding: 5px 2px; font-size: 9px; letter-spacing: 0; white-space: nowrap; overflow: hidden; }
-.pcmd4 > details > summary::-webkit-details-marker { display: none; }
-.pcmd4 > details > summary span { font-size: 16px; line-height: 1; }
-.pcmd4 > details[open] > summary { background: color-mix(in srgb, var(--c-premio) 25%, var(--panel)); }
-.pcmd-wrap.pcmd4:has(details[open]) { padding-bottom: 58px; }
-.pcmd4 > details > .pcmds { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; }
 /* ───── v12.3 LISTA ÚNICA DOS RITUAIS (janela RITUAIS e RECORRENTES) ───── */
 .rit-vista { gap: 6px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; }
 .rit-lista-g .todas-top { margin-bottom: 8px; }
@@ -3682,3 +3646,23 @@ ul.ritlista { list-style: none; margin: 0; padding: 0; display: flex; flex-direc
 .ritlista .check { flex: none; }
 .rl-mais { margin: 6px 0 0; }
 @media (max-width: 700px) { .ritlista .rl-i { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; } .ritlista .rl-i .moscas { display: none; } .ritlista .rl-q { font-size: 10px; } }
+
+/* ───── v12.4 (pedido do dono) ───── */
+/* CADERNETA mais marrom, cor de couro de verdade (era kraft clarinho) */
+.cad-capa, .todas-top .cad-novo {
+  color: #fbefdd; background: var(--tx-couro, none), linear-gradient(180deg, #a9734a, #8f5d39); background-blend-mode: multiply;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 235, 200, .16), inset 5px 0 0 rgba(60, 32, 18, .28), 0 2px 0 #6b4128, 2px 4px 0 var(--shadow, rgba(78, 52, 96, .18));
+}
+.cad-capa::before, .todas-top .cad-novo::before { border-color: rgba(251, 233, 207, .45); }
+.cad-capa .cad-nome { text-shadow: 0 1px 0 rgba(60, 32, 18, .4); }
+.cad-capa .cad-n .bad { color: #ffd2c6; }
+.cad-capa .cad-btns .icon-btn { color: #fbefdd; background: rgba(60, 32, 18, .22); }
+.cad-elastico { background: linear-gradient(90deg, #4a2f36, #6a4650 50%, #4a2f36); opacity: 1; }
+:root[data-mode="day"] .caderneta.open::after, :root:not([data-mode="night"]) .caderneta.open::after { background: var(--tx-couro, none), linear-gradient(180deg, #a9734a, #8f5d39); background-blend-mode: multiply; box-shadow: inset 0 3px 0 rgba(60, 32, 18, .3), 0 3px 0 #6b4128; }
+:root[data-mode="night"] .cad-capa, :root[data-mode="night"] .todas-top .cad-novo { color: #f0dcc4; background: var(--tx-couro, none), linear-gradient(180deg, #6e4a33, #5a3b28); background-blend-mode: multiply; box-shadow: inset 0 0 0 1.5px rgba(240, 220, 196, .14), inset 5px 0 0 rgba(0, 0, 0, .18), 0 2px 0 #2a1a12; }
+:root[data-mode="night"] .caderneta.open::after { background: linear-gradient(180deg, #6e4a33, #5a3b28); box-shadow: inset 0 3px 0 rgba(0, 0, 0, .3), 0 3px 0 #2a1a12; }
+/* janela RITUAIS em duas partes: 🔁 RITUAIS e ↩ VAI E VOLTA */
+.rl-h { margin: 6px 0 8px; font: 700 14px/1.3 var(--f-pixel, var(--f-mono)); display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.rl-h.vv { margin-top: 22px; padding-top: 12px; border-top: 2px dashed color-mix(in srgb, var(--info) 35%, transparent); }
+.rl-h small { font-weight: 500; }
+
