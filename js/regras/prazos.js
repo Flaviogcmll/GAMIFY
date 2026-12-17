@@ -145,6 +145,16 @@ export function cargaDia(s, d, td = today(), except = null) {
   return all.filter((t) => !(t.parent && ids.has(t.parent)));
 }
 export const hojeCarga = (s, td = today()) => cargaDia(s, td, td);
+/** v12.2 (pedido do dono: "o app impede de ter mais de 7 no mesmo dia, fala pra escolher as prioridades") */
+export const SETE = 7;
+/** o 1º dia (de hoje até 60 dias) com mais de SETE compromissos: { d, list } (os do dia, na ordem de prioridade) ou null */
+export function diaLotado(s, td = today()) {
+  for (let i = 0; i <= 60; i++) {
+    const d = addDays(td, i), l = cargaDia(s, d, td);
+    if (l.length > SETE) return { d, list: l.sort((a, b) => (+!!b.prio - +!!a.prio) || (+!!b.star - +!!a.star) || (+(b.due && b.due < td) - +(a.due && a.due < td)) || ((a.at || '99') < (b.at || '99') ? -1 : (a.at || '99') > (b.at || '99') ? 1 : 0) || String(a.created || a.id).localeCompare(String(b.created || b.id))) };
+  }
+  return null;
+}
 /** v10.18 PRAZO COM FOLGA: quantos compromissos o dia já tem, quantos cabem (seu ritmo naquele dia da semana, até o teto) e o 1º dia com folga a partir dele. */
 export function folga(s, d, except = null, td = today()) {
   if (!d) return null;

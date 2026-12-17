@@ -19,7 +19,7 @@ const slug = (t) => t.normalize('NFD').replace(/[^A-Za-z ]/g, '').trim().toLower
 export function enhance(root, route) {
   for (const card of root.querySelectorAll('.card')) {
     const h = card.querySelector(':scope > header > h2');
-    if (!h || h.dataset.act || card.closest('.modal')) continue;
+    if (!h || h.dataset.act || card.closest('.modal') || card.hasAttribute('data-nocol')) continue; // v12.2: data-nocol = nunca recolhe
     const key = `c:${route}:${slug(h.textContent)}`;
     // cartões só de consulta (referência e legenda) e o editor da loja (v5.16: o mais pesado) começam recolhidos; depois vale a sua escolha
     const gk = card.dataset.gk;

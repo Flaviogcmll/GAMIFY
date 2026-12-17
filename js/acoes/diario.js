@@ -127,3 +127,12 @@ export function addScratch(text) {
 export function delScratch(id) {
   commit(['core'], () => { S.core.scratch = (S.core.scratch || []).filter((x) => x.id !== id); });
 }
+// ───────────────────────── v12.2 💡 CAIXA DE ENTRADA DE IDEIAS (pedido do dono) ─────────────────────────
+// Escreve a ideia na hora, sem dia nem lugar; no fim do dia a 📬 pede pra organizar (virar tarefa/bloco ou apagar). S.core.ideias = [{ id, text, at }]
+export function addIdeia(text) {
+  text = String(text || '').trim().slice(0, 300); if (!text) return;
+  return commit(['core'], () => { (S.core.ideias ||= []).push({ id: uid('i'), text, at: today() }); return { msg: '💡 Ideia guardada na caixa de entrada. No fim do dia a gente organiza.' }; }, { label: 'ideia' });
+}
+export function delIdeia(id, quiet = false) {
+  return commit(['core'], () => { S.core.ideias = (S.core.ideias || []).filter((x) => x.id !== id); return { msg: quiet ? null : '🗑 Ideia apagada. ↩ desfaz.' }; }, { label: 'apagar ideia' });
+}

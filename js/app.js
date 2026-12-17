@@ -2,6 +2,7 @@
 import { layoutMural } from './mural.js';
 import { extendOrganiza, destBlock } from './organiza.js';
 import { porta, openInbox, inboxBtn } from './porta.js';
+import { ideiaBtn, seteCheck, extendIdeias } from './ideias.js'; // v12.2 💡 caixa de entrada · 📅 máximo 7 por dia
 import { extendLobo } from './lobo.js';
 import { extendPagamentos, askCarteira } from './pagamentos.js';
 import { extendQuebrar } from './quebrar.js';
@@ -61,8 +62,7 @@ import { renderPostit } from './postit.js';
 import { rebuildText, voltaOf, cobraOf, waitPatch, editTask, editBlock, distribute, editRitual, editHabits, editBoss, tour, mystery, windowModal, stepPrompt } from './janelas.js';
 import { openFind } from './busca.js';
 import { sos, sosTimerFor, runAi } from './sos.js';
-import './ditar.js';
-import { pausaCheck } from './pausa.js'; // v12.1: 🎤 ditar por voz
+import { pausaCheck } from './pausa.js'; // v12.1: 🧹 pausa da casa
 import './nativos.js'; // v10.20: legenda, lista de escolha e calendário no papel do app
 
 // abas na mesma ordem da planilha
@@ -133,7 +133,7 @@ function header() {
     <div class="hero"><div class="lv"><span>NV</span><b>${tot.level}</b></div>
       <div class="who"><div class="t">⚔ ${esc(tot.title)}</div>${segBar(tot.pct, 'sm')}<div class="x">${fmtN(tot.into)}/${fmtN(tot.need)} XP · CAP. ${esc(ch.n)} ${esc(ch.title)}</div></div></div>
     <div class="row" style="gap:6px;flex-wrap:nowrap">
-      <div class="wallet">${inboxBtn()}${drivePill()}<div class="coin"><small>XP</small><b class="acc">${fmtN(tot.balance)}</b></div><div class="coin"><small>FERRO</small><b class="gold">${fmtN(tot.gold)}</b></div><div class="coin" style="min-width:52px"><small>🎟</small><b class="tk">${tot.tickets}</b></div></div>
+      <div class="wallet">${ideiaBtn()}${inboxBtn()}${drivePill()}<div class="coin"><small>XP</small><b class="acc">${fmtN(tot.balance)}</b></div><div class="coin"><small>FERRO</small><b class="gold">${fmtN(tot.gold)}</b></div><div class="coin" style="min-width:52px"><small>🎟</small><b class="tk">${tot.tickets}</b></div></div>
       <div class="tools">${using.map((p) => `<button class="timer-chip" data-act="goto-bag" title="${esc(p.item)}" data-countdown="${p.endsAt}">${mmss(p.endsAt - Date.now())}</button>`).join('')}
         <button class="btn sm" data-act="undo" data-undo-btn ${A.undoState().undo ? '' : 'disabled'} title="Desfazer (Ctrl+Z)" aria-label="Desfazer">↩</button><button class="btn sm" data-act="redo" data-redo-btn ${A.undoState().redo ? '' : 'disabled'} title="Refazer (Ctrl+Y)" aria-label="Refazer">↪</button>
         <button class="btn sm" data-act="find" title="Buscar e ir direto (Ctrl+K)" aria-label="Buscar">🔍</button>
@@ -370,6 +370,7 @@ A.onFeedback((fb) => {
   if (fb.task?.st === 'done' && fb.task.valor?.v && !soConcluir) askCarteira(fb.task); // v10.13: entrou dinheiro? a EVE LÃ pergunta se lança na CARTEIRA
   try { vilaReage(fb); } catch (err) { console.error(err); }
   try { pausaCheck(fb); } catch (err) { console.error(err); } // v12.1 🧹 PAUSA DA CASA
+  setTimeout(() => { try { seteCheck(); } catch (err) { console.error(err); } }, 450); // v12.2: dia com mais de 7 = escolher as prioridades
   // v11.5 (pedido do dono): o MEU DIA ficou limpo (fez e não sobrou nada) = o PRIMO parabeniza, uma vez por dia
   if (fb.task?.st === 'done' || fb.ritual) { const n = diaLimpoNovo(); if (n) setTimeout(() => { confetti(); fireworks(2); sfx('level'); const ls = [`DIA LIMPO! ${n} coisa${n > 1 ? 's' : ''} feita${n > 1 ? 's' : ''} e nenhuma sobrando. Bão demais, primo!`, 'Num sobrou um TREM no dia. Pode descansar com a consciência limpa, sô!', 'Dia zerado! Isso é que é capricho. Vai curtir que você merece.']; bark('primo', 4, ls[n % ls.length], true); toast(`✨ <b>DIA LIMPO!</b> O MEU DIA de hoje zerou: ${n} feita${n > 1 ? 's' : ''}, nada sobrando.`, 'gold'); }, 1100); } // v9.9: a vila reage ao que você fez // v8.3: toda mudança vai pro Drive uns segundos depois (o celular não perde mais o que foi feito)
   // 🧠 dopamina sob controle: tarefa fácil (menos de 20 XP, sem ⭐ ⚔) ganha só o "tic"; o número voando e os fogos ficam pro que custou
@@ -903,6 +904,7 @@ extendSelecao(ACTIONS, FORMS);
 extendMapa(ACTIONS, FORMS);
 extendPlanos(ACTIONS, FORMS);
 extendModelos(ACTIONS, FORMS, () => render());
+extendIdeias(ACTIONS, FORMS);
 extendSugere(ACTIONS); // v11 O PRIMO SUGERE (caixinha 📬)
 extendEspera(ACTIONS); // v11.1 ⏳ aguardando há 1 mês
 extendLobo(ACTIONS);

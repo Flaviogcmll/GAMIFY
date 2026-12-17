@@ -197,7 +197,7 @@ export function diaCard(ui, shut = false) {
       <form class="addline" data-form="dia-add" data-d="${d}" autocomplete="off"><input class="inp" name="text" placeholder="+ o que fazer ${dayName(d) === 'HOJE' ? 'hoje' : 'nesse dia'}" aria-label="Nova tarefa nesse dia"></form>
       <div class="dia-zones"><span class="dia-zone" data-dia-zone="amanha" data-act="dia-zone" data-z="amanha" title="Solte aqui (ou toque, no celular) pra passar pro dia seguinte">→ ${d === td ? 'AMANHÃ' : 'DIA SEGUINTE'}</span><span class="dia-zone sem" data-dia-zone="sem" data-act="dia-zone" data-z="sem" title="Solte aqui pra adiar SEM DATA (custa como adiar e pede o 1º passo)">⏸ SEM DATA</span><span class="dia-zone ok" data-dia-zone="feita" data-act="dia-zone" data-z="feita" title="Solte aqui pra marcar como feita">✓ FEITA</span></div>
       ${blocksH}<div class="mess-pile">${mess}${ritsH}${loose.length || rits.length ? '' : '<p class="meta" style="margin:6px 0">Nada solto. Arraste uma tarefa da hora pra cá pra tirar o horário.</p>'}</div>
-      ${trens ? `<div class="dia-trens" title="Os TREM do dia: quanto mais vezes remarcado, mais feio (FEI · CUSTOSO 1-2 · TRAPAIADO 3+)">${trens}</div><small class="meta dia-tr-n">${resumo}</small>` : ''}${hordaH}${d === td ? habMini() : ''}</aside></div>`;
+      ${trens ? `<div class="dia-trens" title="Os TREM do dia: quanto mais vezes remarcado, mais feio (FEI · CUSTOSO 1-2 · TRAPAIADO 3+)">${trens}</div><small class="meta dia-tr-n">${resumo}</small>` : ''}${hordaH}${habMini(d)}</aside></div>`;
   return vitrine({ k: 'c:agenda:meu-dia', v: 'meu-dia', title: `🗓 MEU DIA · ${dayName(d)} ${fmtDM(d)}`, sub: `${timed.length} com hora · ${loose.length} na bagunça${rits.length ? ` · ${rits.length} ritual(is)` : ''}`, topo: `assets/topo/rotina-${lightNow() === 'noite' ? 'noite' : 'dia'}.webp`, host: ['primo', 3, 'PRIMO com a lista do dia'], shut, body });
 }
 
@@ -229,7 +229,7 @@ function semCard(ui, shut) {
     for (const x of it.ritsAt) { put(day, x.at, `<button type="button" class="sem-t dia-drag rit ${pk('r:' + x.id)}" data-act="dia-pick" data-rit="${x.id}" data-full="${esc(x.name)}" data-sem-from="${day}" title="Ritual: ${esc(x.name)}"><b>${esc(x.at)}</b> 🔁 ${esc(x.name)}</button>`); for (const h of (x.horas || []).filter((y) => y !== x.at)) put(day, h, `<button type="button" class="sem-t cont rit" data-act="jump-rit" data-id="${x.id}" data-full="${esc(x.name)}" title="Continua: ${esc(x.name)}">┆ 🔁 ${esc(x.name.slice(0, 16))}</button>`); }
     for (const b of it.blocksAt) put(day, b.at, `<button type="button" class="sem-t dia-drag blk ${pk('b:' + b.id)}" data-act="dia-pick" data-blk="${b.id}" data-full="${esc(R.blockName(b))}" data-sem-from="${day}" data-color="${b.color || ''}" title="Bloco ${esc(R.blockName(b))}"><b>${esc(b.at)}</b> ◆ ${esc(R.blockName(b).slice(0, 30))}</button>`);
     const solto = it.loose.length + it.rits.length + it.blocks.length + it.tucked.length;
-    head.push(`<button type="button" class="sem-hd ${day === td ? 'hoje' : ''} ${day < td ? 'past' : ''}" data-act="sem-dia" data-n="${diffDays(td, day)}" title="Abrir este dia${solto ? ` · ${solto} sem horário na bagunça` : ''}"><b>${esc(DOW[weekday(day)] || '')}</b> ${fmtDM(day)}${solto ? `<small>🧺 ${solto}</small>` : ''}</button>`);
+    head.push(`<button type="button" class="sem-hd ${day === td ? 'hoje' : ''} ${day < td ? 'past' : ''}" data-act="sem-dia" data-n="${diffDays(td, day)}" title="Abrir este dia${solto ? ` · ${solto} sem horário na bagunça` : ''}"><b>${esc(DOW[weekday(day)] || '')}</b> ${fmtDM(day)}${day <= td ? habIcons(day) : ''}${solto ? `<small>🧺 ${solto}</small>` : ''}</button>`);
   }
   const grid = `<div class="sem-scroll"><div class="sem-grid"><span class="sem-corner"></span>${head.join('')}${hours.map((h) => `<span class="sem-hh">${esc(h)}${String(h).includes(':') ? '' : 'h'}</span>${days.map((day) => { const rot = rotOff ? '' : plan?.grid?.[`${WD[weekday(day)]}|${h}`] || '', now = day === td && h === cur;
     return `<div class="sem-c ${day < td || (day === td && cur && toMin(h) < toMin(cur)) ? 'past' : ''} ${now ? 'now' : ''} ${day === td ? 'hoje' : ''}" data-sem-d="${day}" data-sem-h="${esc(h)}"${rot ? ` style="${tone(rot)}" title="${esc(rot)}"` : ''}>${rot ? `<small class="sem-rot" data-full="${esc(rot)}">${esc(rot.slice(0, 22))}</small>` : ''}${(cells[day + '|' + h] || []).join('')}</div>`; }).join('')}`).join('')}</div></div>`;
@@ -272,12 +272,18 @@ function openTaskPick(d) {
   m?.querySelector('[data-task-q]')?.addEventListener('input', (e) => { const q = e.target.value.trim().toLowerCase(); m.querySelectorAll('.blk-pick-i').forEach((x) => { x.hidden = !!q && !x.dataset.q.includes(q); }); });
 }
 /** v12.1 (pedido do dono): os hábitos de HOJE numa telinha no canto do MEU DIA (embaixo dos TREM). Tocar = feito; tocar de novo = desfaz. */
-function habMini() {
-  const td = today(), m = S.marks.days[td]?.h || {}, hs = S.core.habits || [];
+/** v12.2 (pedido do dono): os HÁBITOS aparecem todo dia no MEU DIA (dias que passaram também); ◄ ONTEM mostra e marca os de ontem */
+let habOntem = false;
+function habMini(dia) {
+  const td = today(); if (dia > td) return '';
+  const d = dia === td && habOntem ? addDays(td, -1) : dia, m = S.marks.days[d]?.h || {}, hs = S.core.habits || [];
   if (!hs.length) return '';
   const feitos = hs.filter((h) => m[h.id] === 'x').length;
-  return `<div class="dia-habs" aria-label="Hábitos de hoje"><header><b>🌱 HÁBITOS</b><small class="meta">${feitos}/${hs.length}</small></header><div class="dia-habs-l">${hs.map((h) => { const v = m[h.id] || ''; return `<button type="button" class="dia-hab ${v === 'x' ? 'ok' : v === '-' ? 'folga' : ''}" data-act="hab-set" data-h="${h.id}" data-v="${v === 'x' ? '' : 'x'}" title="${esc(h.name)}: ${v === 'x' ? 'feito (toque pra desfazer)' : v === '-' ? 'folga (toque = fiz)' : 'toque quando fizer'}"><span>${h.icon}</span><small>${esc(h.name)}</small></button>`; }).join('')}</div></div>`;
+  const tg = dia === td ? `<button type="button" class="btn sm ghost hab-ontem" data-act="hab-ontem" title="${habOntem ? 'Voltar pros de hoje' : 'Ver e marcar os hábitos de ontem'}">${habOntem ? 'HOJE ►' : '◄ ONTEM'}</button>` : '';
+  return `<div class="dia-habs" aria-label="Hábitos de ${d === td ? 'hoje' : fmtDM(d)}"><header><b>🌱 HÁBITOS${d !== td ? ` <small class="meta">${d === addDays(td, -1) ? 'ONTEM' : fmtDM(d)}</small>` : ''}</b><small class="meta">${feitos}/${hs.length}</small>${tg}</header><div class="dia-habs-l">${hs.map((h) => { const v = m[h.id] || ''; return `<button type="button" class="dia-hab ${v === 'x' ? 'ok' : v === '-' ? 'folga' : ''}" data-act="hab-set" data-d="${d}" data-h="${h.id}" data-v="${v === 'x' ? '' : 'x'}" title="${esc(h.name)}: ${v === 'x' ? 'feito (toque pra desfazer)' : v === '-' ? 'folga (toque = fiz)' : 'toque quando fizer'}"><span>${h.icon}</span><small>${esc(h.name)}</small></button>`; }).join('')}</div></div>`;
 }
+/** v12.2: os hábitos FEITOS no dia, só os ícones (cabeçalho da SEMANA) */
+const habIcons = (d) => { const m = S.marks.days[d]?.h || {}, hs = (S.core.habits || []).filter((h) => m[h.id] === 'x'); return hs.length ? `<span class="sem-habs" title="Hábitos feitos: ${esc(hs.map((h) => h.name).join(', '))}">${hs.map((h) => h.icon).join('')}</span>` : ''; };
 /** v10.13: escolher um bloco pra trazer pro dia (com busca) */
 function openBlkPick(d) {
   const td = today(), list = S.quests.blocks.filter((b) => b.st !== 'done' && b.group !== 'bs' && b.title !== A.AVULSAS && !(b.dias || []).includes(d) && !(b.due && (d === td ? b.due <= d : b.due === d))) // os que já estão no dia (pelo prazo) não aparecem.sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || winName(a).localeCompare(winName(b)));
@@ -609,7 +615,8 @@ export function extendPlanos(ACTIONS, FORMS) {
     'dia-blk-add': (d) => { const b = S.quests.blocks.find((x) => x.id === d.id); if (!b) return; const ds = [...new Set([...(b.dias || []), d.d])].sort(); A.updateBlock(d.id, { dias: ds }); closeModal(); sfx('drop'); toast(`◆ ${esc(R.blockName(b).slice(0, 40))} no dia ${fmtDM(d.d)}. Arraste pra uma hora, se quiser.`); window.__render?.(); },
     'dia-blk-del': (d) => { const b = S.quests.blocks.find((x) => x.id === d.id); if (!b) return; const ds = (b.dias || []).filter((x) => x !== d.d); A.updateBlock(d.id, { dias: ds.length ? ds : undefined, ...(ds.length ? {} : { at: undefined }) }); sfx('tab'); window.__render?.(); },
     'dia-zone': (d) => { if (picked) dropZone(picked, d.z); else toast('Arraste uma tarefa até aqui (no celular: toque na tarefa e depois aqui).'); },
-    'hab-set': (d) => { A.setHabit(today(), d.h, d.v); sfx(d.v === 'x' ? 'habit' : 'tab'); const m = document.querySelector('.modal .hab-list'); if (m) { m.outerHTML = habList(); window.__deaccent?.(document.querySelector('.modal')); } else window.__render?.(); },
+    'hab-ontem': () => { habOntem = !habOntem; window.__render?.(); },
+    'hab-set': (d) => { A.setHabit(d.d || today(), d.h, d.v); sfx(d.v === 'x' ? 'habit' : 'tab'); const m = document.querySelector('.modal .hab-list'); if (m) { m.outerHTML = habList(); window.__deaccent?.(document.querySelector('.modal')); } else window.__render?.(); },
     horda: () => openHorda(),
     'horda-do': (d) => hordaDo(d),
     // v10.15: DIA | SEMANA, camadas e abrir um dia da semana
