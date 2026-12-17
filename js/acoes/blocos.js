@@ -219,7 +219,8 @@ export function taskToBlock(id, dest = 'bd', cad = null) {
 /** v12.1 (pedido do dono): preenchimento de qualquer cor (com transparência) no fundo de uma janela das MISSÕES. key = 'bd' | 'w:<id>' | 'boss'; cor vazia = sem cor */
 export function setWinCor(key, cor) {
   const ok = /^#[0-9a-f]{6}$/i.test(cor || '');
-  return commit(['core'], () => { S.core.winCor ||= {}; if (ok) S.core.winCor[key] = cor.toLowerCase(); else delete S.core.winCor[key]; }, { label: 'cor da janela' });
+  key = String(key).replace(/^g:/, ''); // v12.6: a janela ✎ das de fábrica mandava 'g:bd' e a aba lia 'bd' (a cor nunca aparecia)
+  return commit(['core'], () => { S.core.winCor ||= {}; delete S.core.winCor['g:' + key]; S.core.winCor[key] = ok ? cor.toLowerCase() : 'none'; }, { label: 'cor da janela' }); // v12.6: toda janela tem cor própria; 'none' = SEM COR de propósito
 }
 export function setLabel(key, value) {
   return commit(['core'], () => {
