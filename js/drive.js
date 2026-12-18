@@ -106,9 +106,13 @@ export async function driveSync({ interactive = true, render = () => {} } = {}) 
     const remoteHash = String(hash(JSON.stringify(remote.docs || {})));
     if (remoteHash === localNow) { ls.set('gamify-ui:gsnap', localNow); markBackup(); ok = true; if (interactive && !quiet) toast('☁ Já está tudo igual', 'good'); return; }
     const remoteChanged = remoteHash !== lastSynced;
-    let useRemote = remoteChanged && !localChanged;
-    if (remoteChanged && localChanged) useRemote = await ask('Os dois lados mudaram', `A nuvem foi atualizada em ${new Date(file.modifiedTime).toLocaleString('pt-BR')} e este aparelho também tem mudanças novas. Qual versão vale?`, 'USAR A DA NUVEM', false) ? true : false;
-    if (remoteChanged && localChanged && !useRemote && !(await ask('Manter este aparelho?', 'A versão da nuvem será substituída pela daqui.', 'MANTER ESTE', true))) { pill('idle'); return; }
+    // v12.7 (o dono limpou o navegador do PC e o app ficou vazio): aparelho que NUNCA sincronizou (ou está vazio) e já tem dados na nuvem
+    // = baixa da nuvem sem perguntar. Antes perguntava "os dois lados mudaram" e um toque errado subia o PC vazio por cima do Drive.
+    // O restoreDocs guarda antes uma cópia do que tinha aqui, então dá pra voltar.
+    const novo = !lastSynced || !S.core;
+    let useRemote = novo || (remoteChanged && !localChanged);
+    if (!novo && remoteChanged && localChanged) useRemote = await ask('Os dois lados mudaram', `A nuvem foi atualizada em ${new Date(file.modifiedTime).toLocaleString('pt-BR')} e este aparelho também tem mudanças novas. Qual versão vale?`, 'USAR A DA NUVEM', false) ? true : false;
+    if (!novo && remoteChanged && localChanged && !useRemote && !(await ask('Manter este aparelho?', 'A versão da nuvem será substituída pela daqui.', 'MANTER ESTE', true))) { pill('idle'); return; }
     if (useRemote) { restoreDocs(remote.docs); ls.set('gamify-ui:gsnap', remoteHash); markBackup(); render(); toast('☁ Dados baixados do Drive', 'good'); sfx('coin'); }
     else { await upload(tk, file.id, JSON.stringify(exportAll())); ls.set('gamify-ui:gsnap', localNow); markBackup(); if (interactive && !quiet) toast('☁ Enviado pro Drive', 'good'); }
     ok = true;
@@ -126,6 +130,13 @@ export function driveSoon(render) {
   clearTimeout(soonT); soonT = setTimeout(() => driveSync({ interactive: false, render }), 20e3);
 }
 
+/** v12.7: na tela do aparelho vazio (JOGO NOVO / IMPORTAR) dá pra trazer tudo do Drive sem começar um jogo novo */
+export function driveWelcome() {
+  const id = clientId();
+  return `<div class="drive-bv"><p class="meta" style="margin:0 0 6px">Já usa o GAMIFY em outro aparelho? Traga tudo do seu Google Drive:</p>
+    <form data-drive="id" class="row" autocomplete="off" style="flex-wrap:nowrap"><input class="inp grow" name="id" value="${esc(id)}" placeholder="cole o ID de acesso do Google (…apps.googleusercontent.com)" aria-label="ID de acesso do Google"><button class="btn sm">SALVAR ID</button></form>
+    <button class="btn pri" data-act="drive-sync" ${id ? '' : 'disabled'} style="margin-top:8px">☁ BAIXAR DO DRIVE</button></div>`;
+}
 export function driveCard() {
   if (backendKind() !== 'local') return '';
   const id = clientId(), on = ls.get('gamify-ui:gdrive') === '1';
