@@ -3774,3 +3774,6 @@ ul.ritlista { list-style: none; margin: 0; padding: 0; display: flex; flex-direc
 .feira-nivel .fn-bolso small { font: 700 10px/1 var(--f-mono); color: var(--dim); letter-spacing: .06em; }
 .feira-nivel .fn-bolso b { font: 700 18px/1.2 var(--f-mono); }
 .feira-nivel .fn-bolso b.acc { color: var(--c-premio); }
+/* v12.7: BAIXAR DO DRIVE na tela do aparelho vazio */
+.drive-bv { margin: 26px auto 0; padding: 14px; max-width: 520px; border: 2px dashed color-mix(in srgb, var(--ink) 30%, transparent); border-radius: var(--rad); background: var(--panel); text-align: left; }
+.drive-bv .btn.pri { width: 100%; }

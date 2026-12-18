@@ -42,7 +42,7 @@ import { dropTaskSmart, extendArrastar } from './arrastar.js';
 import { extendFogueira } from './fogueira.js';
 import { extendEditores } from './editores.js';
 import { extendPrimo, openPrimoHub, primoFeedback, primoReact, primoAfterRender } from './primo.js';
-import { extendDrive, driveSoon, drivePill } from './drive.js';
+import { extendDrive, driveSoon, drivePill, driveWelcome } from './drive.js';
 import { extendImgs } from './imgs.js';
 import { autoSnapshot, backupBanner, extendBackup, markBackup, restoreDocs } from './backup.js';
 import { tripBanner, tripCheck, extendTrip } from './trip.js';
@@ -362,7 +362,7 @@ function deaccent(root) {
 }
 function welcome() {
   return `<div style="max-width:560px;margin:10vh auto;text-align:center"><h1 class="acc" style="font-size:26px">GAMIFY</h1><p class="muted">Metas, tarefas e hábitos como um jogo de verdade.</p>
-    <div class="row" style="justify-content:center;margin-top:20px"><button class="btn pri" data-act="new-game">▶ JOGO NOVO</button><button class="btn" data-act="backup-import">IMPORTAR BACKUP</button></div></div>`;
+    <div class="row" style="justify-content:center;margin-top:20px"><button class="btn pri" data-act="new-game">▶ JOGO NOVO</button><button class="btn" data-act="backup-import">IMPORTAR BACKUP</button></div>${driveWelcome()}</div>`; // v12.7: e BAIXAR DO DRIVE
 }
 // ───────────────────────── RECOMPENSAS NA TELA ─────────────────────────
 A.onFeedback((fb) => {
