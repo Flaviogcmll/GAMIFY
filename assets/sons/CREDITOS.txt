@@ -21,3 +21,6 @@ Sons da PRAGA (v6.6). Todos CC0 (domínio público), do OpenGameArt.org. Cortado
 - musica-missoes.mp3 (MISSÕES e CONQUISTAS) ← "Chill lofi inspired [loop edit]" (omfgdude, loop de qubodup)  https://opengameart.org/content/chill-lofi-inspired-loop-edit
 - musica-feira.mp3 (FEIRA) ← "Bossa Town" (KarateStudios)  https://opengameart.org/content/bossa-town
 - musica-regras.mp3 (REGRAS e ARQUIVO) ← "Meadow Thoughts" (Écrivain)  https://opengameart.org/content/meadow-thoughts
+
+(v12.9) A MOSCA que voa até a coisa atrasada é uma gravação de verdade, CC0 (domínio público), do Freesound.org. Cortada (2 s), com entrada e saída macias, baixinha, mp3 mono. O zumbido gerado no aparelho saiu.
+- mosca.mp3 ← "fly01.wav" (Kneedless)  https://freesound.org/people/Kneedless/sounds/167455/

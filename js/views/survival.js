@@ -36,8 +36,7 @@ function grid(ui) {
   }).join('');
   const xpRow = days.map((d, i) => `${i === 7 ? '<td class="sep"></td>' : ''}<td style="text-align:center;font:700 12px var(--f-display);color:var(--accent-2)">${S.marks.days[d]?.xp || ''}</td>`).join('');
   const stRow = days.map((d, i) => `${i === 7 ? '<td class="sep"></td>' : ''}<td style="text-align:center;font-size:12px;cursor:var(--cur-hand,pointer)" data-act="day-status" data-d="${d}" title="${R.dayStatus(S, d).list.map((x) => x.name).join(', ')}">${d <= td ? R.dayStatus(S, d).list.filter((x) => x.key !== 'sabado').map((x) => x.icon).join('') : ''}</td>`).join('');
-  return `<h3 class="rec-h">✓ HÁBITOS <small class="meta">toque na casinha: ✓ fiz → – folga → vazio · 66 dias forjam um hábito</small></h3>
-      <div class="row hweek-nav"><button class="btn sm" data-act="hweek" data-dir="-1" aria-label="Semana anterior">◄</button><span class="meta">${fmtDM(days[0])} – ${fmtDM(days[6])}</span><button class="btn sm" data-act="hweek" data-dir="1" aria-label="Próxima semana" ${(ui.hweek || 0) >= 0 ? 'disabled' : ''}>►</button></div>
+  return `<div class="row hweek-nav"><button class="btn sm" data-act="hweek" data-dir="-1" aria-label="Semana anterior">◄</button><span class="meta">${fmtDM(days[0])} – ${fmtDM(days[6])}</span><button class="btn sm" data-act="hweek" data-dir="1" aria-label="Próxima semana" ${(ui.hweek || 0) >= 0 ? 'disabled' : ''}>►</button></div>
     <div class="grid2w"><table class="hg"><thead><tr><th></th>${head}<th class="info-h" title="🔥 dias seguidos · bônus de XP · ⚒ quanto falta pra forjar (66 dias)">SEQUÊNCIA</th></tr></thead><tbody>${body}
       <tr><th class="hn dim">XP DO DIA</th>${xpRow}<td></td></tr><tr><th class="hn dim">STATUS <span class="meta">(toque)</span></th>${stRow}<td></td></tr></tbody></table></div>
   ${weekCard(today(), ui)}${ligaBar()}`; // v10.5 (pedido do dono): o RESUMO DA SEMANA saiu; os DESAFIOS ficaram pequenos, em duas colunas
@@ -73,16 +72,20 @@ function streakInfo(h, td) {
 export function viewSurvival(ui) {
   const td = today();
   const st = R.dayStatus(S, td);
-  return `<div class="page-actions"><button class="btn" data-act="rest-day">🏕 DESCANSO HOJE</button><button class="btn ${R.tripNow(S) ? 'pri' : ''}" data-act="trip" title="Viagem ou visitas: congela o jogo enquanto você está fora">✈ ${R.tripNow(S) ? 'VOLTEI' : 'VIAGEM'}</button><button class="btn" data-act="edit-habits">✎ HÁBITOS</button><button class="btn" data-act="revisao" title="Domingo, 10 minutos: arquivar, esvaziar a caixa de entrada, escolher as 3 missões e planejar a segunda">🧭 REVISÃO DA SEMANA</button></div> <!-- v7.7: os botões vêm antes dos quadrinhos -->
+  return `<div class="page-actions"><button class="btn" data-act="revisao" title="Domingo, 10 minutos: arquivar, esvaziar a caixa de entrada, escolher as 3 missões e planejar a segunda">🧭 REVISÃO DA SEMANA</button></div> <!-- v7.7: os botões vêm antes dos quadrinhos -->
     <div class="status-solto" title="Toque num status pra ver o que é e como resolver">${statusChips(st, R.alerts(S, td)) || '<span class="meta">🎭 nenhum buff nem debuff hoje.</span>'}</div>
-    ${recorrentes(ui, td)}${ritmoBanner(td)}${vitrine({ k: 'c:survival:rotina', v: 'rotina', title: '🕰 ROTINA', sub: 'A semana hora a hora.', topo: topoOf('rotina'), host: ['tia-mia', 3, 'TIA MIA e a lida de todo dia'], shut: isCollapsed('c:survival:rotina'), body: rotinaBody(ui) })}
+    ${ritmoBanner(td)}${vitrine({ k: 'c:survival:rotina', v: 'rotina', title: '🕰 ROTINA', sub: 'A semana hora a hora.', topo: topoOf('rotina'), host: ['tia-mia', 3, 'TIA MIA e a lida de todo dia'], shut: isCollapsed('c:survival:rotina'), body: rotinaBody(ui) })}
     ${anotacoesBanner()}`;
 }
-/** v10.19 RECORRENTES = HÁBITOS + RITUAIS num banner só (pedido do dono) */
-function recorrentes(ui, td) {
-  const k = 'c:survival:recorrentes', shut = isCollapsed(k);
-  return vitrine({ k, v: 'recorrentes', title: '🔁 RECORRENTES', sub: 'Hábitos e rituais.', topo: topoOf('survival'), host: ['eve-la', 3, 'EVE LÃ: o que volta sempre, a gente cuida sempre'], shut, body: shut ? '' : `${grid(ui)}${ritualsPart(td)}` });
+/** v12.9 (pedido do dono: "HÁBITOS vai pras MISSÕES, igual os RITUAIS"): o RECORRENTES saiu daqui. Os hábitos são uma janela FIXA
+ *  das MISSÕES (BOSSES · RITUAIS · HÁBITOS) e as MELHORES DATAS dos rituais moram no fim da janela RITUAIS. */
+export function habitosJanela(ui) {
+  return `<div class="hab-jan"><div class="row hab-acts"><button class="btn sm" data-act="edit-habits">✎ EDITAR HÁBITOS</button><small class="meta">toque na casinha: ✓ fiz → – folga → vazio · 66 dias forjam um hábito</small></div>${grid(ui)}</div>`;
 }
+/** quantos hábitos de hoje ainda faltam marcar (o número na aba HÁBITOS) */
+export const habFaltam = () => { const td = today(); return (S.core.habits || []).filter((h) => !S.marks.days[td]?.h?.[h.id]).length; };
+/** MELHORES DATAS dos rituais (no fim da janela RITUAIS, vista LISTA) */
+export const melhoresDatasRit = () => melhoresDatas([...S.core.rituals, ...R.ritTarefas(S)], today());
 /** v10.18 MEU RITMO (pedido do dono): ritmo real, prazos cumpridos, picos (e o tombo do dia seguinte), dias da semana e as que mais voltam.
  *  v10.19: a NOTA DA SEMANA automática fica no topo, a informação em blocos mais claros e o baú/peso/histórico (era a REFLEXÃO) no fim. */
 function notaCard(td) {
@@ -145,13 +148,6 @@ export function ritualRow(r, td = today()) {
   const s = R.ritualStatus(r, td);
   return `<div class="li" data-rit="${r.id}"><div class="lt" data-act="edit-ritual" data-id="${r.id}" style="cursor:var(--cur-hand,pointer)">${RIT_ICON[r.type] || '🔁'} ${esc(r.name)}${ritMk(r)}<small>${s.next ? DOW[weekday(s.next)] + ' ' + fmtDM(s.next) : '—'}${s.plan ? ' · dia marcado por você' : ' · ' + R.ritualRepete(r)}${r.at ? ` · às ${esc(r.at)}` : ''}</small>${ritSteps(r)}</div>
       <div class="row" style="flex-wrap:nowrap;gap:6px">${((m) => moscasHtml(m.n, m.title))(R.moscasRit(r))}<span class="chip ${s.left != null && s.left <= 0 ? 'late' : s.tone === 'bad' ? 'late' : s.tone === 'warn' || (s.left != null && s.left <= 1) ? 'week' : 'soon'}">${esc(s.label)}</span><button class="btn sm ghost" data-act="ritual-plan" data-id="${r.id}" title="Marcar o dia em que vou fazer">📅</button>${r.last === td ? `<button class="btn sm ghost" data-act="ritual-undo" data-id="${r.id}" title="Desfazer">↺</button>` : `<button class="btn sm bj-fiz" data-act="ritual-done" data-id="${r.id}">${bjSvg('rit')} FIZ</button>`}</div></div>`;
-}
-function ritualsPart(td) {
-  // v12 (pedido do dono): os RITUAIS viraram tarefas 🔁 e moram na janela RITUAIS das MISSÕES. Aqui ficam só os que vencem nos próximos 3 dias + o atalho.
-  const velhos = [...S.core.rituals].sort((a, b) => (R.ritualStatus(a, td).left ?? 99) - (R.ritualStatus(b, td).left ?? 99));
-  return `<div class="rec-rit" id="v-rituais"><h3 class="rec-h">🔁 RITUAIS <small class="meta">todos, pelo próximo dia</small><button class="btn sm" data-act="rit-janela">🔁 ABRIR A JANELA RITUAIS</button></h3>
-    ${ritLista({ max: 6, mais: 'na janela RITUAIS' })}
-    ${velhos.length ? `<div class="list">${velhos.map((r) => ritualRow(r, td)).join('')}</div>` : ''}${melhoresDatas([...velhos, ...R.ritTarefas(S)], td)}</div>`;
 }
 /** v10.19 MELHORES DATAS (pedido do dono): pela média de quando você FEZ cada ritual, a frequência que combina com a sua rotina + APLICAR */
 function melhoresDatas(list, td) {

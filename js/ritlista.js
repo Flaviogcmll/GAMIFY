@@ -1,11 +1,12 @@
 // v12.3 (pedido do dono: "não tô gostando de como está RECORRENTES e RITUAIS"): uma LISTA ÚNICA com todos os 🔁,
 // onde quer que morem (na janela RITUAIS ou espelhados de outros blocos), em ordem do próximo dia.
-// Cada linha: ☐ · nome · 🔁 de quanto em quanto · próximo: dia · de onde vem. Usada na janela RITUAIS (vista 📋 LISTA) e no RECORRENTES.
+// Cada linha: ☐ · nome · 🔁 de quanto em quanto · próximo: dia · de onde vem. Usada na janela RITUAIS (vista 📋 LISTA).
 import { S } from './store.js';
 import * as R from './rules.js';
 import { esc, fmtDM, today, weekday, diffDays } from './util.js';
 import { voltaCurta } from './ui.js';
 import { moscasHtml } from './moscas.js';
+import { isCollapsed } from './recolher.js';
 
 const DOW = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
 const clean = (s) => String(s || '').replace(/^(↳|>)\s*/, '').replace(/\s*\(\s*\d+\s*XP\s*\)/i, '').trim();
@@ -47,7 +48,10 @@ function parte(kind, max, mais, td) {
 }
 /** v12.4: duas partes — 🔁 RITUAIS (cobrados) e ↩ VAI E VOLTA (tarefas marcadas nos outros blocos). max = N primeiros de cada */
 export function ritLista({ max = 0, mais = '', add = '' } = {}) {
-  const td = today(), rit = parte('rit', max, mais, td), vv = parte('vv', max, mais, td);
-  return `<h3 class="rl-h">🔁 RITUAIS <small class="meta">têm dia certo · atrasar chama a Praga</small></h3>${add}${rit || '<div class="empty">Nenhum ritual ainda. Escreva "+ novo ritual" aqui.</div>'}
-    ${vv ? `<h3 class="rl-h vv">↩ VAI E VOLTA <small class="meta">tarefas dos blocos · fez, sai e volta sozinha · sem cobrança</small></h3>${vv}` : ''}`;
+  // v12.9 (pedido do dono: "uma forma de recolher, pra aliviar a tela"): cada parte recolhe tocando no título (lembra: rl:rit / rl:vv)
+  const td = today(), nR = ritItens('rit').length, nV = ritItens('vv').length, shR = isCollapsed('rl:rit'), shV = isCollapsed('rl:vv');
+  const rit = shR ? '' : parte('rit', max, mais, td), vv = shV ? '' : parte('vv', max, mais, td);
+  const tit = (k, sh, ico, nome, n, sub) => `<h3 class="rl-h ${k === 'vv' ? 'vv' : ''}" data-act="collapse" data-k="rl:${k}" title="${sh ? 'Abrir' : 'Recolher'}"><span class="chev">${sh ? '▸' : '▾'}</span> ${ico} ${nome} <small class="num">${n}</small> <small class="meta">${sub}</small></h3>`;
+  return `${tit('rit', shR, '🔁', 'RITUAIS', nR, 'têm dia certo · atrasar chama a Praga')}${shR ? '' : add + (rit || '<div class="empty">Nenhum ritual ainda. Escreva "+ novo ritual" aqui.</div>')}
+    ${nV ? tit('vv', shV, '↩', 'VAI E VOLTA', nV, 'tarefas dos blocos · fez, sai e volta sozinha · sem cobrança') + vv : ''}`;
 }

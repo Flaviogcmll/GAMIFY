@@ -280,6 +280,10 @@ function cmdsHtml(trip) {
   // v12.4 (pedido do dono): os 4 grupos voltam à vista, com os 3 botões de cada um
   return `<div class="pcmd-wrap">${CMD_GROUPS.map(([g, list]) => `<div class="pcmd-g"><small>${g}</small><div class="pcmds">${list.map(btn).join('')}</div></div>`).join('')}</div>`;
 }
+/** v12.9 (pedido do dono: "os botões podem ficar lá em cima, ao lado da caixa de entrada; um lugar só"): o ☰ do topo abre os 12 botões */
+export function cmdMenu() {
+  return `<details class="tmenu"><summary class="btn sm tmenu-b" title="Botões: travei, organizar, dia diferente, manutenção" aria-label="Botões">☰</summary><div class="tmenu-pop">${cmdsHtml(!!R.tripNow(S))}</div></details>`;
+}
 /** ▶ 5 MIN sem tarefa escolhida: o SAPO; senão a primeira atrasada/pra hoje; senão a de prazo mais perto */
 function comecarAgora() {
   const td = today(), ok = R.openTasks(S).filter((t) => t.st !== 'wait' && t.color !== 'black' && t.st !== 'sent');
@@ -340,8 +344,7 @@ function body(big, compact = false) {
       ${statusIcons()}
       ${brasLine(pet)}
       ${loboLine()}
-      ${askHtml()}
-      ${cmdsHtml(trip)}</div></div>`; // v10.9: 3 grupos de 3 + ⋯ mais
+      ${askHtml()}</div></div>`; // v12.9: os botões saíram daqui (moram no ☰ do topo)
 }
 /** cartão da aba QUESTS */
 /** v8.5 (pedido do dono): imagem, fala e "PRIMO está…" presos no topo do painel da direita; o cartão (status, BRASINHA, lobo, pedido, botões) rola por baixo */
@@ -397,7 +400,9 @@ export function extendPrimo(ACTIONS, FORMS) {
     'ask-claim': () => { const r = PS.claimAsk(); if (r?.error) { sfx('error'); toast(esc(r.error), 'bad'); return; } sfx('chest'); confetti(40); if (document.querySelector('.modal')) rehub(); },
     // v7.2: comando do cartão do PRIMO = o comando de sempre + uma frase dele
     'comecar-agora': () => comecarAgora(),
-    pcmd: (d, e) => { const f = ACTIONS[d.k]; if (!f) return; const r = f(d, e); const L = CMD_LINES[d.k]; if (L) setTimeout(() => primoSay(L[Math.floor(Math.random() * L.length)], MOODS[primoMood()].expr), 60); return r; },
+    pcmd: (d, e) => { document.querySelectorAll('details.tmenu[open]').forEach((x) => x.removeAttribute('open')); const f = ACTIONS[d.k]; if (!f) return; const r = f(d, e); const L = CMD_LINES[d.k]; if (L) setTimeout(() => primoSay(L[Math.floor(Math.random() * L.length)], MOODS[primoMood()].expr), 60); return r; },
   });
 }
 export { claudeCount };
+// v12.9: o ☰ do topo fecha ao tocar fora dele
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('details.tmenu')) document.querySelectorAll('details.tmenu[open]').forEach((x) => x.removeAttribute('open')); });

@@ -14,6 +14,7 @@ import { tone } from './views/rotina.js';
 import { markIcons, shareDia } from './meudia.js';
 import { mesCard, anoCard, calDrop, viewToggle, extendMes, planosOff } from './mes.js';
 import { horasQueRendem, diaLimpo } from './estat.js';
+import { semanaCards } from './semana.js'; // v12.9: MISSÕES e BOSS DA SEMANA moram na AGENDA
 const hh = (h) => String(h).padStart(2, '0') + 'h';
 /** v11.5 (pedido do dono: "dicas de neurociência e estatísticas no MEU DIA"): a fase de agora + as SUAS horas que mais rendem */
 function neuroLinha() {
@@ -197,7 +198,7 @@ export function diaCard(ui, shut = false) {
       <form class="addline" data-form="dia-add" data-d="${d}" autocomplete="off"><input class="inp" name="text" placeholder="+ o que fazer ${dayName(d) === 'HOJE' ? 'hoje' : 'nesse dia'}" aria-label="Nova tarefa nesse dia"></form>
       <div class="dia-zones"><span class="dia-zone" data-dia-zone="amanha" data-act="dia-zone" data-z="amanha" title="Solte aqui (ou toque, no celular) pra passar pro dia seguinte">→ ${d === td ? 'AMANHÃ' : 'DIA SEGUINTE'}</span><span class="dia-zone sem" data-dia-zone="sem" data-act="dia-zone" data-z="sem" title="Solte aqui pra adiar SEM DATA (custa como adiar e pede o 1º passo)">⏸ SEM DATA</span><span class="dia-zone ok" data-dia-zone="feita" data-act="dia-zone" data-z="feita" title="Solte aqui pra marcar como feita">✓ FEITA</span></div>
       ${blocksH}<div class="mess-pile">${mess}${ritsH}${loose.length || rits.length ? '' : '<p class="meta" style="margin:6px 0">Nada solto. Arraste uma tarefa da hora pra cá pra tirar o horário.</p>'}</div>
-      ${trens ? `<div class="dia-trens" title="Os TREM do dia: quanto mais vezes remarcado, mais feio (FEI · CUSTOSO 1-2 · TRAPAIADO 3+)">${trens}</div><small class="meta dia-tr-n">${resumo}</small>` : ''}${hordaH}${habMini(d)}</aside></div>`;
+      ${trens ? `<div class="dia-trens" title="Os TREM do dia: quanto mais vezes remarcado, mais feio (FEI · CUSTOSO 1-2 · TRAPAIADO 3+)">${trens}</div><small class="meta dia-tr-n">${resumo}</small>` : ''}${hordaH}${habMini(d)}${semanaCards()}</aside></div>`;
   return vitrine({ k: 'c:agenda:meu-dia', v: 'meu-dia', title: `🗓 MEU DIA · ${dayName(d)} ${fmtDM(d)}`, sub: `${timed.length} com hora · ${loose.length} na bagunça${rits.length ? ` · ${rits.length} ritual(is)` : ''}`, topo: `assets/topo/rotina-${lightNow() === 'noite' ? 'noite' : 'dia'}.webp`, host: ['primo', 3, 'PRIMO com a lista do dia'], shut, body });
 }
 
@@ -235,7 +236,7 @@ function semCard(ui, shut) {
     return `<div class="sem-c ${day < td || (day === td && cur && toMin(h) < toMin(cur)) ? 'past' : ''} ${now ? 'now' : ''} ${day === td ? 'hoje' : ''}" data-sem-d="${day}" data-sem-h="${esc(h)}"${rot ? ` style="${tone(rot)}" title="${esc(rot)}"` : ''}>${rot ? `<small class="sem-rot" data-full="${esc(rot)}">${esc(rot.slice(0, 22))}</small>` : ''}${(cells[day + '|' + h] || []).join('')}</div>`; }).join('')}`).join('')}</div></div>`;
   const nav = `<!--agnav--><div class="row dia-nav"><button class="btn sm" data-act="ag-dia" data-dir="-7" aria-label="Semana anterior">◄</button><span class="meta dia-n"><b>SEMANA</b> ${fmtDM(days[0])} a ${fmtDM(days[6])}</span><button class="btn sm" data-act="ag-dia" data-dir="7" aria-label="Próxima semana">►</button>${ui.agDay ? '<button class="btn sm ghost" data-act="ag-dia" data-dir="0">HOJE</button>' : ''}<span class="grow"></span>${semToggle(true)}</div><!--/agnav-->`;
   const tip = `<p class="meta sem-tip">${picked ? '<b>Agora toque num dia e numa hora.</b>' : coarse() ? 'Toque numa tarefa e depois num quadrinho pra mudar o dia ou a hora. Toque no dia lá em cima pra abrir ele.' : 'Arraste uma tarefa pra outro dia ou hora. Clique no dia lá em cima pra abrir ele (e a bagunça 🧺 sem horário).'}</p>`;
-  const body = `${nav}${camBar(days.some((x) => x >= td) ? days.filter((x) => x >= td) : days)}${tip}${grid}`;
+  const body = `${nav}${semanaCards(true)}${camBar(days.some((x) => x >= td) ? days.filter((x) => x >= td) : days)}${tip}${grid}`;
   return vitrine({ k: 'c:agenda:meu-dia', v: 'meu-dia', title: `📆 MINHA SEMANA · ${fmtDM(days[0])} a ${fmtDM(days[6])}`, sub: '7 dias lado a lado', topo: `assets/topo/rotina-${lightNow() === 'noite' ? 'noite' : 'dia'}.webp`, host: ['primo', 3, 'PRIMO com a lista do dia'], shut, body });
 }
 /** soltar numa casinha da SEMANA: mesmo dia = só a hora; outro dia = prazo novo (o caminho único setDue) com a hora junto */
@@ -559,7 +560,7 @@ function changeHtml() {
   return `<div class="planos">${quem('rosemia', 2, sorte(['Mudou o plano? Eu já tinha visto isso na bola de cristal.', 'O futuro mudou, menino. Arruma aqui que eu leio de novo.', 'Bora passar o pente fino: o que ficou, o que é hoje, o que é amanhã.']))}<h2>🔀 revisar</h2>
     <div class="seg pc-tabs" style="margin:6px 0 10px">${PC_TABS.map(([k, ic, n]) => `<button class="${pcTab === k ? 'on' : ''}" data-act="pc-tab" data-v="${k}">${ic} ${n}${cnt[k] ? ` <small class="pc-n ${k === 'atras' ? 'bad' : ''}">${cnt[k]}</small>` : ''}</button>`).join('')}</div>
     ${body}
-    <p class="meta" style="margin:8px 0 0">${pcTab === 'hab' ? 'Os hábitos de ontem ficam em JORNADA → ESTATÍSTICAS.' : ''}</p>
+    <p class="meta" style="margin:8px 0 0">${pcTab === 'hab' ? 'Os hábitos de ontem ficam em MISSÕES → HÁBITOS.' : ''}</p>
     <div class="actions"><button class="btn pri" data-close>PRONTO</button></div></div>`;
 }
 export function openPlanChange(tab) {

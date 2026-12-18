@@ -41,7 +41,7 @@ import { gridOrder, extendPainel } from './painel.js';
 import { dropTaskSmart, extendArrastar } from './arrastar.js';
 import { extendFogueira } from './fogueira.js';
 import { extendEditores } from './editores.js';
-import { extendPrimo, openPrimoHub, primoFeedback, primoReact, primoAfterRender } from './primo.js';
+import { extendPrimo, openPrimoHub, primoFeedback, primoReact, primoAfterRender, cmdMenu } from './primo.js';
 import { extendEmdia } from './emdia.js';
 import { extendDrive, driveSoon, drivePill, driveWelcome } from './drive.js';
 import { extendImgs } from './imgs.js';
@@ -136,7 +136,7 @@ function header() {
     <!-- v12.5 (pedido do dono): o NÍVEL saiu do topo (mora na FEIRA); no lugar, a BUSCA grande: achar qualquer tarefa, bloco ou ritual -->
     <button type="button" class="busca-top" data-act="find" title="Buscar e ir direto (Ctrl+K)" aria-label="Buscar"><span class="bt-i">🔍</span><span class="bt-ph">procurar tarefa, bloco, ritual…</span><kbd>Ctrl K</kbd></button>
     <div class="row" style="gap:6px;flex-wrap:nowrap">
-      <div class="wallet"><button type="button" class="coin emdia-b" data-act="emdia" title="⚡ PÔR EM DIA: atrasadas, hoje, hábitos e ideias, um toque cada" aria-label="Pôr em dia">⚡</button>${ideiaBtn()}${inboxBtn()}${drivePill()}</div><!-- v12.6 (pedido do dono): XP, FERRO e 🎟 saíram do topo; moram só na FEIRA -->
+      <div class="wallet">${cmdMenu()}${ideiaBtn()}${inboxBtn()}${drivePill()}</div><!-- v12.6 (pedido do dono): XP, FERRO e 🎟 saíram do topo; moram só na FEIRA -->
       <div class="tools">${using.map((p) => `<button class="timer-chip" data-act="goto-bag" title="${esc(p.item)}" data-countdown="${p.endsAt}">${mmss(p.endsAt - Date.now())}</button>`).join('')}
         <button class="btn sm" data-act="undo" data-undo-btn ${A.undoState().undo ? '' : 'disabled'} title="Desfazer (Ctrl+Z)" aria-label="Desfazer">↩</button><button class="btn sm" data-act="redo" data-redo-btn ${A.undoState().redo ? '' : 'disabled'} title="Refazer (Ctrl+Y)" aria-label="Refazer">↪</button>
         <button class="btn sm" data-act="mode" title="Dia/noite (N)">${px(night ? 'moon' : 'sun', 12)}</button>
@@ -211,7 +211,7 @@ function render() {
     else if (S._blowNew) toast(`💥 ${S._blowNew} prazo(s) estourou(aram). Faltam ${R.blowState(S).left} pro castigo.`);
     try { if (!localStorage.getItem('gamify-ui:tour')) setTimeout(tour, 600); else tripCheck(); } catch { /* */ }
   }
-  document.getElementById('top').innerHTML = header(); window.__drivePill?.();
+  { const aberto = !!document.querySelector('details.tmenu[open]'); document.getElementById('top').innerHTML = header(); window.__drivePill?.(); if (aberto) document.querySelector('details.tmenu')?.setAttribute('open', ''); } // v12.9: o ☰ continua aberto se a tela redesenhar
   document.getElementById('tabs').innerHTML = tabOrder().map(([k, n, ic]) => `<a href="#${SUBS[k] ? subHref(k) : k}" draggable="true" data-tabk="${k}" class="${k === mainOf(cur) ? 'on' : ''}">${px(ic, 12)}${n}</a>`).join('');
   const bn = (k, n, ic, cls = '') => `<a href="#${SUBS[k] ? subHref(k) : k}" class="${cls} ${k === mainOf(cur) ? 'on' : ''}">${px(ic, 18)}${n}</a>`;
   document.getElementById('bottom').innerHTML = bn('agenda', 'AGENDA', 'agenda') + bn('quests', 'MISSÕES', 'quests') + bn('shop', 'FEIRA', 'shop', 'primo-btn') + bn('conquistas', 'JORNADA', 'conquistas') + bn('regras', 'REGRAS', 'regras');
@@ -237,7 +237,7 @@ function render() {
   if (cf && !cf.paid && cur !== 'regras') bodyHtml = recolherView(cf);
   if (cf?.auto && !document.hidden) setTimeout(() => { if (R.curfewState(S)?.auto && !document.hidden) A.autoSleepLate(); }, 1500);
   $main.innerHTML = banners.join('') + bodyHtml;
-  { const q = $main.querySelector(':scope > .quests.has-wfill'); if (q) $main.style.setProperty('--wfill', q.style.getPropertyValue('--wfill')); else $main.style.removeProperty('--wfill'); } // v12.6: a cor da janela pinta a página inteira (a variável mora no .quests, o fundo é do #main)
+  $main.style.removeProperty('--wfill'); // v12.9: a cor da janela não pinta mais a página (fica só no quadro da janela, .qjan)
   setStick();
   scrollTo(0, y);
   try { layoutMural($main); } catch (err) { console.error(err); } // v11.3: o MURAL voltou (post-its soltos no PC)
@@ -428,9 +428,8 @@ function jumpRit(id) {
   const tr = !S.core.rituals.some((r) => r.id === id) && S.quests.tasks.find((t) => t.ritFrom === id && t.cycle); // v12: ritual antigo virou tarefa 🔁
   if (tr) return jump(tr.id);
   closeModal();
-  openUp(['c:survival:recorrentes']);
-  if (!isCollapsed('rit-todos')) toggleCollapse('rit-todos'); // v11.3: os rituais mais longe ficam escondidos; ir até um mostra todos
-  if (route() !== 'survival') location.hash = '#survival'; else render();
+  ui.qtab = 'w:' + R.RIT_WIN; ui.mm = false; // v12.9: os rituais moram só na janela RITUAIS das MISSÕES
+  if (route() !== 'quests') location.hash = '#quests'; else render();
   setTimeout(() => glow(`[data-rit="${CSS.escape(id)}"]`), 250);
 }
 function jump(id) {
@@ -454,6 +453,7 @@ function jumpBlock(bid) {
   openUp(['b:' + b.id, 'g:' + b.group, 'g:bs']);
   if (b.st === 'done') ui.showDone = true; if (b.color === 'black') ui.showStalled = true;
   ui.qtab = tabOfBlock(b);
+  try { localStorage.setItem('gamify-ui:qvista:' + ui.qtab, 'blocos'); } catch { /* */ } // v12.9: ir até um BLOCO mostra a janela em ▦ BLOCOS
   if (route() !== 'quests') location.hash = '#quests'; else render();
   glow(`[data-drop-block="${bid}"]`);
 }
@@ -594,7 +594,7 @@ const ACTIONS = {
   // v5.16 (2E) FOCO AGORA: concluir, pular pra outra sugestão, ir até a tarefa
   'rot-chip-del': (d) => { const l = [...(S.core.routine?.[d.k] || [])]; l.splice(+d.i, 1); A.setRoutineList(d.k, l); sfx('tab'); },
   credits: () => openModal(`<h2>ⓘ créditos</h2><p class="muted">PRIMO, rostos, BRASINHA, cenários e ícone: arte gerada por IA com direção do autor do app.</p>
-    <p class="muted">Porquinho clássico em pixel: "Free Pets Pack" por <a href="https://frakassets.itch.io/free-pets-pack" target="_blank" rel="noopener">Frakassets</a> (CC BY 4.0). Ícones da loja: Kenney (CC0). Fogueira: "Fireplace sound loop" (CC0). Músicas (CC0, OpenGameArt): "Apple Cider" (Zane Little Music), "Chill lofi inspired" (omfgdude, loop de qubodup), "Bossa Town" (KarateStudios) e "Meadow Thoughts" (Écrivain). Fontes: Pixelify Sans (The Pixelify Sans Project Authors) e Roboto Mono, licença SIL OFL 1.1.</p>
+    <p class="muted">Porquinho clássico em pixel: "Free Pets Pack" por <a href="https://frakassets.itch.io/free-pets-pack" target="_blank" rel="noopener">Frakassets</a> (CC BY 4.0). Ícones da loja: Kenney (CC0). Fogueira: "Fireplace sound loop" (CC0). Músicas (CC0, OpenGameArt): "Apple Cider" (Zane Little Music), "Chill lofi inspired" (omfgdude, loop de qubodup), "Bossa Town" (KarateStudios) e "Meadow Thoughts" (Écrivain). Mosca: "fly01.wav" (Kneedless, Freesound, CC0). Fontes: Pixelify Sans (The Pixelify Sans Project Authors) e Roboto Mono, licença SIL OFL 1.1.</p>
     <div class="actions"><button class="btn" data-close>FECHAR</button></div>`),
   'toggle-done': () => { ui.showDone = !ui.showDone; render(); },
   'toggle-stalled': () => { ui.showStalled = !ui.showStalled; try { localStorage.setItem('gamify-ui:stalled', ui.showStalled ? '1' : '0'); } catch { /* */ } render(); sfx('tab'); },
@@ -1083,7 +1083,7 @@ let pendingRender = false;
 const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && $main.contains(document.activeElement);
 document.addEventListener('focusout', () => setTimeout(() => { if (pendingRender && !typing()) { pendingRender = false; render(); } }, 0));
 onChange((why) => {
-  if (why === 'status') { if (status.loaded && S.core) { document.getElementById('top').innerHTML = header(); window.__drivePill?.(); } else render(); return; }
+  if (why === 'status') { if (status.loaded && S.core) { const aberto = !!document.querySelector('details.tmenu[open]'); document.getElementById('top').innerHTML = header(); window.__drivePill?.(); if (aberto) document.querySelector('details.tmenu')?.setAttribute('open', ''); } else render(); return; }
   if (why === 'remote' && started && typing()) { pendingRender = true; return; }
   render();
 });

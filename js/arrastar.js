@@ -170,13 +170,13 @@ document.addEventListener('drop', (e) => {
 // ───────────────────────── ORDEM DAS JANELAS DO QUESTS (arrastar o nome da janela) ─────────────────────────
 let dragTab = null;
 document.addEventListener('dragstart', (e) => { const b = e.target.closest?.('[data-act="qtab"]'); if (b) { dragTab = b.dataset.tab; e.dataTransfer.setData('text/plain', dragTab); e.dataTransfer.effectAllowed = 'move'; sfx('pick'); } });
-document.addEventListener('dragover', (e) => { if (dragTab && e.target.closest?.('[data-act="qtab"]')) e.preventDefault(); });
+document.addEventListener('dragover', (e) => { if (dragTab && e.target.closest?.('[data-act="qtab"]') && !e.target.closest('.fixas')) e.preventDefault(); }); // v12.9: as 3 fixas não mudam de lugar
 document.addEventListener('drop', (e) => {
   const t = dragTab && e.target.closest?.('[data-act="qtab"]');
-  if (!t) return;
+  if (!t || t.closest('.fixas')) return;
   e.preventDefault();
   if (t.dataset.tab !== dragTab) {
-    const ids = [...document.querySelectorAll('[data-act="qtab"]')].map((x) => x.dataset.tab).filter((i) => i !== dragTab);
+    const ids = [...document.querySelectorAll('.qbar .seg:not(.fixas) [data-act="qtab"]')].map((x) => x.dataset.tab).filter((i) => i !== dragTab);
     ids.splice(ids.indexOf(t.dataset.tab), 0, dragTab);
     ls.set('gamify-ui:qtabs', JSON.stringify(ids)); sfx('drop'); renderFn();
   }
