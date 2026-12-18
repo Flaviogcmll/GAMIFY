@@ -351,9 +351,12 @@ function body(big, compact = false) {
 export function primoHead() {
   const c = R.companion(S), pet = PS.petState(), mk = primoMood(), m = MOODS[mk], st = primoState();
   const status = st.act !== 'idle' ? `${esc(c.name)} está ${esc(st.label)}` : moodLine(mk, m, c.name);
-  return `<div class="pcard side-head" data-mood="${mk}">${primoTip()}<div class="phead">${heroStage(c, pet, mk)}
+  // v13.1 (pedido do dono: "o cartão do PRIMO na direita só tem os status; funde com o do porco lá em cima, tudo uma coisa só"):
+  // um cartão só: o SAPO e a dica do relógio, o PRIMO com a BRASINHA e a fala, e embaixo status, BRASINHA, lobo e o pedido do dia
+  return `<div class="pcard side-head pfull" data-mood="${mk}">${primoTip()}<div class="phead">${heroStage(c, pet, mk)}
       <div class="speech" id="comp-speech" data-pspeech="ambient" data-act="comp-poke" title="toque pra ouvir outra"></div>
-      <div class="meta pstat">${status}${st.left ? ` · <span data-countdown="${Date.now() + st.left}">${mmss(st.left)}</span>` : ''}</div></div></div>`;
+      <div class="meta pstat">${status}${st.left ? ` · <span data-countdown="${Date.now() + st.left}">${mmss(st.left)}</span>` : ''}<span class="pname">${hearts()}<button class="icon-btn" data-act="comp-rename" title="Nome do ${esc(c.name)}" aria-label="Renomear">✎</button></span></div></div>
+    <div class="pfoot">${statusIcons()}<div class="pfoot-l">${brasLine(pet)}${loboLine()}</div>${askHtml()}</div></div>`;
 }
 export function primoCard() {
   const c = R.companion(S);

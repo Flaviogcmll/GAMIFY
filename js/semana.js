@@ -3,23 +3,33 @@
 import { S } from './store.js';
 import * as R from './rules.js';
 import { esc, today, addDays } from './util.js';
-import { taskRow, segBar } from './ui.js';
+import { segBar } from './ui.js';
 
-/** v10.14 BOSS DA SEMANA (pedido do dono: "igual às missões da semana, marco só UM"): no lugar do BOSS DO CAPÍTULO */
+/** v10.14 BOSS DA SEMANA (pedido do dono: "igual às missões da semana, marco só UM"): no lugar do BOSS DO CAPÍTULO
+ *  v13.1 (pedido do dono: "missões e boss da semana ocupam menos espaço, mais minimalista"): uma linha com a vida embaixo */
 function wbCard(wb, sunday) {
   const b = wb.b, nm = sunday ? 'próxima semana' : 'semana';
-  return `<div class="card pnote boss-r wboss ${wb.won ? 'won' : ''}" data-nocol><header><h2>👹 Boss da ${nm}</h2><span class="meta" title="as tarefas dele valem x${String(R.WBOSS_MULT).replace('.', ',')} · fechar o bloco até domingo = +${R.WBOSS_XP} XP e +1 🎟">${b ? `${wb.done}/${wb.items} ` : ''}<button class="btn sm" data-act="wboss-pick">${b ? 'TROCAR' : 'ESCOLHER'}</button></span></header>
-    ${b ? `<button type="button" class="wb-name" data-act="jump-block" data-id="${b.id}" title="Ir até o bloco">${wb.won ? '🏆 ' : '◆ '}${esc(R.blockName(b))}</button>${segBar(wb.won ? 0 : 1 - wb.pct, 'hp')}
-      <p class="meta" style="margin:6px 0 0">${wb.won ? `DERROTADO! +${R.WBOSS_XP} XP e +1 🎟` : `tarefas dele x${String(R.WBOSS_MULT).replace('.', ',')} · fechar o bloco até domingo = +${R.WBOSS_XP} XP e +1 🎟`}</p>`
-    : `<div class="empty">Escolha UM bloco pra derrotar nesta ${nm}. As tarefas dele valem mais.</div>`}</div>`;
+  const tip = `Boss da ${nm}: as tarefas dele valem x${String(R.WBOSS_MULT).replace('.', ',')} · fechar o bloco até domingo = +${R.WBOSS_XP} XP e +1 🎟`;
+  return `<div class="wb-mini ${wb.won ? 'won' : ''}" data-nocol title="${tip}"><span class="wb-ic" aria-hidden="true">👹</span>
+    ${b ? `<button type="button" class="wb-name" data-act="jump-block" data-id="${b.id}" data-full="${esc(R.blockName(b))}">${wb.won ? '🏆 ' : ''}${esc(R.blockName(b))}</button><small class="num">${wb.done}/${wb.items}</small>` : `<span class="meta wb-name">boss da ${nm}: escolha um bloco</span>`}
+    <button class="btn sm ghost" data-act="wboss-pick">${b ? 'TROCAR' : 'ESCOLHER'}</button>
+    ${b ? `<span class="wb-hp">${segBar(wb.won ? 0 : 1 - wb.pct, 'hp')}</span>` : ''}</div>`;
+}
+/** v13.1 (pedido do dono): as MISSÕES DA SEMANA viram 3 POST-ITS quadradinhos (☐ conclui, tocar no texto abre a tarefa) */
+const PN_COR = ['var(--t-mel-3)', 'color-mix(in srgb, var(--t-rosa) 45%, var(--t-papel-2))', 'color-mix(in srgb, var(--t-musgo-2) 40%, var(--t-papel-2))']; // papel de post-it, tirado da paleta das artes
+function missaoPostit(t, i) {
+  if (!t) return `<button type="button" class="mp-it vazio" data-act="weekly-pick" style="--pn:${PN_COR[i]}" title="Escolher as pedras grandes da semana">＋<small>missão ${i + 1}</small></button>`;
+  const feita = t.st === 'done' || (t.rounds || []).length, nome = String(t.text || '').replace(/\s*\(\d+\s*XP\)/i, '').replace(/^\s*(↳|>)\s*/, '');
+  const b = t.block && R.findBlock(S, t.block);
+  return `<div class="mp-it ${feita ? 'ok' : ''}" style="--pn:${PN_COR[i]};--r:${[-2, 1.5, -1][i]}deg"><button type="button" class="mp-ck" data-act="toggle" data-id="${t.id}" aria-label="${feita ? 'Desfazer' : 'Concluir'} ${esc(nome)}">${feita ? '✓' : ''}</button>
+    <button type="button" class="mp-tx" data-act="edit-task" data-id="${t.id}" data-full="${esc(nome)}">${esc(nome)}</button>${t.due ? `<small class="mp-d num">${t.due.slice(8, 10)}/${t.due.slice(5, 7)}</small>` : ''}${b ? `<small class="mp-b" data-full="${esc(R.blockName(b))}">◆ ${esc(R.blockName(b))}</small>` : ''}</div>`;
 }
 /** as duas juntas (MISSÕES e BOSS DA SEMANA). `faixa` = lado a lado (banner da SEMANA); sem = uma embaixo da outra (coluna do MEU DIA) */
 export function semanaCards(faixa = false) {
   const sunday = new Date().getDay() === 0, wm = R.weeklyMissions(S, sunday ? addDays(today(), 1) : today()), wb = R.weekBoss(S, sunday ? addDays(today(), 1) : today());
-  return `<div class="topstrip semana-cards ${faixa ? 'faixa' : 'col'}">
-    <div class="card pnote pn-wk" data-nocol><header><h2>📌 Missões da ${sunday ? 'próxima semana' : 'semana'}</h2><span class="meta" title="cada uma vale x1,5 · as 3 feitas = +100 XP e +1 🎟">${wm.done}/3 <button class="btn sm" data-act="weekly-pick">ESCOLHER</button></span></header>
-      ${wm.tasks.length ? `<ul class="tasks">${wm.tasks.map((t) => taskRow(t, { go: true, sub: t.block ? R.findBlock(S, t.block)?.title : R.areaName(t.area) })).join('')}</ul>` : '<div class="empty">Escolha as 3 pedras grandes da semana. O resto é backlog, sem culpa.</div>'}</div>
+  return `<div class="semana-mini ${faixa ? 'faixa' : 'col'}" data-nocol>
+    <div class="mp-wrap"><header class="mp-h"><b>📌 MISSÕES DA ${sunday ? 'PRÓXIMA SEMANA' : 'SEMANA'}</b><small class="num" title="cada uma vale x1,5 · as 3 feitas = +100 XP e +1 🎟">${wm.done}/3</small><button class="btn sm ghost" data-act="weekly-pick">ESCOLHER</button></header>
+      <div class="mp-row">${[0, 1, 2].map((i) => missaoPostit(wm.tasks[i], i)).join('')}</div></div>
     ${wbCard(wb, sunday)}
   </div>`;
 }
-

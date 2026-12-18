@@ -311,19 +311,20 @@ export function passGhost() {
 }
 // ───── v6.7/v8.3: AS MOSCAS GUIA. Uma mosca em CADA lugar que tem coisa atrasada (tarefas E rituais: tudo o que faz a Praga),
 // com o número quando é mais de uma. Tocar nela leva até lá e ela voa deixando uma trilha de fedor em espiral (pedido do dono).
+const vis = (a) => (a.checkVisibility ? a.checkVisibility() : !!a.offsetParent); /* v13.1 (velocidade): checkVisibility só pede o estilo; offsetParent obrigava a medir a página inteira a cada redesenho */
 function guideTarget(x, route, ui) {
   if (x.kind === 'ritual') {
-    if (route !== 'survival' || ui.mm) return [...document.querySelectorAll('#tabs a[href="#survival"], #bottom a[href="#survival"]')].find((a) => a.offsetParent) || null;
+    if (route !== 'survival' || ui.mm) return [...document.querySelectorAll('#tabs a[href="#survival"], #bottom a[href="#survival"]')].find(vis) || null;
     const row = document.querySelector(`[data-rit="${CSS.escape(x.id)}"]`); if (row) row.dataset.guia = '1';
     return null; // já está na tela: a linha do ritual só ganha o brilho
   }
   const where = R.pragaWhere(S, x.id); if (!where) return null;
-  if (route !== 'quests' || ui.mm) return [...document.querySelectorAll('#tabs a[href="#quests"], #bottom a[href="#quests"]')].find((a) => a.offsetParent) || null;
+  if (route !== 'quests' || ui.mm) return [...document.querySelectorAll('#tabs a[href="#quests"], #bottom a[href="#quests"]')].find(vis) || null;
   const tab = ui.qtab || 'listas';
   if (tab !== where.tab) return document.querySelector(`.qbar [data-act="qtab"][data-tab="${CSS.escape(where.tab)}"]`);
   const li = document.querySelector(`li.task[data-id="${CSS.escape(x.id)}"]`);
   if (li) li.dataset.guia = '1';
-  return li && li.offsetParent ? null : document.querySelector(where.block ? `[data-k="b:${CSS.escape(where.block)}"]` : `[data-k="l:${CSS.escape(where.area || '')}"]`);
+  return li && vis(li) ? null : document.querySelector(where.block ? `[data-k="b:${CSS.escape(where.block)}"]` : `[data-k="l:${CSS.escape(where.area || '')}"]`);
 }
 export function pragaGuide() {
   document.querySelectorAll('.mosca-guia').forEach((x) => x.remove());

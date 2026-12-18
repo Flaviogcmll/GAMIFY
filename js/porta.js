@@ -54,9 +54,11 @@ export function inboxItems() {
 }
 
 /** o botão do topo (header() de app.js desenha; paintInbox atualiza depois de cada render) */
+let memo = { at: 0, ep: 0, n: 0 }; // v13.1 (velocidade): o topo e o fim do redesenho pediam a mesma conta duas vezes seguidas
 export function inboxBtn() {
   let n = 0;
-  try { n = S.core ? inboxItems().length : 0; } catch (err) { console.error(err); }
+  if (memo.ep === S._epoch && Date.now() - memo.at < 400) n = memo.n;
+  else { try { n = S.core ? inboxItems().length : 0; } catch (err) { console.error(err); } memo = { at: Date.now(), ep: S._epoch, n }; }
   return `<button type="button" id="inbox" class="coin inbox" data-act="inbox" ${n ? '' : 'hidden'} title="${n ? `${n} coisa${n > 1 ? 's' : ''} esperando você (nada abre sozinho: toque quando quiser)` : ''}"><small>📬</small><b>${n}</b></button>`;
 }
 export function paintInbox() {

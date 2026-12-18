@@ -2,6 +2,7 @@
 import { layoutMural } from './mural.js';
 import { extendOrganiza, destBlock } from './organiza.js';
 import { porta, openInbox, inboxBtn } from './porta.js';
+import { natuBtn, natuCycle, natuMsg } from './natu.js'; // v13.1
 import { ideiaBtn, seteCheck, extendIdeias } from './ideias.js'; // v12.2 💡 caixa de entrada · 📅 máximo 7 por dia
 import { extendLobo } from './lobo.js';
 import { extendPagamentos, askCarteira } from './pagamentos.js';
@@ -25,10 +26,10 @@ import { openModal, closeModal, ask, toast, modalOpen, segBar, toggleRitSteps, p
 import { px } from './icons.js';
 import { embers, confetti, floatXp, fireworks, poof } from './fx.js';
 import { sfx, startAmbience, stopAmbience, ambienceOn, prefs, setVol, toggleMute, voz } from './audio.js';
-import { viewQuests, togglePin, curfewSkip, qsortOf, filaCard, extendQuests, abaNaFrente } from './views/quests.js';
+import { viewQuests, togglePin, curfewSkip, qsortOf, filaCard, extendQuests } from './views/quests.js';
 import { jornadaPartes } from './views/survival.js';
 import { viewAgenda } from './views/agenda.js';
-import { viewShop, mmss } from './views/shop.js';
+import { viewShop, mmss, feiraMoedas } from './views/shop.js';
 import { viewConquistas, viewRegras, conqCatOf, extendExtras } from './views/extras.js';
 import { sceneBanner, mountScenes } from './cenas.js';
 import { isCollapsed, toggleCollapse, enhance, extendRecolher } from './recolher.js';
@@ -77,7 +78,7 @@ function jornadaVai(u, id, topo = false) {
 }
 const ROUTES = [
   ['agora', 'AGORA', 'quests', viewAgora, ''], // v10.16: a tela calma que abre o app (só o de hoje + 1 plano)
-  ['agenda', 'AGENDA', 'agenda', viewAgenda, 'a'], ['quests', 'MISSÕES', 'quests', viewQuests, 'q'], ['survival', 'ESTATÍSTICAS', 'survival', (u) => jornadaVai(u, 'v-ritmo', true), 's'], // v10.24 (pedido do dono): a AGENDA (MEU DIA) é a 1ª aba e abre o app
+  ['quests', 'MISSÕES', 'quests', viewQuests, 'q'], ['agenda', 'AGENDA', 'agenda', viewAgenda, 'a'], /* v13.1 (pedido do dono): MISSÕES antes da AGENDA */ ['survival', 'ESTATÍSTICAS', 'survival', (u) => jornadaVai(u, 'v-ritmo', true), 's'], // v10.24 (pedido do dono): a AGENDA (MEU DIA) é a 1ª aba e abre o app
   ['shop', 'FEIRA', 'shop', viewShop, 'l'], ['domingo', 'REFLEXÃO', 'domingo', (u) => { openUp(['c:survival:ritmo']); return jornadaVai(u, 'v-ritmo'); }, 'b'], ['conquistas', 'JORNADA', 'conquistas', viewJornada, ''],
   ['filtro', 'FILTRO', 'filtro', (u) => { setTimeout(() => history.replaceState(null, '', '#agenda'), 80); return viewAgenda(u); }, 'f'], ['rotina', 'ROTINA', 'rotina', (u) => jornadaVai(u, 'v-rotina'), 'r'],
   ['arquivo', 'ARQUIVO', 'arquivo', viewArquivo, ''], ['regras', 'REGRAS', 'regras', viewRegras, 'p'], // v10.2: a ordem segue o caminho do dia (pedido do dono): MISSÕES → SOBREVIVÊNCIA → AGENDA → FEIRA → CONQUISTAS → ARQUIVO → PERKS
@@ -99,7 +100,7 @@ const subHref = (m) => { try { const s = localStorage.getItem('gamify-ui:sub:' +
 const subBar = (cur) => { const m = mainOf(cur); if (!SUBS[m]) return ''; try { localStorage.setItem('gamify-ui:sub:' + m, cur); } catch { /* */ } return `<nav class="subtabs" aria-label="Sub-abas">${SUBS[m].map(([k, n, ic]) => `<a href="#${k}" class="${k === cur ? 'on' : ''}" ${k === cur ? 'aria-current="page"' : ''}>${px(ic, 12)}${n}</a>`).join('')}</nav>`; };
 function tabOrder() {
   let saved = [];
-  try { if (!localStorage.getItem('gamify-ui:tabs-v11')) { localStorage.removeItem('gamify-ui:tabs'); localStorage.setItem('gamify-ui:tabs-v11', '1'); } } catch { /* */ } // v10.2: a ordem nova vale uma vez (depois, arrastar continua mudando)
+  try { if (!localStorage.getItem('gamify-ui:tabs-v131')) { localStorage.removeItem('gamify-ui:tabs'); localStorage.setItem('gamify-ui:tabs-v131', '1'); } } catch { /* */ } // v10.2: a ordem nova vale uma vez (depois, arrastar continua mudando)
   try { saved = JSON.parse(localStorage.getItem('gamify-ui:tabs')) || []; } catch { /* */ }
   const ids = ROUTES.map((r) => r[0]);
   return [...saved.filter((i) => ids.includes(i)), ...ids.filter((i) => !saved.includes(i))].filter((i) => !HIDDEN_TABS.includes(i)).map((i) => ROUTES.find((r) => r[0] === i));
@@ -144,7 +145,7 @@ function header() {
     <!-- v12.5 (pedido do dono): o NÍVEL saiu do topo (mora na FEIRA); no lugar, a BUSCA grande: achar qualquer tarefa, bloco ou ritual -->
     <button type="button" class="busca-top" data-act="find" title="Buscar e ir direto (Ctrl+K)" aria-label="Buscar"><span class="bt-i">🔍</span><span class="bt-ph">procurar tarefa, bloco, ritual…</span><kbd>Ctrl K</kbd></button>
     <div class="row" style="gap:6px;flex-wrap:nowrap">
-      <div class="wallet">${cmdMenu()}${ideiaBtn()}${inboxBtn()}${drivePill()}</div><!-- v12.6 (pedido do dono): XP, FERRO e 🎟 saíram do topo; moram só na FEIRA -->
+      <div class="wallet">${cmdMenu()}${natuBtn()}${ideiaBtn()}${inboxBtn()}${drivePill()}</div><!-- v12.6 (pedido do dono): XP, FERRO e 🎟 saíram do topo; moram só na FEIRA -->
       <div class="tools">${using.map((p) => `<button class="timer-chip" data-act="goto-bag" title="${esc(p.item)}" data-countdown="${p.endsAt}">${mmss(p.endsAt - Date.now())}</button>`).join('')}
         <button class="btn sm" data-act="undo" data-undo-btn ${A.undoState().undo ? '' : 'disabled'} title="Desfazer (Ctrl+Z)" aria-label="Desfazer">↩</button><button class="btn sm" data-act="redo" data-redo-btn ${A.undoState().redo ? '' : 'disabled'} title="Refazer (Ctrl+Y)" aria-label="Refazer">↪</button>
         <button class="btn sm" data-act="mode" title="Dia/noite (N)">${px(night ? 'moon' : 'sun', 12)}</button>
@@ -211,7 +212,7 @@ function render() {
     autoSnapshot(); // cópia de segurança do dia, antes de o app ajustar qualquer coisa sozinho
     A.startup();
     // v10.24 (pedido do dono): abrir o app SEM # cai na AGENDA, no MEU DIA de hoje (a TELA DO AGORA virou escolha na ENGRENAGEM, desligada de fábrica)
-    if (!location.hash || location.hash === '#') { const ag = S.core.settings?.neuro?.agora === true; history.replaceState(null, '', ag ? '#agora' : '#agenda'); cur = ag ? 'agora' : 'agenda'; if (!ag) { try { localStorage.setItem('gamify-ui:dia-sem', '0'); } catch { /* */ } ui.agDay = 0; } }
+    if (!location.hash || location.hash === '#') { const ag = S.core.settings?.neuro?.agora === true; history.replaceState(null, '', ag ? '#agora' : '#agenda'); cur = ag ? 'agora' : 'agenda'; if (!ag) { try { localStorage.setItem('gamify-ui:dia-sem', '1'); } catch { /* */ } ui.agDay = 0; } /* v13.1 (pedido do dono): a AGENDA abre na SEMANA */ }
     { const sf = S._startFb; S._startFb = null; if (sf && (sf.released?.length || sf.voltou?.length || sf.aguardou?.length || sf.voltouCiclo?.length)) setTimeout(() => A.notify?.({ released: sf.released, voltou: sf.voltou, aguardou: sf.aguardou, voltouCiclo: sf.voltouCiclo }), 1800); } // v10.7: liberou/voltou enquanto o app estava fechado
     if (S._ladderUp) toast(`🪜 <b>7 dias seguidos na meta!</b> Ela subiu um degrau: agora é ${R.dailyGoal(S).goal} XP. O difícil está virando fácil.`, 'good');
     if (S._ladderDown) toast(`🪜 Semana mais fraca: a meta desceu um degrau (${R.dailyGoal(S).goal} XP). Sem culpa: ela volta a subir com 7 dias bons.`, 'good');
@@ -222,7 +223,7 @@ function render() {
   { const aberto = !!document.querySelector('details.tmenu[open]'); document.getElementById('top').innerHTML = header(); window.__drivePill?.(); if (aberto) document.querySelector('details.tmenu')?.setAttribute('open', ''); } // v12.9: o ☰ continua aberto se a tela redesenhar
   document.getElementById('tabs').innerHTML = tabOrder().map(([k, n, ic]) => `<a href="#${SUBS[k] ? subHref(k) : k}" draggable="true" data-tabk="${k}" class="${k === mainOf(cur) ? 'on' : ''}">${px(ic, 12)}${n}</a>`).join('');
   const bn = (k, n, ic, cls = '') => `<a href="#${SUBS[k] ? subHref(k) : k}" class="${cls} ${k === mainOf(cur) ? 'on' : ''}">${px(ic, 18)}${n}</a>`;
-  document.getElementById('bottom').innerHTML = bn('agenda', 'AGENDA', 'agenda') + bn('quests', 'MISSÕES', 'quests') + bn('shop', 'FEIRA', 'shop', 'primo-btn') + bn('conquistas', 'JORNADA', 'conquistas') + bn('regras', 'REGRAS', 'regras');
+  document.getElementById('bottom').innerHTML = bn('quests', 'MISSÕES', 'quests') + bn('agenda', 'AGENDA', 'agenda') + bn('shop', 'FEIRA', 'shop', 'primo-btn') + bn('conquistas', 'JORNADA', 'conquistas') + bn('regras', 'REGRAS', 'regras');
   const banners = [];
   const calma = cur === 'agora'; // v10.16 TELA DO AGORA: sem avisos de backup, viagem e Praga por cima (eles continuam nas outras abas)
   if (status.error) banners.push(`<div class="banner bad">${esc(status.error)}</div>`);
@@ -236,7 +237,7 @@ function render() {
   const flip = flipCapture(cur); // v10.7: onde cada tarefa estava, pra ela deslizar até o lugar novo
   let bodyHtml;
   $main.dataset.route = cur; // v10.5: o CSS sabe em que aba está
-  try { bodyHtml = subBar(cur) + (calma ? '' : sceneBanner(cur, ui)) + ROUTES.find((r) => r[0] === cur)[3](ui); } catch (err) {
+  try { bodyHtml = subBar(cur) + (calma ? '' : sceneBanner(cur, ui, cur === 'shop' ? feiraMoedas() : '')) + ROUTES.find((r) => r[0] === cur)[3](ui); } catch (err) {
     console.error(err);
     bodyHtml = `<div class="banner bad"><b>Erro ao desenhar esta aba:</b> ${esc(String(err?.message || err))}<br><small>${esc(String(err?.stack || '').split('\n').slice(1, 4).join(' · '))}</small><br>Recarregue com Ctrl+Shift+R. Se continuar, me mande esta mensagem.</div>`;
   }
@@ -248,7 +249,7 @@ function render() {
   $main.style.removeProperty('--wfill'); // v12.9: a cor da janela não pinta mais a página (fica só no quadro da janela, .qjan)
   setStick();
   scrollTo(0, y);
-  try { layoutMural($main); abaNaFrente($main); } catch (err) { console.error(err); } // v11.3: o MURAL voltou (post-its soltos no PC)
+  try { layoutMural($main); window.__vportRefresh?.(); } catch (err) { console.error(err); } // v11.3: o MURAL voltou (post-its soltos no PC)
   flipPlay(flip);
   try { mountScenes(); } catch (err) { console.error(err); }
   deaccent(document.body);
@@ -291,7 +292,6 @@ function setStick() {
 }
 const stickSoon = (e) => { if (e?.type === 'scroll' && phoneMQ.matches && stickV === 0) return; if (!stickRaf) stickRaf = requestAnimationFrame(() => { stickRaf = 0; setStick(); }); };
 addEventListener('resize', stickSoon);
-addEventListener('resize', () => abaNaFrente());
 addEventListener('scroll', stickSoon, { passive: true });
 // ───────────────────────── TEXTO NÃO SE PERDE ─────────────────────────
 // 1) o que está digitado nas linhas "+ adicionar" sobrevive quando a tela é redesenhada;
@@ -527,7 +527,7 @@ const ACTIONS = {
   'rit-janela': () => { closeModal(); ui.qtab = 'w:' + R.RIT_WIN; ui.mm = false; if (route() !== 'quests') location.hash = '#quests'; else render(); }, // v12: a janela RITUAIS das MISSÕES
   'album-trade': () => { if (!A.albumTrade()) { sfx('error'); toast('Ainda não tem repetidas suficientes pra trocar.', 'bad'); } },
   // v10.12 🃏 abre o ÁLBUM (banner no topo das CONQUISTAS)
-  'conq-ver': (d) => { const c = conqCatOf(d.k); if (c && isCollapsed('c:conq:' + c)) toggleCollapse('c:conq:' + c); if (location.hash !== '#conquistas') location.hash = '#conquistas'; else render(); setTimeout(() => glow(`[data-ach="${CSS.escape(d.k)}"]`), 450); },
+  'conq-ver': (d) => { const c = conqCatOf(d.k); if (isCollapsed('c:conq:todas')) toggleCollapse('c:conq:todas'); if (c && isCollapsed('c:conq:' + c)) toggleCollapse('c:conq:' + c); if (location.hash !== '#conquistas') location.hash = '#conquistas'; else render(); setTimeout(() => glow(`[data-ach="${CSS.escape(d.k)}"]`), 450); },
   'stk-zoom': (d) => stickerZoom(d.s),
   'album-open': () => { document.querySelector('.stk-drop')?.remove(); if (isCollapsed('c:conq:album')) toggleCollapse('c:conq:album'); if (location.hash !== '#conquistas') location.hash = '#conquistas'; else render(); setTimeout(() => document.getElementById('v-conq-album')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350); },
   // v9.4 (H2): a linha única de escrever da TODAS abre o anotar rápido já com o texto (pergunta cor, dia e assunto)
@@ -661,6 +661,7 @@ const ACTIONS = {
   find: () => openFind(),
   'find-go': (d) => { closeModal(); if (d.k === 'task') jump(d.id); else if (d.k === 'block') jumpBlock(d.id); else if (d.k === 'rit') jumpRit(d.id); },
   'to-top': () => scrollTo({ top: 0, behavior: 'smooth' }),
+  natu: () => { natuCycle(); sfx('tab'); toast(natuMsg()); render(); }, // v13.1 botão do topo: TUDO → 📌 → 🌱
   mute: () => { const m = toggleMute(); toast(m ? '🔇 Som desligado (efeitos, música e a bagunça dos TREM).' : '🔊 Som de volta.', 'gold'); render(); },
   'set-field': (d, e, el) => { const f = el?.closest('form'), i = f?.elements?.[d.name]; if (!i) return; i.value = d.v; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); f.querySelectorAll(`[data-act="set-field"][data-name="${d.name}"]`).forEach((b) => b.classList.toggle('on', b === el)); },
   'gold-edit': (d) => { const p = goldByKey(d.key); if (p) openModal(`<form data-form="gold-edit" data-key="${esc(p.key)}"><h2>💰 ${esc(p.title)}</h2><label class="lbl" for="ge-v">Quanto entrou (sua parte)</label><input class="inp" id="ge-v" name="v" type="number" min="1" value="${p.amount}" autofocus><div class="actions"><button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">GUARDAR</button></div></form>`); },
@@ -1087,7 +1088,8 @@ setInterval(() => {
 setInterval(() => { applyMode(); if (today() !== lastDay) { lastDay = today(); started = false; A.resync?.(); render(); } }, 60000);
 setInterval(() => { try { if (S.quests) checkAvisos(); } catch { /* */ } }, 20000); // v9.2: aviso 10 min antes do que tem horário
 setTimeout(() => { try { if (S.quests) checkAvisos(); } catch { /* */ } }, 4000);
-window.addEventListener('hashchange', () => { closeModal(); render(); scrollTo(0, 0); sfx('tab'); });
+let lastRoute = route();
+window.addEventListener('hashchange', () => { closeModal(); { const r = route(); if (r === 'agenda' && lastRoute !== 'agenda') { try { localStorage.setItem('gamify-ui:dia-sem', '1'); } catch { /* */ } } lastRoute = r; } /* v13.1: entrar na AGENDA vindo de outra aba = SEMANA */ render(); scrollTo(0, 0); sfx('tab'); });
 let pendingRender = false;
 const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && $main.contains(document.activeElement);
 document.addEventListener('focusout', () => setTimeout(() => { if (pendingRender && !typing()) { pendingRender = false; render(); } }, 0));

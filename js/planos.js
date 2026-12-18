@@ -13,9 +13,10 @@ import { askDestino } from './organiza.js';
 import { setDue } from './remarcar.js';
 import { tone } from './views/rotina.js';
 import { markIcons, shareDia } from './meudia.js';
-import { mesCard, anoCard, calDrop, viewToggle, extendMes, planosOff } from './mes.js';
+import { mesCard, anoCard, calDrop, viewToggle, extendMes } from './mes.js';
 import { horasQueRendem, diaLimpo } from './estat.js';
 import { semanaCards } from './semana.js'; // v12.9: MISSÕES e BOSS DA SEMANA moram na AGENDA
+import { natuOk } from './natu.js';
 const hh = (h) => String(h).padStart(2, '0') + 'h';
 /** v11.5 (pedido do dono: "dicas de neurociência e estatísticas no MEU DIA"): a fase de agora + as SUAS horas que mais rendem */
 function neuroLinha() {
@@ -37,7 +38,7 @@ const dayName = (d) => (d === today() ? 'HOJE' : d === addDays(today(), 1) ? 'AM
 /** as tarefas abertas de um dia (com horário e sem), mais os rituais marcados pra ele */
 function dayItems(d, all = false) {
   const td = today(), hoje = d === td, hid = all ? new Set() : camHidden(); // v9.0: HOJE também traz o que está atrasado (é do dia: precisa de um horário)
-  const tasks = R.openTasks(S).filter((t) => ((t.due && (hoje ? t.due <= d : t.due === d)) || (t.dias || []).includes(d)) && !R.waiting(S, t) && !hid.has(camOf(t)) && !(!all && planosOff() && R.isPlano(S, t))); // v10.4: + os dias de trabalho (t.dias) · v10.15: camadas
+  const tasks = R.openTasks(S).filter((t) => ((t.due && (hoje ? t.due <= d : t.due === d)) || (t.dias || []).includes(d)) && !R.waiting(S, t) && !hid.has(camOf(t)) && (all || natuOk(t))); // v10.4: + os dias de trabalho (t.dias) · v10.15: camadas
   const rits = hid.has('rit') ? [] : (S.core.rituals || []).filter((r) => { const n = R.ritualStatus(r, td).next; return n && (hoje ? n <= d : n === d); });
   // v10.10 (pedido do dono): passo ↳ cuja tarefa-mãe também é do dia mora DENTRO do cartão dela ("▸ 2 passos"), não solto na grade
   const ids = new Set(tasks.map((t) => t.id)), kids = {};
@@ -49,7 +50,7 @@ function dayItems(d, all = false) {
   for (const t of [...main]) for (const k of A.descendants(t)) if (R.isOpen(k) && !k.due && !(k.dias || []).length && !R.waiting(S, k) && !(kids[t.id] || []).includes(k) && !main.includes(k)) (hourOf(k) ? main : (kids[t.id] ||= [])).push(k);
   // v10.10 (pedido do dono: "o bloco CARRO não aparece no MEU DIA"): bloco com prazo no dia aparece como ◆ (tocar abre o bloco)
   // v10.13 (pedido do dono: "no MEU DIA só consigo pôr tarefas, quero pôr BLOCOS também"): + os blocos trazidos pro dia (b.dias), e com hora (b.at)
-  const blocks = (S.quests.blocks || []).filter((b) => b.st !== 'done' && b.st !== 'wait' && b.color !== 'black' && !hid.has(camOfB(b)) && !(!all && planosOff() && R.isPlano(S, b)) && ((b.due && (hoje ? b.due <= d : b.due === d)) || (b.dias || []).includes(d)));
+  const blocks = (S.quests.blocks || []).filter((b) => b.st !== 'done' && b.st !== 'wait' && b.color !== 'black' && !hid.has(camOfB(b)) && (all || natuOk(b)) && ((b.due && (hoje ? b.due <= d : b.due === d)) || (b.dias || []).includes(d)));
   // v10.14 BLOCO VIRA PASTA (pedido do dono: "bloco às 21h e um passo dele às 12h, como resolver?"): o bloco que está no dia mostra
   // "▸ N tarefas" dentro dele. As tarefas dele SEM hora moram dentro do bloco (saem da bagunça); as COM hora continuam na hora
   // delas (com "◆ BLOCO") e, dentro do bloco, aparecem com a hora. As sem prazo do bloco também aparecem dentro, pra ver o que falta.
@@ -182,8 +183,12 @@ export function diaCard(ui, shut = false) {
   const lv = [...timed, ...loose, ...tucked].map((t) => tremLevel(t, td)).filter(Boolean);
   const nT = [1, 2, 3].map((n) => lv.filter((x) => x === n).length);
   // v10.13 (pedido do dono): cada TREM é uma tarefa: passar o mouse mostra QUAL é e de onde vem; tocar abre ela
-  const trens = [...timed, ...loose, ...tucked].map((t) => ({ t, n: tremLevel(t, td) })).filter((x) => x.n).sort((a, b) => b.n - a.n).slice(0, 8)
-    .map(({ t, n }, i) => `<button type="button" class="dia-trem-b" data-act="edit-task" data-id="${t.id}" title="${esc(NOMES['trem-' + n])}: ${esc(clean(t.text).replace(/^\s*(↳|>)\s*/, '').slice(0, 60))}${origTip(t)}${t.rs ? ` · adiada ${t.rs}x` : ''}${podreTip(t, td)}">${fig('trem-' + n, (i % 3) + 1, 'dia-trem', '')}</button>`).join('');
+  // v13.1 (pedido do dono: "os trens mais espaçados, com uma leve descrição: qual o nome do TREM e por que ele está ali"): cartãozinho por TREM
+  const TREM_NM = ['', 'FEI', 'CUSTOSO', 'TRAPAIADO'];
+  const tremPor = (t, n) => (t.due && t.due < td ? `atrasada há ${diffDays(t.due, td)} dia${diffDays(t.due, td) > 1 ? 's' : ''}` : t.rs ? `adiada ${t.rs}x${n === 3 ? ': virou bagunça' : ''}` : n === 1 ? 'tem prazo: ainda dá tempo' : 'já foi adiada');
+  const trens0 = [...timed, ...loose, ...tucked].map((t) => ({ t, n: tremLevel(t, td) })).filter((x) => x.n).sort((a, b) => b.n - a.n).slice(0, 8)
+    .map(({ t, n }, i) => { const nome = clean(t.text).replace(/^\s*(↳|>)\s*/, ''); return `<button type="button" class="trem-c" data-n="${n}" data-act="edit-task" data-id="${t.id}" title="${esc(NOMES['trem-' + n])}: ${esc(nome.slice(0, 80))}${origTip(t)}${podreTip(t, td)}">${fig('trem-' + n, (i % 3) + 1, 'dia-trem', '')}<span class="trem-i"><b>TREM ${TREM_NM[n]}</b><span class="trem-t" data-full="${esc(nome)}">${esc(nome)}</span><small>${esc(tremPor(t, n))}</small></span></button>`; });
+  const trens = trens0.slice(0, 4).join('') + (trens0.length > 4 ? `<details class="trem-mais"><summary class="btn sm ghost">+ ${trens0.length - 4} TREM</summary><div class="trem-cards">${trens0.slice(4).join('')}</div></details>` : '');
   const resumo = [nT[2] && `${nT[2]} TRAPAIADO`, nT[1] && `${nT[1]} CUSTOSO`, nT[0] && `${nT[0]} FEI`].filter(Boolean).join(' · ');
   const nTot = nT[0] + nT[1] + nT[2], hordaH = d === td && nTot >= HORDA_MIN ? `<div class="horda">${fig('primo', 4, 'horda-primo', 'PRIMO', true)}<p class="horda-say">${esc(HORDA_FALA(nTot, nT[2]))}</p><button type="button" class="btn sm pri" data-act="horda">⚔ ENFRENTAR A HORDA</button></div>` : '';
   const nav = `<!--agnav--><div class="row dia-nav"><button class="btn sm" data-act="ag-dia" data-dir="-1" aria-label="Dia anterior">◄</button><span class="meta dia-n"><b>${dayName(d)}</b> ${fmtDM(d)}</span><button class="btn sm" data-act="ag-dia" data-dir="1" aria-label="Próximo dia">►</button>${ui.agDay ? '<button class="btn sm ghost" data-act="ag-dia" data-dir="0">HOJE</button>' : ''}<span class="grow"></span>${semToggle(false)}</div><!--/agnav-->`;
@@ -194,15 +199,15 @@ export function diaCard(ui, shut = false) {
   const sapoD = [...timed, ...loose, ...tucked].find((t) => t.prio);
   // v10.14 TETO DO DIA + DIA DE RESPIRO (pedido do dono: "me sinto sobrecarregado")
   const carga = d === td ? R.hojeCarga(S, td).length : 0, teto = R.tetoOf(S), over = d === td && carga > teto && R.neuroOn(S, 'cheio');
-  const tetoH = d === td ? `<span class="dia-teto ${over ? 'over' : ''}" title="Teto do dia: quantas coisas cabem no seu dia (AJUSTES). Passou, dá pra mandar o excesso pra amanhã sem custo">🌿 ${carga}/${teto}</span>${over ? `<button type="button" class="btn sm" data-act="cheio" title="Escolher o que vai pra amanhã, sem custo">ALIVIAR ${carga - teto}</button>` : ''}${R.respiroOk(S, td) && R.respiroList(S, td).length ? '<button type="button" class="btn sm ghost" data-act="respiro" title="1 vez por semana: tudo que não é 🐸 nem ⭐ vai pra amanhã, sem custo">🌬 RESPIRO</button>' : ''}` : '';
-  const top = `<div class="dia-top"><div class="dia-prog"><b>✓ ${feitasD}/${totD}</b><span class="dia-bar"><i style="width:${totD ? Math.round((feitasD / totD) * 100) : 0}%"></i></span></div>${prox ? `<span class="dia-prox">⏭ <b>${esc(prox.h)}</b> ${esc(prox.txt.slice(0, 40))}</span>` : ''}${sapoD ? `<span class="dia-sapo">🐸 ${esc(clean(sapoD.text).replace(/[⭐🛡💰]/g, '').slice(0, 36))}</span>` : ''}${tetoH}<button type="button" class="btn sm" data-act="dia-png" data-d="${d}" title="Gera uma imagem do dia pra mandar no WhatsApp (no PC, baixa o arquivo)">📸 COMPARTILHAR</button></div>`;
+  const tetoH = d === td ? `<span class="dia-teto ${over ? 'over' : ''}" title="Teto do dia: quantas coisas cabem no seu dia (AJUSTES). Passou, dá pra mandar o excesso pra amanhã sem custo">🌿 ${carga}/${teto}</span>${over ? `<button type="button" class="btn sm" data-act="cheio" title="Escolher o que vai pra amanhã, sem custo">ALIVIAR ${carga - teto}</button>` : ''}${R.respiroOk(S, td) && R.respiroList(S, td).length ? '<button type="button" class="btn sm ghost" data-act="respiro" title="1 vez por semana: tudo que não é 🐸 nem ⭐ vai pra amanhã, sem custo">🌬<span class="m-hide"> RESPIRO</span></button>' : ''}` : '';
+  const top = `<div class="dia-top"><div class="dia-prog" title="Feitas hoje: ${feitasD} de ${totD} (as do MEU DIA deste dia). A barra verde enche conforme você conclui"><b>✓ ${feitasD}/${totD}</b><small class="dia-prog-l">feitas</small><span class="dia-bar"><i style="width:${totD ? Math.round((feitasD / totD) * 100) : 0}%"></i></span></div>${prox ? `<span class="dia-prox">⏭ <b>${esc(prox.h)}</b> ${esc(prox.txt.slice(0, 40))}</span>` : ''}${sapoD ? `<span class="dia-sapo">🐸 ${esc(clean(sapoD.text).replace(/[⭐🛡💰]/g, '').slice(0, 36))}</span>` : ''}${tetoH}<button type="button" class="btn sm" data-act="dia-png" data-d="${d}" title="Gera uma imagem do dia pra mandar no WhatsApp (no PC, baixa o arquivo)">📸<span class="m-hide"> COMPARTILHAR</span></button></div>`;
   const gTodo = gev.allDay.length ? `<div class="gcal-dia">${gev.allDay.map((e) => gChip(e, 'gcal-todo')).join('')}</div>` : '';
   const body = `${nav}${top}${gTodo}${d === td && neuroH ? neuroLinha() : ''}${camBar([d])}${d === td ? trancoHtml(td) : ''}<div class="dia-wrap"><div class="dia-grid rot-look">${rows}</div>
-    <aside class="dia-mess" data-dia-mess="1"><header><b>🧺 BAGUNÇA DO DIA</b><small class="meta">${loose.length + rits.length ? `${loose.length + rits.length} sem horário: arraste pra uma hora${picked ? ' · <b>agora toque na hora (ou em AMANHÃ / FEITA)</b>' : ''}` : 'tudo encaixado. Trem bão!'}</small></header>
+    <aside class="dia-mess" data-dia-mess="1">${habMini(d)}<header><b>🧺 BAGUNÇA DO DIA</b><small class="meta">${loose.length + rits.length ? `${loose.length + rits.length} sem horário: arraste pra uma hora${picked ? ' · <b>agora toque na hora (ou em AMANHÃ / FEITA)</b>' : ''}` : 'tudo encaixado. Trem bão!'}</small></header>
       <form class="addline" data-form="dia-add" data-d="${d}" autocomplete="off"><input class="inp" name="text" placeholder="+ o que fazer ${dayName(d) === 'HOJE' ? 'hoje' : 'nesse dia'}" aria-label="Nova tarefa nesse dia"></form>
       <div class="dia-zones"><span class="dia-zone" data-dia-zone="amanha" data-act="dia-zone" data-z="amanha" title="Solte aqui (ou toque, no celular) pra passar pro dia seguinte">→ ${d === td ? 'AMANHÃ' : 'DIA SEGUINTE'}</span><span class="dia-zone sem" data-dia-zone="sem" data-act="dia-zone" data-z="sem" title="Solte aqui pra adiar SEM DATA (custa como adiar e pede o 1º passo)">⏸ SEM DATA</span><span class="dia-zone ok" data-dia-zone="feita" data-act="dia-zone" data-z="feita" title="Solte aqui pra marcar como feita">✓ FEITA</span></div>
-      ${blocksH}<div class="mess-pile">${mess}${ritsH}${loose.length || rits.length ? '' : '<p class="meta" style="margin:6px 0">Nada solto. Arraste uma tarefa da hora pra cá pra tirar o horário.</p>'}</div>
-      ${trens ? `<div class="dia-trens" title="Os TREM do dia: quanto mais vezes remarcado, mais feio (FEI · CUSTOSO 1-2 · TRAPAIADO 3+)">${trens}</div><small class="meta dia-tr-n">${resumo}</small>` : ''}${hordaH}${habMini(d)}${semanaCards()}</aside></div>`;
+      ${blocksH}<div class="mess-pile">${mess}${ritsH}</div>
+      ${trens ? `<div class="dia-trens-h"><b>🚂 OS TREM DO DIA</b><small class="meta">${resumo}</small></div><div class="dia-trens trem-cards" title="Quanto mais vezes remarcado, mais feio (FEI · CUSTOSO 1-2 · TRAPAIADO 3+ ou atrasada)">${trens}</div>` : ''}${hordaH}${semanaCards()}</aside></div>`;
   return vitrine({ k: 'c:agenda:meu-dia', v: 'meu-dia', title: `🗓 MEU DIA · ${dayName(d)} ${fmtDM(d)}`, sub: `${timed.length} com hora · ${loose.length} na bagunça${rits.length ? ` · ${rits.length} ritual(is)` : ''}`, topo: `assets/topo/rotina-${lightNow() === 'noite' ? 'noite' : 'dia'}.webp`, host: anfDoDia(1), shut, body });
 }
 
@@ -396,7 +401,7 @@ function eatClick() { const f = (c) => { c.stopPropagation(); c.preventDefault()
 // v10.24 (pedido do dono): a alça ⇣ de puxar saiu; a duração se faz pelo ＋ HORAS PICADAS (horas seguidas viram faixa) e pelo × da última hora
 function onDown(e) {
   const el = e.target.closest?.('.dia-drag'); if (!el || (e.pointerType === 'mouse' && e.button !== 0)) return;
-  drag = { el, id: el.dataset.id || (el.dataset.rit ? 'r:' + el.dataset.rit : 'b:' + el.dataset.blk), rep: el.dataset.rep || null, x: e.clientX, y: e.clientY, on: false, touch: e.pointerType !== 'mouse', armed: e.pointerType === 'mouse' };
+  drag = { el, id: el.dataset.id || (el.dataset.rit ? 'r:' + el.dataset.rit : 'b:' + el.dataset.blk), rep: el.dataset.rep || null, x: e.clientX, y: e.clientY, on: false, touch: e.pointerType !== 'mouse', armed: e.pointerType === 'mouse', ag: inAg(el) };
   if (drag.touch) { const d = drag; d.timer = setTimeout(() => { if (drag === d) { d.armed = true; el.classList.add('armed'); try { navigator.vibrate?.(15); } catch { /* */ } } }, 450); }
 }
 // pegou: a tela não rola enquanto arrasta. v13.0: o ouvinte que bloqueia mora só nos cartões que se arrastam (antes era na página
@@ -404,7 +409,7 @@ function onDown(e) {
 { const segura = (e) => { if (drag?.armed && drag.touch) e.preventDefault(); };
   const liga = () => document.querySelectorAll('.dia-drag:not([data-tm])').forEach((el) => { el.dataset.tm = '1'; el.addEventListener('touchmove', segura, { passive: false }); });
   new MutationObserver(liga).observe(document.body, { childList: true, subtree: true }); liga(); }
-addEventListener('pointercancel', () => { if (!drag) return; clearTimeout(drag.timer); const d = drag; drag = null; d.el.classList.remove('armed', 'dragging'); if (d.on) { arrastoOff(); d.ghost?.remove(); agZonas(false); document.querySelectorAll('.over').forEach((x) => x.classList.remove('over')); } }); // v10.23: cancelado pelo navegador: nada fica preso na tela
+addEventListener('pointercancel', () => { if (!drag) return; clearTimeout(drag.timer); bordaFim(drag); const d = drag; drag = null; d.el.classList.remove('armed', 'dragging'); if (d.on) { arrastoOff(); d.ghost?.remove(); agZonas(false); document.querySelectorAll('.over').forEach((x) => x.classList.remove('over')); } }); // v10.23: cancelado pelo navegador: nada fica preso na tela
 function onMove(e) {
   if (!drag) return;
   if (drag.touch && !drag.armed) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) { clearTimeout(drag.timer); drag = null; } return; } // mexeu antes: é rolagem
@@ -414,13 +419,35 @@ function onMove(e) {
   document.querySelectorAll('.dia-h.over,.dia-mess.over,.dia-zone.over,.sem-c.over,[data-cal-drop].over,.ag-z.over').forEach((x) => x.classList.remove('over'));
   document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.ag-z,[data-cal-drop],.dia-zone,.dia-h,.dia-mess,.sem-c')?.classList.add('over');
   if (e.clientY < 80) scrollBy(0, -14); else if (e.clientY > innerHeight - 60) scrollBy(0, 14); // perto da borda, a tela rola
+  bordaVira(e);
 }
+/** v13.1 (pedido do dono: "arrastar a tarefa até a borda da tela e a semana ir voltando, como numa planilha do Excel"):
+ *  na SEMANA, no MÊS e no ANO, segurar o que está sendo arrastado na borda esquerda/direita da tela vira a página
+ *  (semana, mês ou ano) depois de 0,6 s, e continua virando enquanto segurar. Soltar num dia da página nova vale normalmente. */
+const BORDA = 44, BORDA_MS = 600, BORDA_DE_NOVO = 900;
+function bordaVira(e) {
+  if (!drag?.on || !drag.ag) return;
+  const lado = e.clientX < BORDA ? -1 : e.clientX > innerWidth - BORDA ? 1 : 0;
+  if (lado !== drag.bLado) { clearTimeout(drag.bT); drag.bLado = lado; document.body.classList.toggle('borda-esq', lado < 0); document.body.classList.toggle('borda-dir', lado > 0); if (lado) { const d = drag; d.bT = setTimeout(() => virar(d), BORDA_MS); } }
+}
+function virar(d) {
+  if (drag !== d || !d.bLado) return;
+  const ui = window.__ui; if (!ui) return;
+  const v = ls.get('gamify-ui:dia-sem') || '0';
+  if (v === '1') ui.agDay = (ui.agDay || 0) + 7 * d.bLado;
+  else if (v === 'mes' || v === 'ano') { const a = addDays(today(), ui.agDay || 0), m = R.addMes(a.slice(0, 7), (v === 'ano' ? 12 : 1) * d.bLado); ui.agDay = diffDays(today(), R.diaNoMes(a, m)); }
+  else return;
+  sfx('tab'); try { navigator.vibrate?.(10); } catch { /* */ }
+  const a = window.__arrastando; window.__arrastando = 0; window.__renderDepois = false; window.__render?.(); window.__arrastando = a; // redesenha AGORA (no meio do arrasto o redesenho normal espera)
+  d.bT = setTimeout(() => virar(d), BORDA_DE_NOVO);
+}
+const bordaFim = (d) => { if (!d) return; clearTimeout(d.bT); document.body.classList.remove('borda-esq', 'borda-dir'); };
 function onUp(e) {
-  const d = drag; drag = null; if (d) { clearTimeout(d.timer); d.el.classList.remove('armed'); } if (!d?.on) return;
+  const d = drag; drag = null; if (d) { clearTimeout(d.timer); d.el.classList.remove('armed'); bordaFim(d); } if (!d?.on) return;
   arrastoOff(); d.ghost.remove(); d.el.classList.remove('dragging'); document.querySelectorAll('.dia-h.over,.dia-mess.over,.dia-zone.over,.sem-c.over,[data-cal-drop].over').forEach((x) => x.classList.remove('over'));
   const tgt = document.elementFromPoint(e.clientX, e.clientY), cell = tgt?.closest?.('[data-sem-d]'), cal = tgt?.closest?.('[data-cal-drop]'), az = tgt?.closest?.('[data-ag-zone]');
   agZonas(false);
-  if (az) { eatClick(); if (inAg(d.el)) agDo(d.id, az.dataset.agZone, d.el.dataset.semFrom || null); else zonaDia(d.id, az.dataset.agZone); return; } // v10.23: zonas da SEMANA/MÊS/ANO
+  if (az) { eatClick(); if (d.ag || inAg(d.el)) agDo(d.id, az.dataset.agZone, d.el.dataset.semFrom || null); else zonaDia(d.id, az.dataset.agZone); return; } // v10.23: zonas da SEMANA/MÊS/ANO
   if (cal) { eatClick(); calDrop(d.id, d.el.dataset.semFrom || null, { kind: cal.dataset.calDrop, d: cal.dataset.d, m: cal.dataset.m }); return; } // v10.16 MÊS/ANO
   if (cell) { eatClick(); semDrop(d.id, d.el.dataset.semFrom || null, cell.dataset.semD, cell.dataset.semH); return; } // v10.15: SEMANA
   const row = tgt?.closest?.('[data-dia-h]'), mess = tgt?.closest?.('[data-dia-mess]'), zone = tgt?.closest?.('[data-dia-zone]');

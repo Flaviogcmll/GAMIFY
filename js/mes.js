@@ -12,18 +12,17 @@ import { toast, openModal, closeModal } from './ui.js';
 import { sfx } from './audio.js';
 import { vitrine, quem, anfDoDia } from './elenco.js';
 import { setDue } from './remarcar.js';
+import { natuMode, natuOk } from './natu.js';
 
 const clean = (t) => String(t || '').replace(/\s*\(\d+\s*XP\)/i, '').replace(/^\s*(↳|>)+\s*/, '').replace(/[⭐🛡💰]/g, '').replace(/\s+/g, ' ').trim();
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } } };
 const VIEW_KEY = 'gamify-ui:dia-sem';
 const DOW2 = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB']; // v10.23: domingo primeiro
 /** em qual zoom a AGENDA está: '0' dia · '1' semana · 'mes' · 'ano' */
-export const viewToggle = (cur) => `<span class="seg dia-seg" role="group" aria-label="Ver o dia, a semana, o mês ou o ano">${[['0', '☀ DIA'], ['1', '📆 SEMANA'], ['mes', '🗓 MÊS'], ['ano', '🗺 ANO']].map(([v, n]) => `<button type="button" class="btn sm ${cur === v ? 'on' : 'ghost'}" data-act="dia-sem" data-v="${v}" aria-pressed="${cur === v}">${n}</button>`).join('')}</span>${planosBtn()}`;
+export const viewToggle = (cur) => `<span class="seg dia-seg" role="group" aria-label="Ver o dia, a semana, o mês ou o ano">${[['0', '☀ DIA'], ['1', '📆 SEMANA'], ['mes', '🗓 MÊS'], ['ano', '🗺 ANO']].map(([v, n]) => `<button type="button" class="btn sm ${cur === v ? 'on' : 'ghost'}" data-act="dia-sem" data-v="${v}" aria-pressed="${cur === v}">${n}</button>`).join('')}</span>`;
 // v10.18 (pedido do dono: "botão de esconder o que é plano, pra ver só os compromissos"): vale no DIA, SEMANA, MÊS e ANO
-const PLANOS_OFF = 'gamify-ui:planos-off';
-export const planosOff = () => ls.get(PLANOS_OFF) === '1';
-export const togglePlanos = () => ls.set(PLANOS_OFF, planosOff() ? '0' : '1');
-const planosBtn = () => { const off = planosOff(); return `<button type="button" class="btn sm ${off ? 'ghost' : 'on'} planos-vis" data-act="planos-vis" aria-pressed="${!off}" title="${off ? 'Os 🌱 PLANOS estão escondidos: toque pra mostrar' : 'Toque pra esconder os 🌱 PLANOS e ver só os 📌 compromissos'}">${off ? '◌ 🌱 PLANOS' : '🌱 PLANOS'}</button>`; };
+// v13.1: virou o botão do TOPO (natu.js), com 3 estados e no app inteiro
+export const planosOff = () => natuMode() === 'comp';
 
 // camadas (as mesmas do MEU DIA): janelas escondidas somem daqui também
 const camHidden = () => { try { return new Set(JSON.parse(ls.get('gamify-ui:dia-camadas') || '[]')); } catch { return new Set(); } };
@@ -36,7 +35,7 @@ function itens() {
   const hid = camHidden();
   const blocks = S.quests.blocks.filter((b) => b.st !== 'done' && b.group !== 'bs' && b.title !== A.AVULSAS && !hid.has(camOfB(b)));
   const tasks = R.openTasks(S).filter((t) => !t.parent && !R.waiting(S, t) && !hid.has(camOfB(blockOf(t))));
-  if (planosOff()) return { blocks: blocks.filter((b) => !isPl(b)), tasks: tasks.filter((t) => !isPl(t)) };
+  if (natuMode()) return { blocks: blocks.filter(natuOk), tasks: tasks.filter(natuOk) };
   return { blocks, tasks };
 }
 const isPl = (x) => R.isPlano(S, x);
@@ -143,7 +142,6 @@ document.addEventListener('dblclick', (e) => {
 export function extendMes(ACTIONS) {
   extendMigra(ACTIONS);
   Object.assign(ACTIONS, {
-    'planos-vis': () => { togglePlanos(); sfx('tab'); toast(planosOff() ? '◌ 🌱 Planos escondidos: só os 📌 compromissos.' : '🌱 Planos de volta.'); window.__render?.(); },
     'cal-nav': (d) => { const ui = window.__ui; if (!ui) return; const a = ancora(ui), m = R.addMes(a.slice(0, 7), d.u === 'ano' ? 12 * +d.dir : +d.dir); ui.agDay = diffDays(today(), R.diaNoMes(a, m)); sfx('tab'); window.__render?.(); },
     'cal-open': (d) => { const ui = window.__ui; if (!ui) return; ui.agDay = diffDays(today(), d.d); ls.set(VIEW_KEY, d.v); sfx('tab'); window.__render?.(); },
   });

@@ -10,7 +10,7 @@ import { taskRow, segBar, dueChip, mkPre, mkPost, ritMk } from '../ui.js';
 import { px } from '../icons.js';
 import { explosao } from '../fx.js';
 import { isCollapsed, toggleCollapse } from '../recolher.js';
-import { primoHead, primoCard } from '../primo.js';
+import { primoHead } from '../primo.js';
 import { arrange } from '../painel.js';
 import { moscasHtml, moscaMortaHtml } from '../moscas.js';
 import { soltas } from '../organiza.js';
@@ -18,6 +18,7 @@ import { payChip } from '../pagamentos.js';
 import { muralPc } from '../mural.js';
 import { fig, NOMES } from '../elenco.js';
 import { ritLista } from '../ritlista.js';
+import { natuMode, natuOk } from '../natu.js';
 import { habitosJanela, habFaltam, melhoresDatasRit } from './survival.js'; // v12.9: HÁBITOS virou janela fixa das MISSÕES
 
 const sortOrd = (a, b) => a.ord - b.ord;
@@ -80,13 +81,15 @@ function board(htmls, blocks, key, qs) {
 /** ▦ ARRUMAR: aparece no PC quando os post-its estão soltos; volta tudo pras colunas */
 const muralArrumar = (blocks) => (muralPc() && blocks.some((b) => b?.pos) ? `<button class="btn sm" data-act="mural-arrumar" data-ids="${blocks.filter((b) => b?.pos).map((b) => b.id).join(',')}" title="Os post-its soltos voltam pras colunas (dá pra desfazer no ↩)">▦ ARRUMAR</button>` : '');
 /** sem MOSTRAR FEITAS: some tudo que foi feito ou cancelado (o ↩ desfaz um clique errado) */
-const visible = (t) => R.isOpen(t) || t.st === 'sent';
+const visible = (t) => (R.isOpen(t) || t.st === 'sent') && natuOk(t);
+/** v13.1 botão do topo (📌/🌱): o bloco aparece se ele mesmo combina ou se tem tarefa aberta que combina */
+const natuBlk = (b) => !natuMode() || natuOk(b) || S.quests.tasks.some((t) => t.block === b.id && R.isOpen(t) && natuOk(t));
 /** botão REVISADO (selo de 2 dias) no fim de uma lista ou bloco */
 /** ⬛ parado: só aparece com MOSTRAR PARADOS ligado */
 const stalledOff = (ui) => (t) => t.color !== 'black' || ui.showStalled;
 
 function bossPanel(ui) {
-  const ordOf = (b) => R.findBlock(S, b.block)?.ord ?? b.ord, list = [...S.quests.bosses].filter((b) => ui.showStalled || R.findBlock(S, b.block)?.color !== 'black').sort( /* v10.4: ≡ PARADOS esconde também os bosses parados */(a, z) => ordOf(a) - ordOf(z)).sort((a, z) => (a.st === 'done') - (z.st === 'done'));
+  const ordOf = (b) => R.findBlock(S, b.block)?.ord ?? b.ord, list = [...S.quests.bosses].filter((b) => (ui.showStalled || R.findBlock(S, b.block)?.color !== 'black') && (!R.findBlock(S, b.block) || natuBlk(R.findBlock(S, b.block)))).sort( /* v10.4: ≡ PARADOS esconde também os bosses parados */(a, z) => ordOf(a) - ordOf(z)).sort((a, z) => (a.st === 'done') - (z.st === 'done'));
   const bqs = qsortOf(ui, 'boss'); if (bqs) { const blk = (b) => R.findBlock(S, b.block) || { id: b.id, ord: b.ord, color: 'red' }; const sorted = sortBlocks(list.map(blk), bqs); list.sort((a, z) => (a.st === 'done') - (z.st === 'done') || sorted.indexOf(blk(a)) - sorted.indexOf(blk(z))); }
   // v10.7 (pedido do dono: "os BOSSES têm que ter as mesmas funções das outras janelas, e mais"): o cartão do boss É o cartão do bloco
   // (parados, feitas, cancelar, fixar, escrever recolhido, arrastar pra fora…) com as peças de boss por cima (vida, XP + 🎟, por que importa).
@@ -126,7 +129,7 @@ function blockCard(b, ui, opts = {}) {
   const items = liftQuick(treeOrder(S.quests.tasks.filter((t) => t.block === b.id).sort(taskSorter(ui))));
   const open = items.filter(R.isOpen), done = items.filter((t) => t.st === 'done'), counted = items.filter((t) => t.st !== 'cancel');
   const closed = b.st === 'done' || bdone;
-  const shown = ui.showDone || closed ? items : items.filter(visible);
+  const shown = (ui.showDone || closed ? items : items.filter(visible)).filter(natuOk);
   const show0 = shown.filter(stalledOff(ui)), stalled = shown.length - show0.length; // a conta do bloco (feitas/total) não muda ao ocultar parados
   // v10.10 (pedido do dono): tarefa com passos ↳ recolhe os passos dela (▸ N passos), pra o bloco ficar enxuto
   const kidsOf = (id) => show0.filter((x) => x.parent === id).length;
@@ -135,7 +138,7 @@ function blockCard(b, ui, opts = {}) {
   const shownIds = new Set(show0.map((t) => t.id)); // v10.11: passo cuja mãe está escondida (PARADO, feita) aparece sem recuo, como tarefa
   const dues = open.map((t) => t.due).filter(Boolean).sort();
   const xpLeft = open.reduce((a, t) => a + R.taskXp(S, t).xp, 0) + (b.st === 'done' ? 0 : R.blockXp(b));
-  const rev = R.reviewed(b), shut = isCollapsed('b:' + b.id);
+  const rev = R.reviewed(b), shut = !opts.open && isCollapsed('b:' + b.id);
   const stIcon = b.st === 'wait' || boss?.st === 'wait' ? `<span class="chip wait" title="aguardando: ${esc(R.waitingOn(S, b).label)}">⏳ ${esc((b.who || (b.dep ? '🔗' : 'aguardando')).slice(0, 14))}</span>` : '';
   const head = boss
     ? `<h3>👹 ${mkPre(b)}${esc(boss.text.replace(/:\s*[\d.]+\s*XP.*$/i, ''))}${mkPost(b)}</h3>
@@ -160,6 +163,13 @@ function blockCard(b, ui, opts = {}) {
   </article>`;
 }
 
+/** v13.1 VIEWPORT (pedido do dono: "na janela de um passo, um espelho do bloco em cima, como a viewport do CAD"):
+ *  o cartão do bloco, sempre aberto, pra mexer nele sem sair da janela (vport.js) */
+export function blocoHtml(id) {
+  const b = R.findBlock(S, id); if (!b) return '';
+  const boss = b.group === 'bs' ? S.quests.bosses.find((x) => x.block === b.id) : null;
+  return blockCard(b, { showDone: false, showStalled: false }, { boss, open: true });
+}
 /** v12.5 🧮 CONTAGEM no cabeçalho: − N ＋ (quantas vezes neste mês) e, com preço, quanto deu */
 function contaCtl(b) {
   const mes = today().slice(0, 7), n = (b.conta.log || []).filter((x) => x.d.slice(0, 7) === mes).length, pr = b.conta.preco || 0;
@@ -189,7 +199,7 @@ function mixCads(cads, active, blocks, htmls, cardOf, qs) {
 
 /** `g` = tipo-base (bd, tr, cap, gs). `win` = janela criada pelo dono (só os blocos guardados nela) */
 function group(g, ui, win = null) {
-  const blocks = R.tabBlocks(S, win ? 'w:' + win.id : g).filter((b) => !b.exploded).sort(sortOrd); // v11.3 (pedido do dono): o explodido é concluído e SOME na hora (os outros fechados esperam o ATUALIZAR)
+  const blocks = R.tabBlocks(S, win ? 'w:' + win.id : g).filter((b) => !b.exploded && natuBlk(b)).sort(sortOrd); // v11.3 (pedido do dono): o explodido é concluído e SOME na hora (os outros fechados esperam o ATUALIZAR)
   const qs = qsortOf(ui, win ? 'w:' + win.id : g), active = pinSort(blocks.filter(stalledOff(ui)), sortBlocks(blocks.filter(stalledOff(ui)), qs)); // v7.7: ordenado = em sequência nas 3 colunas (a coluna guardada vale sem ordenar)
   // v9.5 (pedido do dono): toda janela tem no topo a linha de escrever (pergunta o dia e o bloco), o ORGANIZAR e o 🔥 das urgentes
   const cads = A.cadernetas(win ? 'w:' + win.id : g), cadIds = new Set(cads.map((c) => c.id)), solto = active.filter((b) => !cadIds.has(b.cad));
@@ -240,7 +250,6 @@ export function sidePanel(ui) {
   return `<aside class="side">${primoHead()}${arrange('side', [
     // v8 (pedido do dono, sem redundância): o relógio do corpo entrou no FOCO AGORA (a fase do dia e a dica); ele não sugere mais tarefa
     // v7.2: STATUS DO DIA (em ícones) e COMANDOS moram dentro do cartão do PRIMO
-    ['primo', '🔥 PRIMO', primoCard()],
     ['ouro', '💰 Carteira (quando tem)', goldCard(td)],
     // v10.24 (pedido do dono): a FILA DE PRAZOS saiu das MISSÕES (ela mora na AGENDA → 📅 PRAZOS e na rota #fila)
   ])}
@@ -293,7 +302,7 @@ const limpa = (x) => String(x || '').replace(/^(↳|>|⚔)\s*/, '').replace(/\s*
 function prazoLista(key, g, ui) {
   const td = today(), in7 = addDays(td, 7), cads = S.quests.cadernetas || [];
   const mine = (t) => { const b = t.block && R.findBlock(S, t.block); if (!b || b.st === 'done' || b.exploded) return false; return key === 'boss' ? b.group === 'bs' : R.catOf(S, t) === key; };
-  const ts = S.quests.tasks.filter((t) => R.isOpen(t) && mine(t) && (ui.showStalled || t.color !== 'black'));
+  const ts = S.quests.tasks.filter((t) => R.isOpen(t) && mine(t) && natuOk(t) && (ui.showStalled || t.color !== 'black'));
   const kOf = (t) => (t.st === 'wait' || R.waiting(S, t) ? 'wait' : R.isPlano(S, t) ? 'plano' : !t.due ? 'sem' : t.due < td ? 'late' : t.due === td ? 'hoje' : t.due === addDays(td, 1) ? 'amanha' : t.due <= in7 ? 'sem7' : 'depois');
   const by = {}; for (const t of ts) (by[kOf(t)] ||= []).push(t);
   const onde = (t) => { const b = R.findBlock(S, t.block), c = b?.cad && cads.find((x) => x.id === b.cad), m = t.parent && S.quests.tasks.find((x) => x.id === t.parent); return `${c ? '📒 ' + c.name + ' › ' : ''}◆ ${b ? R.blockName(b) : ''}${m ? ' › ' + limpa(m.text) : ''}`; };
@@ -369,12 +378,13 @@ export function viewQuests(ui) {
             <button class="btn sm ${ui.showDone ? 'pri' : 'ghost'}" data-act="toggle-done">${ui.showDone ? '☑' : '☐'} FEITAS</button>
             <button class="btn sm ${ui.showStalled ? 'pri' : 'ghost'}" data-act="toggle-stalled" title="⬛ parados: blocos e tarefas com a cor PARADO">${ui.showStalled ? '☑' : '☐'} PARADOS</button></div></details>`;
   // v12.2 (pedido do dono): a cor da janela vai na ABA e no FUNDO DA PÁGINA (bem desbotada, tudo a mesma folha), não nos blocos
-  const aba = (k, t, fixa) => `<button class="${tab === k ? 'on' : ''} filha ${k === RITK ? 'ritab' : ''} ${k === 'hab' ? 'habtab' : ''} ${R.tabReviewed(S, k) ? 'allrev' : ''}" data-act="qtab" data-tab="${k}" ${winTint(k) ? `style="--wfill:${winTint(k)}"` : ''} ${fixa ? 'title="Janela fixa do app"' : 'draggable="true" title="arraste pra mudar a ordem"'}>${esc(t)}${n[k] != null ? ` · <b class="num">${n[k]}</b>` : ''}</button>`;
+  const FIXA_IC = { boss: '👹', hab: '✓', [RITK]: '🔁' }; // v13.1 (pedido do dono): as 3 janelas fixas do app com destaque e ícone
+  const aba = (k, t, fixa) => `<button class="${tab === k ? 'on' : ''} filha ${fixa ? 'fixa' : ''} ${k === RITK ? 'ritab' : ''} ${k === 'hab' ? 'habtab' : ''} ${R.tabReviewed(S, k) ? 'allrev' : ''}" data-act="qtab" data-tab="${k}" ${winTint(k) ? `style="--wfill:${winTint(k)}"` : ''} ${fixa ? 'title="Janela fixa do app"' : 'draggable="true" title="arraste pra mudar a ordem"'}>${fixa ? `<span class="fx-ic" aria-hidden="true">${FIXA_IC[k] || ''}</span>` : ''}${esc(t)}${n[k] != null ? ` · <b class="num">${n[k]}</b>` : ''}</button>`;
   // v12.9 (pedido do dono): a cor da janela fica SÓ no quadro da janela aberta (com borda e margem), não na tela inteira
   // v13.0 (pedido do dono): o quadro ENCOSTA na fileira de abas e se funde com a aba aberta (sem o vão em cima); a fileira com a aba
-  // aberta vem pra frente, como num fichário (fixas: classe fix-on; abas do dono em 2 linhas: frente() em quests.js)
+  // v13.1 (pedido do dono): as abas NÃO mudam de lugar ao tocar (só arrastando): fixas sempre primeiro, as do dono depois
   return `<div class="quests"><div class="board">
-      <div class="band qbar ${FIX.some(([k]) => k === tab) ? 'fix-on' : ''}" ${wfill ? `style="--wfill:${wfill}"` : ''}><div class="seg fixas">${FIX.map(([k, t]) => aba(k, t, true)).join('')}</div><div class="seg">${MINHAS.map(([k, t]) => aba(k, t)).join('')}<button class="qadd" data-act="win-new" title="Criar uma janela nova">＋</button></div>
+      <div class="band qbar" ${wfill ? `style="--wfill:${wfill}"` : ''}><div class="seg fixas">${FIX.map(([k, t]) => aba(k, t, true)).join('')}</div><div class="seg">${MINHAS.map(([k, t]) => aba(k, t)).join('')}<button class="qadd" data-act="win-new" title="Criar uma janela nova">＋</button></div>
         <div class="qtools"><button class="btn sm ghost" data-act="win-edit" data-id="${tab === 'boss' ? 'boss' : tab === 'hab' ? 'hab' : win ? win.id : 'g:' + tab}" title="${tab === 'boss' ? 'Cor da janela BOSSES' : tab === 'hab' ? 'Cor da janela e os hábitos' : `Renomear, mudar a cor ou apagar esta janela (${esc(win ? win.name : R.GROUPS[tab]?.short || '')})`}">✎</button></div>${moradorHtml(tab, win)}</div>
       ${ui.mm ? mementoCard(ui) : `<div class="qjan ${wfill ? 'has-wfill' : ''}" ${wfill ? `style="--wfill:${wfill}"` : ''}>${chapterDue()}${mudanca}${body.replace('<!--qtools-->', qtools)}</div>`}
     </div>${sidePanel(ui)}</div>`;
@@ -461,13 +471,4 @@ function moradorHtml(tab, win) {
   if (!m && win?.id === R.RIT_WIN) m = ['tia-mia', 2];
   if (!m) { const id = String(win?.id || tab); let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; m = RODA_EL[h % RODA_EL.length]; }
   return `<span class="qhost">${fig(m[0], m[1], '', `${NOMES[m[0]] || ''} mora nesta janela (toque pra ouvir)`, true)}</span>`;
-}
-/** v13.0: abas do dono quebrando em 2+ linhas: a linha da aba aberta vem pra FRENTE (encostada no quadro), como num fichário.
- *  Chamada depois de cada redesenho e ao mudar o tamanho da tela. */
-export function abaNaFrente(root = document) {
-  const seg = root.querySelector?.('.band.qbar > .seg:not(.fixas)'); if (!seg) return;
-  seg.classList.remove('frente');
-  const on = seg.querySelector('button.on'); if (!on) return;
-  const last = [...seg.children].pop();
-  if (last && on.offsetTop + 4 < last.offsetTop) seg.classList.add('frente');
 }

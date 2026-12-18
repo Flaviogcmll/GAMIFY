@@ -149,8 +149,18 @@ export const hojeCarga = (s, td = today()) => cargaDia(s, td, td);
 export const SETE = 7;
 /** o 1º dia (de hoje até 60 dias) com mais de SETE compromissos: { d, list } (os do dia, na ordem de prioridade) ou null */
 export function diaLotado(s, td = today()) {
-  for (let i = 0; i <= 60; i++) {
-    const d = addDays(td, i), l = cargaDia(s, d, td);
+  // v13.1 (pedido do dono: "o app demora a responder aos toques"): antes chamava cargaDia 61 vezes (61 voltas na lista toda, a cada
+  // redesenho, duas vezes). Agora uma volta só: cada tarefa cai nos dias dela e depois olha dia por dia. O resultado é o mesmo.
+  const fim = addDays(td, 60), por = new Map();
+  const put = (d, t) => { if (d < td || d > fim) return; if (!por.has(d)) por.set(d, []); por.get(d).push(t); };
+  for (const t of openTasks(s)) {
+    if (waiting(s, t)) continue;
+    const ds = new Set(); if (t.due) ds.add(t.due < td ? td : t.due); for (const d of t.dias || []) ds.add(d);
+    for (const d of ds) put(d, t);
+  }
+  for (const d of [...por.keys()].sort()) {
+    const all = por.get(d); if (all.length <= SETE) continue;
+    const ids = new Set(all.map((t) => t.id)), l = all.filter((t) => !(t.parent && ids.has(t.parent)));
     if (l.length > SETE) return { d, list: l.sort((a, b) => (+!!b.prio - +!!a.prio) || (+!!b.star - +!!a.star) || (+(b.due && b.due < td) - +(a.due && a.due < td)) || ((a.at || '99') < (b.at || '99') ? -1 : (a.at || '99') > (b.at || '99') ? 1 : 0) || String(a.created || a.id).localeCompare(String(b.created || b.id))) };
   }
   return null;
