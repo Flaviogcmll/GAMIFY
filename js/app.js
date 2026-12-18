@@ -25,8 +25,8 @@ import { openModal, closeModal, ask, toast, modalOpen, segBar, toggleRitSteps, p
 import { px } from './icons.js';
 import { embers, confetti, floatXp, fireworks, poof } from './fx.js';
 import { sfx, startAmbience, stopAmbience, ambienceOn, prefs, setVol, toggleMute, voz } from './audio.js';
-import { viewQuests, togglePin, curfewSkip, qsortOf, filaCard, extendQuests } from './views/quests.js';
-import { viewSurvival } from './views/survival.js';
+import { viewQuests, togglePin, curfewSkip, qsortOf, filaCard, extendQuests, abaNaFrente } from './views/quests.js';
+import { jornadaPartes } from './views/survival.js';
 import { viewAgenda } from './views/agenda.js';
 import { viewShop, mmss } from './views/shop.js';
 import { viewConquistas, viewRegras, conqCatOf, extendExtras } from './views/extras.js';
@@ -44,6 +44,7 @@ import { extendEditores } from './editores.js';
 import { extendPrimo, openPrimoHub, primoFeedback, primoReact, primoAfterRender, cmdMenu } from './primo.js';
 import { extendEmdia } from './emdia.js';
 import { extendDrive, driveSoon, drivePill, driveWelcome } from './drive.js';
+import { extendGcal } from './gagenda.js';
 import { extendImgs } from './imgs.js';
 import { autoSnapshot, backupBanner, extendBackup, markBackup, restoreDocs } from './backup.js';
 import { tripBanner, tripCheck, extendTrip } from './trip.js';
@@ -67,11 +68,18 @@ import { pausaCheck } from './pausa.js'; // v12.1: 🧹 pausa da casa
 import './nativos.js'; // v10.20: legenda, lista de escolha e calendário no papel do app
 
 // abas na mesma ordem da planilha
+/** v13.0 (pedido do dono: "só 5 abas"): ESTATÍSTICAS e CONQUISTAS viraram UMA página, a JORNADA (#conquistas).
+ *  #survival, #domingo e #rotina continuam funcionando (atalhos, IR ATÉ, links antigos): trocam o endereço e rolam até o pedaço. */
+const viewJornada = (u) => viewConquistas(u, jornadaPartes(u));
+function jornadaVai(u, id, topo = false) {
+  setTimeout(() => { history.replaceState(null, '', '#conquistas'); render(); setTimeout(() => { const el = document.getElementById(id); if (el && !topo) el.scrollIntoView({ block: 'start' }); else scrollTo(0, 0); }, 120); }, 0);
+  return viewJornada(u);
+}
 const ROUTES = [
   ['agora', 'AGORA', 'quests', viewAgora, ''], // v10.16: a tela calma que abre o app (só o de hoje + 1 plano)
-  ['agenda', 'AGENDA', 'agenda', viewAgenda, 'a'], ['quests', 'MISSÕES', 'quests', viewQuests, 'q'], ['survival', 'ESTATÍSTICAS', 'survival', viewSurvival, 's'], // v10.24 (pedido do dono): a AGENDA (MEU DIA) é a 1ª aba e abre o app
-  ['shop', 'FEIRA', 'shop', viewShop, 'l'], ['domingo', 'REFLEXÃO', 'domingo', (u) => { setTimeout(() => { history.replaceState(null, '', '#survival'); openUp(['c:survival:ritmo']); render(); setTimeout(() => document.getElementById('v-ritmo')?.scrollIntoView({ block: 'start' }), 120); }, 80); return viewSurvival(u); }, 'b'], ['conquistas', 'JORNADA', 'conquistas', viewConquistas, ''],
-  ['filtro', 'FILTRO', 'filtro', (u) => { setTimeout(() => history.replaceState(null, '', '#agenda'), 80); return viewAgenda(u); }, 'f'], ['rotina', 'ROTINA', 'rotina', (u) => { setTimeout(() => { history.replaceState(null, '', '#survival'); document.getElementById('v-rotina')?.scrollIntoView({ block: 'start' }); }, 80); return viewSurvival(u); }, 'r'],
+  ['agenda', 'AGENDA', 'agenda', viewAgenda, 'a'], ['quests', 'MISSÕES', 'quests', viewQuests, 'q'], ['survival', 'ESTATÍSTICAS', 'survival', (u) => jornadaVai(u, 'v-ritmo', true), 's'], // v10.24 (pedido do dono): a AGENDA (MEU DIA) é a 1ª aba e abre o app
+  ['shop', 'FEIRA', 'shop', viewShop, 'l'], ['domingo', 'REFLEXÃO', 'domingo', (u) => { openUp(['c:survival:ritmo']); return jornadaVai(u, 'v-ritmo'); }, 'b'], ['conquistas', 'JORNADA', 'conquistas', viewJornada, ''],
+  ['filtro', 'FILTRO', 'filtro', (u) => { setTimeout(() => history.replaceState(null, '', '#agenda'), 80); return viewAgenda(u); }, 'f'], ['rotina', 'ROTINA', 'rotina', (u) => jornadaVai(u, 'v-rotina'), 'r'],
   ['arquivo', 'ARQUIVO', 'arquivo', viewArquivo, ''], ['regras', 'REGRAS', 'regras', viewRegras, 'p'], // v10.2: a ordem segue o caminho do dia (pedido do dono): MISSÕES → SOBREVIVÊNCIA → AGENDA → FEIRA → CONQUISTAS → ARQUIVO → PERKS
   // v8.5: a FILA DE PRAZOS sozinha numa tela (atalho do app instalado: segure o ícone no celular, ou clique com o direito na barra do PC)
   ['fila', 'FILA', 'agenda', () => `<div class="page-title"><div><h1><em>fila de prazos</em>.</h1></div></div>${filaCard(today())}`, ''],
@@ -85,7 +93,7 @@ const HIDDEN_TABS = ['agora', 'filtro', 'fila', 'hoje', 'domingo', 'rotina', 'su
  *  As rotas #survival e #arquivo continuam existindo (atalhos, IR ATÉ, links antigos): só não têm aba própria.
  *  A aba de cima lembra a última sub-aba aberta (gamify-ui:sub:<aba>). */
 // v12.1 (pedido do dono): a SOBREVIVÊNCIA (as análises do app) saiu da AGENDA e virou ESTATÍSTICAS na JORNADA (era CONQUISTAS); os hábitos do dia ficam também no MEU DIA
-const SUBS = { conquistas: [['survival', 'ESTATÍSTICAS', 'survival'], ['conquistas', 'CONQUISTAS', 'conquistas']], regras: [['regras', 'REGRAS', 'regras'], ['arquivo', 'ARQUIVO', 'arquivo']] };
+const SUBS = { regras: [['regras', 'REGRAS', 'regras'], ['arquivo', 'ARQUIVO', 'arquivo']] };
 const mainOf = (k) => Object.keys(SUBS).find((m) => SUBS[m].some(([s]) => s === k)) || k;
 const subHref = (m) => { try { const s = localStorage.getItem('gamify-ui:sub:' + m); return SUBS[m]?.some(([k]) => k === s) ? s : m; } catch { return m; } };
 const subBar = (cur) => { const m = mainOf(cur); if (!SUBS[m]) return ''; try { localStorage.setItem('gamify-ui:sub:' + m, cur); } catch { /* */ } return `<nav class="subtabs" aria-label="Sub-abas">${SUBS[m].map(([k, n, ic]) => `<a href="#${k}" class="${k === cur ? 'on' : ''}" ${k === cur ? 'aria-current="page"' : ''}>${px(ic, 12)}${n}</a>`).join('')}</nav>`; };
@@ -240,7 +248,7 @@ function render() {
   $main.style.removeProperty('--wfill'); // v12.9: a cor da janela não pinta mais a página (fica só no quadro da janela, .qjan)
   setStick();
   scrollTo(0, y);
-  try { layoutMural($main); } catch (err) { console.error(err); } // v11.3: o MURAL voltou (post-its soltos no PC)
+  try { layoutMural($main); abaNaFrente($main); } catch (err) { console.error(err); } // v11.3: o MURAL voltou (post-its soltos no PC)
   flipPlay(flip);
   try { mountScenes(); } catch (err) { console.error(err); }
   deaccent(document.body);
@@ -283,6 +291,7 @@ function setStick() {
 }
 const stickSoon = (e) => { if (e?.type === 'scroll' && phoneMQ.matches && stickV === 0) return; if (!stickRaf) stickRaf = requestAnimationFrame(() => { stickRaf = 0; setStick(); }); };
 addEventListener('resize', stickSoon);
+addEventListener('resize', () => abaNaFrente());
 addEventListener('scroll', stickSoon, { passive: true });
 // ───────────────────────── TEXTO NÃO SE PERDE ─────────────────────────
 // 1) o que está digitado nas linhas "+ adicionar" sobrevive quando a tela é redesenhada;
@@ -354,7 +363,7 @@ function deaccent(root) {
   // v9.5 (pedido do dono): o GOLD se chama FERRO na tela (material raro que o FERREIRO gasta pra forjar); a chave nos dados continua 'gold'
   const wv = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (/gold|breakdown|survival/i.test(n.nodeValue) && !n.parentElement?.closest('textarea,input,[contenteditable]') ? 1 : 3) });
   const lv = []; for (let n = wv.nextNode(); n; n = wv.nextNode()) lv.push(n);
-  for (const n of lv) n.nodeValue = n.nodeValue.replace(/\bGOLD\b/g, 'FERRO').replace(/\bGold\b/g, 'Ferro').replace(/\bgold\b/g, 'ferro').replace(/\bBREAKDOWN( MACHINE)?\b/g, 'GERAL').replace(/\bSURVIVAL\b/g, 'ESTATÍSTICAS');
+  for (const n of lv) n.nodeValue = n.nodeValue.replace(/\bGOLD\b/g, 'FERRO').replace(/\bGold\b/g, 'Ferro').replace(/\bgold\b/g, 'ferro').replace(/\bBREAKDOWN( MACHINE)?\b/g, 'GERAL').replace(/\bSURVIVAL\b/g, 'JORNADA');
   // v11: a fonte nova (Pixelify Sans) desenha acento: os rótulos não perdem mais os acentos (MISSÕES, SOBREVIVÊNCIA…)
   // v5.16: dinheiro aparece como "$" no app todo (o 💰 continua guardado nos dados, é o marcador)
   const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.nodeValue.includes('💰') ? 1 : 3) });
@@ -897,7 +906,7 @@ extendArrastar(() => render());
 extendExtras(ACTIONS, FORMS);
 applyTheme();
 extendPrimo(ACTIONS, FORMS);
-extendDrive(ACTIONS, () => render());
+extendDrive(ACTIONS, () => render()); extendGcal(ACTIONS, () => render());
 extendImgs();
 wirePassos(); // v10.14: o editor de passos igual em toda janela
 extendBackup(ACTIONS, () => render());
@@ -1100,7 +1109,9 @@ document.addEventListener('focusin', (e) => {
 { let lastCf = null; setInterval(() => { if (!S.core || document.hidden) return; const c = R.curfewState(S); if (c?.auto) A.autoSleepLate(); const k = c ? (c.paid ? 'p' : 'l') : ''; if (lastCf !== null && k !== lastCf && !document.querySelector('.overlay')) render(); lastCf = k; }, 30000); }
 // v10.7 (pedido do dono: "a barra de rolagem da janela rola muito e pula o meio"): na roda do mouse, a janela anda passos menores
 // e macios (um alvo que soma os giros, sem perder nenhum), e o que sobra não vaza pra página de trás. Touchpad continua nativo.
-document.addEventListener('wheel', (e) => {
+// v13.0 ("rolagem sem trancos"): o ouvinte que bloqueia a roda mora só na janela aberta (antes era na página toda, e o PC
+// esperava o JavaScript a cada giro da roda antes de rolar a página)
+function modalWheel(e) {
   const m = e.target.closest?.('.modal');
   if (!m || e.ctrlKey || e.shiftKey) return;
   const inner = e.target.closest('textarea, select, .list, .qpop');
@@ -1114,7 +1125,8 @@ document.addEventListener('wheel', (e) => {
   m._ty = Math.max(0, Math.min(max, (m._tyAt && Date.now() - m._tyAt < 260 ? m._ty : m.scrollTop) + step));
   m._tyAt = Date.now();
   m.scrollTo({ top: m._ty, behavior: 'smooth' });
-}, { passive: false });
+}
+new MutationObserver((ms) => { for (const r of ms) for (const n of r.addedNodes) if (n.classList?.contains('overlay')) n.addEventListener('wheel', modalWheel, { passive: false }); }).observe(document.body, { childList: true });
 // v8.8: ↘ virar subtarefa de outro bloco (escolhe na janela do bloco e confirma)
 document.addEventListener('change', async (e) => {
   const sel = e.target.closest?.('[data-merge-into]'); if (!sel || !sel.value) return;

@@ -34,7 +34,7 @@ export const CIENCIA = [
     ['O corpo avisa', 'Emoção e sensação do corpo entram na decisão. Aquele aperto antes de uma tarefa é informação: o que está travando?', 'Revisão da noite: "o que travou?" sem culpa.', 'Damásio, 1994 (O Erro de Descartes, marcadores somáticos)'],
     ['Motivo claro, menos esforço', 'Disciplina sem motivo cansa rápido. Saber POR QUE você faz deixa a constância mais leve.', '🧩 QUEBRAR pergunta "por que isso importa?"; o boss também.', 'Sheldon e Elliot, 1999 (metas alinhadas com você)'],
     ['Sono e estresse atrapalham decidir', 'Cansado ou estressado, você até sabe o que é certo, mas faz o contrário. Cuidar da base (sono, comida) é cuidar da decisão.', 'Relógio do corpo, hábito SONO, PLANEJAR AMANHÃ antes de dormir.', 'Killgore, 2010 (privação de sono e decisão)'],
-    ['Não copie a rotina dos outros', 'A rotina de quem você admira foi feita pra vida dele. Pegue o princípio e adapte pra sua.', 'Rotinas suas: criar, renomear e excluir em SOBREVIVÊNCIA → ROTINA.', 'Gollwitzer, 1999 (planos de ação são pessoais)'],
+    ['Não copie a rotina dos outros', 'A rotina de quem você admira foi feita pra vida dele. Pegue o princípio e adapte pra sua.', 'Rotinas suas: criar, renomear e excluir em JORNADA → ROTINA.', 'Gollwitzer, 1999 (planos de ação são pessoais)'],
   ]],
   ['mecanicas', '⚙ POR QUE O APP É ASSIM', 'Cada regra do jogo tem um porquê. Se uma parar de funcionar pra você, dá pra mudar em PERKS.', [
     ['A cor é só a data', 'O cérebro corre atrás do que é URGENTE mesmo quando o importante paga mais. Por isso a cor vem só do prazo, e a importância é outra marca.', 'Cores PRA HOJE / ESSA SEMANA / MAIS PRA FRENTE + o 🐸 SAPO separado.', 'Zhu, Yang e Hsee, 2018 (efeito da mera urgência)'],

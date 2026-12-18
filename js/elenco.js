@@ -19,6 +19,11 @@ export const ANFITRIAO = {
   conquistas: ['boi-nilton', 3, 'BOI NILTON cuida do GALPÃO DOS TROFÉUS'], filtro: ['cajulina', 2, 'CAJULINA peneira tudo'], arquivo: ['cajulina', 4, 'CAJULINA guarda tudo no CARTÓRIO'],
   rotina: ['tia-mia', 3, 'TIA MIA e a lida de todo dia'], regras: ['megg', 1, 'MEGG DE FÁTIMA, dona das REGRAS'], domingo: ['tia-mia', 2, 'TIA MIA na varanda'],
 };
+/** v13.0 (pedido do dono: "os personagens aparecendo mais, todos eles"): o morador do banner da AGENDA muda a cada dia,
+ *  passando pelo elenco inteiro (salt = cada vista um diferente no mesmo dia) */
+const DO_DIA = [['primo', 3, 'PRIMO com a lista do dia'], ['rosemia', 2, 'ROSEMIA lê o futuro da FOLHINHA'], ['tia-mia', 3, 'TIA MIA e a lida de todo dia'], ['boi-nilton', 2, 'BOI NILTON e a obra da semana'],
+  ['eve-la', 1, 'EVE LÃ com o caderninho'], ['frog-lipe', 1, 'FROG LIPÊ e o SAPO do dia'], ['cajulina', 2, 'CAJULINA carimbando a agenda'], ['megg', 1, 'MEGG DE FÁTIMA de olho nas regras'], ['cumpadi', 7, 'os CUMPADIS da roça'], ['brasinha', 3, 'a BRASINHA esquentando o dia']];
+export function anfDoDia(salt = 0) { const d = new Date(), n = Math.floor((d.getTime() - d.getTimezoneOffset() * 60e3) / 864e5); return DO_DIA[(n + salt) % DO_DIA.length]; }
 /** os TREM por nível (1 FEI · 2 CUSTOSO · 3 TRAPAIADO); a pose 4 é ele resolvido (desmontado) */
 export const trem = (n, pose = 1, cls = '', title = '') => fig('trem-' + Math.min(3, Math.max(1, n)), pose, cls, title);
 

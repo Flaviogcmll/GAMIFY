@@ -9,7 +9,8 @@ function ensure() {
   if (ctx) return ctx;
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return null;
-  ctx = new AC();
+  // v13.0: buffer um pouco maior (o padrão é o menor possível, que falha quando o celular aperta)
+  try { ctx = new AC({ latencyHint: 'balanced' }); } catch { ctx = new AC(); }
   master = ctx.createDynamicsCompressor();
   // v12.2 (pedido do dono: "barulho alto que parece caixa de som, UUUHHMMM"): corta todo grave do app (abaixo de ~160 Hz)
   try { const hp = ctx.createBiquadFilter(), hp2 = ctx.createBiquadFilter(); hp.type = hp2.type = 'highpass'; hp.frequency.value = hp2.frequency.value = 160; hp.Q.value = hp2.Q.value = 0.7; master.connect(hp).connect(hp2).connect(ctx.destination); } catch { master.connect(ctx.destination); }
@@ -26,7 +27,7 @@ function ensure() {
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   // v6: eco de sala pequena (gerado aqui mesmo): deixa o lo-fi e os efeitos quentinhos, como numa cabana
   try {
-    const len = Math.floor(ctx.sampleRate * 2.2), ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    const len = Math.floor(ctx.sampleRate * 1.2), ir = ctx.createBuffer(2, len, ctx.sampleRate); // v13.0: eco mais curto (2,2 → 1,2 s): bem mais leve pro celular
     for (let ch = 0; ch < 2; ch++) { const x = ir.getChannelData(ch); for (let i = 0; i < len; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3.2; }
     const room = ctx.createConvolver(); room.buffer = ir;
     const wetM = ctx.createGain(); wetM.gain.value = 0.28; tape.connect(wetM).connect(room);
@@ -42,6 +43,7 @@ export function applyVolumes() {
   bus.sfx.gain.setTargetAtTime(prefs.sfx * 0.75, t, 0.05); // v10.24: um pouco mais baixo
   bus.music.gain.setTargetAtTime(running ? prefs.music * 0.55 : 0, t, 0.3);
   bus.fire.gain.setTargetAtTime(running ? prefs.fire * 0.6 : 0, t, 0.3);
+  if (Object.keys(faixas).length) faderOn(); // v13.0: o volume da música mora no tocador
 }
 export function setVol(k, v) { prefs[k] = v; savePrefs(); applyVolumes(); }
 
@@ -146,26 +148,47 @@ export function sfx(name) {
 const TRACKS = { manha: 'musica-agenda', foco: 'musica-missoes', feira: 'musica-feira', livro: 'musica-regras' };
 const THEME_OF = { quests: 'foco', agenda: 'manha', survival: 'manha', rotina: 'manha', domingo: 'manha', agora: 'manha', hoje: 'manha', shop: 'feira', cofre: 'feira', conquistas: 'foco', regras: 'livro', arquivo: 'livro' };
 let tema = 'manha';
-const faixas = {}; // nome → { el, g }
+const faixas = {}; // nome → { el, g, alvo, v }
+// v13.0 (pedido do dono: "as músicas estão estranhas, piscando, cortando"): a música saiu do mixer dos efeitos. Antes ela passava
+// pelo mesmo AudioContext do eco e dos filtros: quando o celular apertava, o som inteiro falhava. Agora cada faixa toca no
+// tocador do próprio navegador e o volume (e a troca macia entre abas) é feito direto nele. No iPhone o volume do tocador
+// não muda por código, então lá ela continua no mixer.
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const musVol = () => (running ? prefs.music * 0.55 : 0);
+let fader = null;
+function fade() {
+  let vivo = false;
+  for (const f of Object.values(faixas)) {
+    const alvo = f.alvo * musVol();
+    f.v += (alvo - f.v) * Math.min(1, 0.06 / (f.tempo || 0.4));
+    if (Math.abs(alvo - f.v) < 0.003) f.v = alvo; else vivo = true;
+    if (!f.g) f.el.volume = Math.max(0, Math.min(1, f.v));
+    if (f.v === 0 && f.alvo === 0 && !f.el.paused) f.el.pause();
+  }
+  if (!vivo) { clearInterval(fader); fader = null; }
+}
+const faderOn = () => { if (!fader) fader = setInterval(fade, 60); };
 function faixa(k) {
   if (faixas[k]) return faixas[k];
-  const el = new Audio(); el.loop = true; el.preload = 'auto';
-  const f = (faixas[k] = { el, g: null });
+  const el = new Audio(); el.loop = true; el.preload = 'auto'; el.volume = 0;
+  const f = (faixas[k] = { el, g: null, alvo: 0, v: 0, tempo: 0.4 });
   // baixa inteira (passa pelo modo offline e fica guardada) e toca do aparelho
   fetch(new URL(`assets/sons/${TRACKS[k]}.mp3`, document.baseURI).href).then((r) => (r.ok ? r.blob() : null)).then((b) => {
     if (!b) return; el.src = URL.createObjectURL(b); if (running && tema === k && !document.hidden) el.play().catch(() => {});
   }).catch(() => {});
-  try { const src = ctx.createMediaElementSource(el); f.g = ctx.createGain(); f.g.gain.value = 0; src.connect(f.g).connect(bus.music); } catch { /* sem mixer: toca direto */ }
+  if (IOS && ctx) try { const src = ctx.createMediaElementSource(el); f.g = ctx.createGain(); f.g.gain.value = 1; src.connect(f.g).connect(bus.music); el.volume = 1; } catch { /* toca direto */ }
   return f;
 }
 function tocaTema(k, fade = 0.5) {
-  if (!ctx || !running) return;
-  for (const [n, f] of Object.entries(faixas)) if (n !== k && f.g) { f.g.gain.setTargetAtTime(0, ctx.currentTime, fade / 3); setTimeout(() => { if (tema !== n || !running) f.el.pause(); }, fade * 1500); }
+  if (!running) return;
+  for (const [n, f] of Object.entries(faixas)) if (n !== k) { f.alvo = 0; f.tempo = fade; if (f.g && ctx) f.g.gain.setTargetAtTime(0, ctx.currentTime, fade / 3); }
   const f = faixa(k);
-  if (f.g) { f.g.gain.cancelScheduledValues(ctx.currentTime); f.g.gain.setTargetAtTime(1, ctx.currentTime + 0.2, fade / 2); }
+  f.alvo = 1; f.tempo = fade;
+  if (f.g && ctx) { f.g.gain.cancelScheduledValues(ctx.currentTime); f.g.gain.setTargetAtTime(1, ctx.currentTime + 0.2, fade / 2); }
   if (f.el.src && !document.hidden) f.el.play().catch(() => {});
+  faderOn();
 }
-function paraFaixas() { for (const f of Object.values(faixas)) { f.el.pause(); if (f.g && ctx) f.g.gain.setTargetAtTime(0, ctx.currentTime, 0.05); } }
+function paraFaixas() { for (const f of Object.values(faixas)) { f.alvo = 0; f.v = 0; f.el.volume = 0; f.el.pause(); if (f.g && ctx) f.g.gain.setTargetAtTime(0, ctx.currentTime, 0.05); } }
 /** cada aba tem a sua música; a troca é macia (uma abaixa, a outra entra; voltar pra aba continua de onde parou) */
 export function setLofiTheme(route) {
   const k = THEME_OF[route] || 'manha';

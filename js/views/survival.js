@@ -69,13 +69,18 @@ function streakInfo(h, td) {
 
 /** v10.19 (pedido do dono): HÁBITOS e RITUAIS juntos no banner RECORRENTES; MEU RITMO (com a nota automática e o baú) acima da ROTINA;
  *  o DESCARREGAR A CABEÇA virou o banner ANOTAÇÕES (post-its). A REFLEXÃO deixou de ser um banner. */
-export function viewSurvival(ui) {
+/** v13.0 (pedido do dono: "só 5 abas", JORNADA numa página só): as ESTATÍSTICAS viraram pedaços da página JORNADA.
+ *  `top` = status do dia + REVISÃO + MEU RITMO (vai em cima das conquistas); `end` = ROTINA + ANOTAÇÕES (vão no fim). */
+export function jornadaPartes(ui) {
   const td = today();
   const st = R.dayStatus(S, td);
-  return `<div class="page-actions"><button class="btn" data-act="revisao" title="Domingo, 10 minutos: arquivar, esvaziar a caixa de entrada, escolher as 3 missões e planejar a segunda">🧭 REVISÃO DA SEMANA</button></div> <!-- v7.7: os botões vêm antes dos quadrinhos -->
+  return {
+    top: `<div class="page-actions"><button class="btn" data-act="revisao" title="Domingo, 10 minutos: arquivar, esvaziar a caixa de entrada, escolher as 3 missões e planejar a segunda">🧭 REVISÃO DA SEMANA</button></div>
     <div class="status-solto" title="Toque num status pra ver o que é e como resolver">${statusChips(st, R.alerts(S, td)) || '<span class="meta">🎭 nenhum buff nem debuff hoje.</span>'}</div>
-    ${ritmoBanner(td)}${vitrine({ k: 'c:survival:rotina', v: 'rotina', title: '🕰 ROTINA', sub: 'A semana hora a hora.', topo: topoOf('rotina'), host: ['tia-mia', 3, 'TIA MIA e a lida de todo dia'], shut: isCollapsed('c:survival:rotina'), body: rotinaBody(ui) })}
-    ${anotacoesBanner()}`;
+    ${ritmoBanner(td)}`,
+    end: `${vitrine({ k: 'c:survival:rotina', v: 'rotina', title: '🕰 ROTINA', sub: 'A semana hora a hora.', topo: topoOf('rotina'), host: ['tia-mia', 3, 'TIA MIA e a lida de todo dia'], shut: isCollapsed('c:survival:rotina'), body: rotinaBody(ui) })}
+    ${anotacoesBanner()}`,
+  };
 }
 /** v12.9 (pedido do dono: "HÁBITOS vai pras MISSÕES, igual os RITUAIS"): o RECORRENTES saiu daqui. Os hábitos são uma janela FIXA
  *  das MISSÕES (BOSSES · RITUAIS · HÁBITOS) e as MELHORES DATAS dos rituais moram no fim da janela RITUAIS. */
