@@ -42,6 +42,7 @@ import { dropTaskSmart, extendArrastar } from './arrastar.js';
 import { extendFogueira } from './fogueira.js';
 import { extendEditores } from './editores.js';
 import { extendPrimo, openPrimoHub, primoFeedback, primoReact, primoAfterRender } from './primo.js';
+import { extendEmdia } from './emdia.js';
 import { extendDrive, driveSoon, drivePill, driveWelcome } from './drive.js';
 import { extendImgs } from './imgs.js';
 import { autoSnapshot, backupBanner, extendBackup, markBackup, restoreDocs } from './backup.js';
@@ -135,11 +136,11 @@ function header() {
     <!-- v12.5 (pedido do dono): o NÍVEL saiu do topo (mora na FEIRA); no lugar, a BUSCA grande: achar qualquer tarefa, bloco ou ritual -->
     <button type="button" class="busca-top" data-act="find" title="Buscar e ir direto (Ctrl+K)" aria-label="Buscar"><span class="bt-i">🔍</span><span class="bt-ph">procurar tarefa, bloco, ritual…</span><kbd>Ctrl K</kbd></button>
     <div class="row" style="gap:6px;flex-wrap:nowrap">
-      <div class="wallet">${ideiaBtn()}${inboxBtn()}${drivePill()}</div><!-- v12.6 (pedido do dono): XP, FERRO e 🎟 saíram do topo; moram só na FEIRA -->
+      <div class="wallet"><button type="button" class="coin emdia-b" data-act="emdia" title="⚡ PÔR EM DIA: atrasadas, hoje, hábitos e ideias, um toque cada" aria-label="Pôr em dia">⚡</button>${ideiaBtn()}${inboxBtn()}${drivePill()}</div><!-- v12.6 (pedido do dono): XP, FERRO e 🎟 saíram do topo; moram só na FEIRA -->
       <div class="tools">${using.map((p) => `<button class="timer-chip" data-act="goto-bag" title="${esc(p.item)}" data-countdown="${p.endsAt}">${mmss(p.endsAt - Date.now())}</button>`).join('')}
         <button class="btn sm" data-act="undo" data-undo-btn ${A.undoState().undo ? '' : 'disabled'} title="Desfazer (Ctrl+Z)" aria-label="Desfazer">↩</button><button class="btn sm" data-act="redo" data-redo-btn ${A.undoState().redo ? '' : 'disabled'} title="Refazer (Ctrl+Y)" aria-label="Refazer">↪</button>
         <button class="btn sm" data-act="mode" title="Dia/noite (N)">${px(night ? 'moon' : 'sun', 12)}</button>
-        <button class="btn sm ${ambienceOn() ? 'pri' : ''}" data-act="music" title="Lo-fi da fogueira">${px('music', 12)}</button>
+        <button class="btn sm ${ambienceOn() ? 'pri' : ''}" data-act="music" title="Música da aba">${px('music', 12)}</button>
         <button class="btn sm ${prefs.mute ? 'pri' : ''}" data-act="mute" title="${prefs.mute ? 'Som desligado: toque pra ligar' : 'Desligar todo o som do app'}" aria-label="Som">${prefs.mute ? '🔇' : '🔊'}</button>
         <button class="btn sm" data-act="fullscreen" title="Tela cheia (F11)" aria-label="Tela cheia">⛶</button></div></div>`;
 }
@@ -593,7 +594,7 @@ const ACTIONS = {
   // v5.16 (2E) FOCO AGORA: concluir, pular pra outra sugestão, ir até a tarefa
   'rot-chip-del': (d) => { const l = [...(S.core.routine?.[d.k] || [])]; l.splice(+d.i, 1); A.setRoutineList(d.k, l); sfx('tab'); },
   credits: () => openModal(`<h2>ⓘ créditos</h2><p class="muted">PRIMO, rostos, BRASINHA, cenários e ícone: arte gerada por IA com direção do autor do app.</p>
-    <p class="muted">Porquinho clássico em pixel: "Free Pets Pack" por <a href="https://frakassets.itch.io/free-pets-pack" target="_blank" rel="noopener">Frakassets</a> (CC BY 4.0). Ícones da loja: Kenney (CC0). Fogueira: "Fireplace sound loop" (CC0). Lo-fi: gerado no aparelho. Fontes: Pixelify Sans (The Pixelify Sans Project Authors) e Roboto Mono, licença SIL OFL 1.1.</p>
+    <p class="muted">Porquinho clássico em pixel: "Free Pets Pack" por <a href="https://frakassets.itch.io/free-pets-pack" target="_blank" rel="noopener">Frakassets</a> (CC BY 4.0). Ícones da loja: Kenney (CC0). Fogueira: "Fireplace sound loop" (CC0). Músicas (CC0, OpenGameArt): "Apple Cider" (Zane Little Music), "Chill lofi inspired" (omfgdude, loop de qubodup), "Bossa Town" (KarateStudios) e "Meadow Thoughts" (Écrivain). Fontes: Pixelify Sans (The Pixelify Sans Project Authors) e Roboto Mono, licença SIL OFL 1.1.</p>
     <div class="actions"><button class="btn" data-close>FECHAR</button></div>`),
   'toggle-done': () => { ui.showDone = !ui.showDone; render(); },
   'toggle-stalled': () => { ui.showStalled = !ui.showStalled; try { localStorage.setItem('gamify-ui:stalled', ui.showStalled ? '1' : '0'); } catch { /* */ } render(); sfx('tab'); },
@@ -919,6 +920,7 @@ extendFazedor(FORMS); // v10.3 DO APRENDEDOR AO FAZEDOR
 vilaViva(); // v9.9: de vez em quando um morador comenta o estado da vila
 extendOrganiza(ACTIONS, FORMS); // depois do extendPrimo: a linha do lobo abre a janela do termômetro
 extendPraga(ACTIONS, FORMS, jump);
+extendEmdia(ACTIONS); // v12.8 ⚡ PÔR EM DIA (depois do extendPlanos: o 'plan-change' do REVISAR passa a abrir ele)
 extendPraga2(ACTIONS, jump);
 document.addEventListener('submit', (e) => { const f = e.target.closest('form[data-form]'); if (!f) return; e.preventDefault(); FORMS[f.dataset.form]?.(f); });
 document.addEventListener('click', () => flushAdd()); // depois do clique tratado: adiciona o texto que ficou numa linha "+ adicionar"
