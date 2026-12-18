@@ -198,6 +198,14 @@ export function pausaBonus(id) {
   commit(['core'], () => { (S.core.bonus ||= []).push({ id: uid('pz'), date: td, taskId: id, kind: 'pausa', xp: PAUSA.XP, label: '🧹 pausa da casa' }); }, { label: 'pausa da casa' });
   return PAUSA.XP;
 }
+/** v12.8 ⚡ PÔR EM DIA: terminou o passo a passo com pelo menos uma decisão = +10 XP, uma vez por dia */
+export const EMDIA_XP = 10;
+export function emdiaBonus() {
+  const td = today();
+  if ((S.core.bonus || []).some((b) => b.kind === 'emdia' && b.date === td)) return 0;
+  commit(['core'], () => { (S.core.bonus ||= []).push({ id: uid('ed'), date: td, kind: 'emdia', xp: EMDIA_XP, label: '⚡ pôs em dia' }); }, { label: 'pôr em dia' });
+  return EMDIA_XP;
+}
 /** v10.2 BAÚ NA PARADA: marco ⚔ concluído ou bloco grande passando da metade (uma vez por bloco) → baú pequeno garantido */
 function addParada(t, d) {
   const p = R.parse(t), b = t.block && B(t.block);

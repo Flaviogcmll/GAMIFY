@@ -18,6 +18,7 @@ import { maybeReview, reviewPending, reviewInbox } from './review.js';
 import { maybePlanAsk, planPending, openPlanTomorrow } from './planos.js';
 import { rumoPending, openRumo, revisaoPending, openRevisaoHoje } from './organiza.js';
 import { diaSharePending, openDiaShare } from './engrenagem.js';
+import { emdiaPending, maybeEmdia, openEmdia } from './emdia.js';
 
 let used = false; // já decidiu a porta nesta abertura do app (depois disso nada abre sozinho)
 
@@ -25,7 +26,7 @@ let used = false; // já decidiu a porta nesta abertura do app (depois disso nad
 export function porta() {
   if (!used && S.core && !R.tripNow(S) && !modalOpen()) {
     used = true;
-    try { if (!maybeReview()) maybeEspera(); } catch (err) { console.error(err); } // v11.1: ou o ⏳ AGUARDANDO HÁ 1 MÊS (pedido do dono), 1 vez por dia // v10.24: só a BOAS-VINDAS abre sozinha; PLANEJAR AMANHÃ e o resto ficam na caixinha 📬
+    try { if (!maybeEmdia() && !maybeReview()) maybeEspera(); } /* v12.8: voltou depois de 10 h+ = ⚡ PÔR EM DIA primeiro */ catch (err) { console.error(err); } // v11.1: ou o ⏳ AGUARDANDO HÁ 1 MÊS (pedido do dono), 1 vez por dia // v10.24: só a BOAS-VINDAS abre sozinha; PLANEJAR AMANHÃ e o resto ficam na caixinha 📬
   }
   paintInbox();
 }
@@ -34,6 +35,7 @@ export function porta() {
 export function inboxItems() {
   const out = [];
   const add = (k, ic, t, d, fn) => out.push([k, ic, t, d, fn]);
+  if (emdiaPending()) add('emdia', '⚡', 'Pôr em dia', 'atrasadas, hoje, hábitos e ideias: um toque cada', openEmdia); // v12.8
   if (reviewPending()) add('bomdia', '☀', 'Bom dia', 'a entrevista curta do dia', () => window.__review?.());
   else for (const [k, ic, t, d] of reviewInbox()) add(k, ic, t, d, () => window.__review?.(k));
   if (R.migraPending(S)) add('migra', '🗓', 'Migração do mês', `${R.migraBujo(S).n} pra decidir: ainda vale?`, () => window.__migra?.()); // v10.16 bullet journal

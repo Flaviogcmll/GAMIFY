@@ -273,7 +273,7 @@ const CMD_GROUPS = [
   ['TRAVEI', [['comecar-agora', '▶', '5 MIN', 'Só começar: 5 minutos no SAPO (ou na primeira pra hoje). Vale +XP'], ['focus', '🔥', 'FOCO', 'Fogueira de foco (pomodoro)'], ['sos', '🆘', 'SOS', 'Travou? Começa pelo menor pedaço']]],
   ['ORGANIZAR', [['plan-tomorrow', '🌙', 'AMANHÃ', 'Planejar amanhã: dar hora pro que importa (com o resumo da noite)'], ['distribute', '📅', 'ESPALHAR', 'Distribuir: dá dias novos às atrasadas e às sem prazo, pelo seu ritmo'], ['listas', '📝', 'LISTA', 'Lista rápida: mercado, mala, o que levar… e manda pro WhatsApp']]],
   ['DIA DIFERENTE', [['rest-day', '🏕', 'DESCANSO', 'Doença ou dia puxado: os hábitos de hoje viram folga'], ['trip', '✈', 'VIAGEM', 'Viagem ou visitas: congela o jogo enquanto você está fora'], ['saber', '📚', 'ME CONTA', 'Uma curiosidade verdadeira, com fonte']]],
-  ['MANUTENÇÃO', [['plan-change', '🔀', 'REVISAR', 'Revisar numa janela só: atrasadas, hoje, amanhã e hábitos'], ['archive-now', '🔄', 'ATUALIZAR', 'Arquiva o que já foi feito e recalcula tudo'], ['backup-download', '⬇', 'BACKUP', 'Baixa um arquivo com todos os seus dados']]],
+  ['MANUTENÇÃO', [['plan-change', '⚡', 'PÔR EM DIA', 'Atrasadas, hoje, hábitos e ideias: um toque cada'], ['archive-now', '🔄', 'ATUALIZAR', 'Arquiva o que já foi feito e recalcula tudo'], ['backup-download', '⬇', 'BACKUP', 'Baixa um arquivo com todos os seus dados']]],
 ];
 function cmdsHtml(trip) {
   const btn = ([k, i, l, t]) => `<button class="btn sm ${k === 'trip' && trip ? 'pri' : ''}" data-act="pcmd" data-k="${k}" title="${esc(t)}"><span>${i}</span>${k === 'trip' && trip ? 'VOLTEI' : l}</button>`;

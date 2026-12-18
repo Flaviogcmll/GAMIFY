@@ -2,6 +2,7 @@
 // (veio do v35.js na faxina técnica)
 import { today, weekday, esc } from './util.js';
 import { modalOpen, openModal } from './ui.js';
+import { emdiaPending } from './emdia.js';
 import * as R from './rules.js';
 import { S } from './store.js';
 import { kingdomData } from './kingdom.js';
@@ -21,9 +22,9 @@ const clean = (t) => String(t || '').replace(/\s*\(\d+\s*XP\)/i, '').replace(/^(
 
 export function maybeBrief() {
   const td = today();
-  if (ls.get('gamify-ui:brief') === td || ls.get('gamify-ui:brief-off') === '1' || !ls.get('gamify-ui:tour') || modalOpen()) return;
+  if (ls.get('gamify-ui:brief') === td || ls.get('gamify-ui:brief-off') === '1' || !ls.get('gamify-ui:tour') || modalOpen() || emdiaPending()) return; // v12.8: voltou depois de 10 h+ = só o ⚡ PÔR EM DIA abre (uma janela só)
   ls.set('gamify-ui:brief', td);
-  setTimeout(() => brief(), 700);
+  setTimeout(() => { if (!modalOpen()) brief(); }, 700);
 }
 export function brief() {
   const td = today(), g = R.dailyGoal(S), k = kingdomData(S), hr = new Date().getHours();

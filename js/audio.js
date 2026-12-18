@@ -1,4 +1,4 @@
-// SOM — efeitos 8-bit, lo-fi de aventureiro gerado na hora e crepitar de fogueira.
+// SOM — efeitos 8-bit, a música de cada aba (faixas CC0, v12.8) e crepitar de fogueira.
 // Tudo sintetizado no navegador (sem arquivos, sem direitos autorais). Só toca depois de um clique (regra dos navegadores).
 const KEY = 'gamify-ui:audio';
 export const prefs = Object.assign({ on: false, music: 0.5, fire: 0.45, sfx: 0.6 }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
@@ -14,6 +14,8 @@ function ensure() {
   // v12.2 (pedido do dono: "barulho alto que parece caixa de som, UUUHHMMM"): corta todo grave do app (abaixo de ~160 Hz)
   try { const hp = ctx.createBiquadFilter(), hp2 = ctx.createBiquadFilter(); hp.type = hp2.type = 'highpass'; hp.frequency.value = hp2.frequency.value = 160; hp.Q.value = hp2.Q.value = 0.7; master.connect(hp).connect(hp2).connect(ctx.destination); } catch { master.connect(ctx.destination); }
   for (const k of ['sfx', 'music', 'fire']) { bus[k] = ctx.createGain(); bus[k].connect(master); }
+  // v12.8: a música de verdade não passa pelo corte de 160 Hz (ficava fininha); só tira o grave abaixo de 60 Hz
+  try { bus.music.disconnect(); const mh = ctx.createBiquadFilter(); mh.type = 'highpass'; mh.frequency.value = 60; bus.music.connect(mh).connect(ctx.destination); } catch { /* fica no master */ }
   // v10.24 (pedido do dono: "sons menos secos"): os efeitos passam por um filtro macio que tira o chiado agudo
   try { bus.sfx.disconnect(); const soft = ctx.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 3400; soft.Q.value = 0.5; bus.sfx.connect(soft).connect(master); } catch { /* fica sem o filtro */ }
   // "fita" do lo-fi: corta os agudos
@@ -138,60 +140,37 @@ export function sfx(name) {
   for (const [f, v] of FILE_FOR[name] || []) playFile(f, { vol: v });
 }
 
-// ───── lo-fi do aventureiro (gerado) ─────
-// ii–V–I–vi em Dó com nonas: Dm9 · G13 · Cmaj9 · Am9 — 70 bpm, swing leve
-// v4: cada aba tem o seu lo-fi (progressões, andamento e escala próprios). Tudo gerado: sem download, sem direitos autorais.
-const THEMES = {
-  work: { bpm: 84, a: [[50, 57, 60, 64, 65], [43, 53, 57, 59, 64], [48, 55, 59, 62, 64], [45, 55, 60, 64, 67]], b: [[41, 57, 60, 64, 67], [40, 55, 59, 62, 67], [38, 57, 60, 62, 65], [43, 53, 57, 60, 62]], penta: [72, 74, 76, 79, 81, 84] },
-  plan: { bpm: 76, a: [[41, 57, 60, 64, 67], [40, 55, 59, 62, 66], [38, 53, 57, 60, 64], [36, 55, 59, 62, 64]], b: [[38, 53, 57, 60, 64], [43, 53, 57, 60, 62], [36, 55, 59, 62, 64], [31, 55, 59, 62, 64]], penta: [69, 72, 74, 77, 79, 81] },
-  shop: { bpm: 96, a: [[36, 55, 59, 64, 67], [33, 55, 61, 64, 67], [38, 53, 57, 60, 64], [31, 53, 59, 62, 65]], b: [[41, 57, 60, 64, 67], [34, 57, 62, 65, 69], [38, 53, 57, 60, 64], [33, 55, 61, 64, 67]], penta: [72, 76, 79, 81, 84, 88] },
-  zen: { bpm: 72, a: [[33, 55, 60, 64, 67], [41, 57, 60, 64, 67], [36, 55, 60, 64, 67], [31, 55, 59, 62, 64]], b: [[38, 57, 60, 64, 65], [31, 55, 59, 62, 67], [36, 55, 59, 64, 67], [33, 55, 60, 64, 67]], penta: [69, 72, 76, 79, 81, 84] },
-  night: { bpm: 78, a: [[38, 53, 57, 60, 64], [34, 57, 62, 65, 69], [31, 53, 58, 62, 65], [33, 55, 61, 64, 67]], b: [[43, 53, 57, 60, 62], [41, 57, 60, 64, 67], [38, 53, 57, 60, 64], [33, 55, 61, 64, 67]], penta: [74, 77, 79, 81, 84, 86] },
-};
-// v6: "cozy" = mais lento e mais jazzístico (Fmaj9 · Em7 · Dm9 · G13), pro QUESTS, que é onde você passa mais tempo
-THEMES.cozy = { bpm: 70, a: [[41, 57, 60, 64, 67], [40, 55, 59, 62, 67], [38, 57, 60, 64, 65], [43, 53, 57, 59, 64]], b: [[45, 55, 60, 64, 67], [38, 57, 60, 64, 65], [41, 57, 60, 64, 69], [43, 53, 59, 62, 64]], penta: THEMES.zen.penta };
-// v11 (pedido do dono: "uma vibe por aba, bem diferente"): além dos acordes, cada clima tem a sua BATERIA (kit 0 = sem bateria, só vassourinha;
-// 1 = normal; 2 = mais animada), o timbre da melodia (lead), quanto ela toca (mel) e quanto a fita abafa (cut, em Hz).
-//  AGENDA = manhã calma (lenta, sinos, quase sem bateria) · MISSÕES = foco animado · FEIRA = feira (rápida, chiptune) · LIVRO/ARQUIVO = biblioteca
-THEMES.manha = { bpm: 68, kit: 0, lead: 'sine', mel: 0.3, cut: 3000, a: [[41, 57, 60, 64, 69], [36, 55, 59, 64, 67], [38, 57, 62, 65, 69], [43, 55, 59, 62, 67]], b: [[45, 57, 60, 64, 67], [41, 57, 60, 64, 69], [36, 55, 60, 64, 67], [43, 53, 59, 62, 67]], penta: [79, 81, 84, 86, 88, 91] };
-THEMES.foco = { bpm: 92, kit: 2, lead: 'triangle', mel: 0.5, cut: 2600, a: [[45, 55, 60, 64, 67], [41, 57, 60, 64, 67], [36, 55, 59, 62, 64], [43, 53, 59, 62, 65]], b: [[38, 57, 60, 65, 69], [43, 55, 59, 62, 65], [45, 55, 60, 64, 67], [40, 55, 59, 62, 67]], penta: [69, 72, 74, 76, 79, 81] };
-THEMES.feira = { bpm: 108, kit: 2, lead: 'square', mel: 0.55, cut: 3400, a: [[36, 55, 60, 64, 67], [41, 57, 60, 65, 69], [43, 55, 59, 62, 67], [36, 55, 60, 64, 67]], b: [[45, 57, 60, 64, 69], [41, 57, 60, 65, 69], [43, 55, 59, 62, 65], [36, 52, 60, 64, 67]], penta: [72, 74, 76, 79, 81, 84] };
-THEMES.livro = { bpm: 60, kit: 0, lead: 'sine', mel: 0.22, cut: 1500, a: [[33, 55, 60, 64, 67], [38, 53, 57, 60, 65], [31, 53, 59, 62, 65], [36, 52, 55, 59, 64]], b: [[29, 53, 57, 60, 64], [31, 53, 59, 62, 65], [33, 55, 60, 64, 67], [28, 52, 55, 59, 62]], penta: [64, 67, 69, 72, 74, 76] };
-const THEME_OF = { quests: 'foco', agenda: 'manha', survival: 'manha', rotina: 'manha', domingo: 'manha', agora: 'manha', shop: 'feira', cofre: 'feira', conquistas: 'work', regras: 'livro', arquivo: 'livro' };
-let THEME = THEMES.work, CHORDS = THEME.a, PENTA = THEME.penta, BPM = THEME.bpm, troca = 0;
-/** v11: a troca de clima é macia: a música abaixa em meio segundo, o clima novo entra e ela volta em ~1,5 s (antes trocava no meio do compasso) */
-export function setLofiTheme(route) {
-  const t = THEMES[THEME_OF[route] || 'work'];
-  if (t === THEME) return;
-  const aplica = () => { THEME = t; CHORDS = t.a; PENTA = t.penta; BPM = t.bpm; bar = 0; melodyIdx = 3; if (bus.tape) bus.tape.frequency.setTargetAtTime(t.cut || 2300, ctx.currentTime, 0.4); };
-  if (!ctx || !running) { aplica(); return; }
-  clearTimeout(troca);
-  bus.musicIn.gain.setTargetAtTime(0, ctx.currentTime, 0.15);
-  troca = setTimeout(() => { aplica(); bus.musicIn.gain.setTargetAtTime(1, ctx.currentTime, 0.45); }, 650);
+// ───── v12.8 (pedido do dono: "o barulho da música é esquisito, pega na internet"): MÚSICA DE VERDADE ─────
+// Antes o lo-fi era gerado nota por nota aqui. Agora cada aba toca uma faixa CC0 do OpenGameArt (créditos em assets/sons/CREDITOS.txt).
+// Toca por um <audio> (não decodifica a faixa inteira na memória) ligado no volume da música; trocar de aba = uma desce e a outra sobe.
+const TRACKS = { manha: 'musica-agenda', foco: 'musica-missoes', feira: 'musica-feira', livro: 'musica-regras' };
+const THEME_OF = { quests: 'foco', agenda: 'manha', survival: 'manha', rotina: 'manha', domingo: 'manha', agora: 'manha', hoje: 'manha', shop: 'feira', cofre: 'feira', conquistas: 'foco', regras: 'livro', arquivo: 'livro' };
+let tema = 'manha';
+const faixas = {}; // nome → { el, g }
+function faixa(k) {
+  if (faixas[k]) return faixas[k];
+  const el = new Audio(); el.loop = true; el.preload = 'auto';
+  const f = (faixas[k] = { el, g: null });
+  // baixa inteira (passa pelo modo offline e fica guardada) e toca do aparelho
+  fetch(new URL(`assets/sons/${TRACKS[k]}.mp3`, document.baseURI).href).then((r) => (r.ok ? r.blob() : null)).then((b) => {
+    if (!b) return; el.src = URL.createObjectURL(b); if (running && tema === k && !document.hidden) el.play().catch(() => {});
+  }).catch(() => {});
+  try { const src = ctx.createMediaElementSource(el); f.g = ctx.createGain(); f.g.gain.value = 0; src.connect(f.g).connect(bus.music); } catch { /* sem mixer: toca direto */ }
+  return f;
 }
-let step = 0, nextT = 0, bar = 0;
-let melodyIdx = 3;
-/** um passo (1/16) do lo-fi: acordes picados com swing, baixo andando, bateria com variação, melodia que passeia e preenchimento a cada 4 compassos */
-function scheduleStep(t, s) {
-  const beat = 60 / BPM / 4, sw = s % 4 === 2 ? beat * 0.22 : 0, ch = CHORDS[bar % 4], odd = bar % 2 === 1, root = ch[0];
-  if (s === 0 && bar % 8 === 0) CHORDS = (bar / 8) % 2 ? THEME.b : THEME.a;
-  const stabs = odd ? [0, 5, 8, 11, 14] : [0, 3, 6, 10, 14];
-  if (stabs.includes(s)) ch.slice(1).forEach((m, i) => { const f = mtof(m); tone(f, t + sw + i * 0.012, beat * 2.4, { type: 'sine', vol: 0.05, out: 'music', attack: 0.01 }); tone(f * 2, t + sw + i * 0.012, beat * 1.2, { type: 'triangle', vol: 0.012, out: 'music', attack: 0.008 }); });
-  if (s === 0) ch.slice(2, 4).forEach((m) => tone(mtof(m - 12), t, beat * 16, { type: 'sine', vol: 0.022, out: 'music', attack: 0.8 }));
-  if (s === 0) tone(mtof(root), t, beat * 3.4, { type: 'sine', vol: 0.2, out: 'music', attack: 0.01 });
-  if (s === 6) tone(mtof(root + 7), t + sw, beat * 1.8, { type: 'sine', vol: 0.15, out: 'music', attack: 0.01 });
-  if (s === 10) tone(mtof(root + 12), t + sw, beat * 2, { type: 'sine', vol: 0.14, out: 'music', attack: 0.01 });
-  if (s === 14) tone(mtof(root + (odd ? 5 : 10)), t + sw, beat * 1.4, { type: 'sine', vol: 0.12, out: 'music', attack: 0.01 });
-  const kit = THEME.kit ?? 1;
-  if (kit && (s === 0 || s === 6 || (s === 10 && odd) || (kit > 1 && (s === 8 || (s === 3 && odd))))) tone(170, t, 0.12, { type: 'sine', slide: 0.6, vol: 0.16, out: 'music', attack: 0.003 });
-  if (!kit && (s === 4 || s === 12)) noise(t + sw, 0.18, { freq: 2600, vol: 0.03, out: 'music', q: 0.5 }); // vassourinha
-  if (kit && (s === 4 || s === 12)) { noise(t, 0.12, { freq: 1800, vol: 0.09, out: 'music', q: 0.8 }); tone(190, t, 0.06, { type: 'triangle', vol: 0.05, out: 'music', slide: 0.5 }); }
-  if (s === 15 && Math.random() < 0.4) noise(t, 0.05, { freq: 1800, vol: 0.04, out: 'music' });
-  if (kit && (s % 2 === 0 || kit > 1)) noise(t + sw, 0.03, { type: 'highpass', freq: 7000, vol: (s % 4 === 0 ? 0.04 : 0.026) + Math.random() * 0.012, out: 'music' });
-  if (s === 14) noise(t + sw, 0.12, { type: 'highpass', freq: 6000, vol: 0.03, out: 'music' });
-  if (bar % 4 === 3 && s >= 12) noise(t, 0.05, { freq: 2000 + s * 100, vol: 0.05, out: 'music' });
-  if (s % 2 === 0 && Math.random() < (THEME.mel ?? 0.42)) { melodyIdx = Math.max(0, Math.min(PENTA.length - 1, melodyIdx + [-2, -1, -1, 0, 1, 1, 2][(Math.random() * 7) | 0])); tone(mtof(PENTA[melodyIdx] - 12), t + sw, beat * (1 + ((Math.random() * 3) | 0)), { type: THEME.lead || 'triangle', vol: THEME.lead === 'square' ? 0.022 : 0.055, out: 'music', vib: 3, attack: 0.02 }); }
-  if (Math.random() < 0.15) noise(t + Math.random() * beat, 0.008, { type: 'highpass', freq: 3000, vol: 0.03 + Math.random() * 0.03, out: 'music' }); // chiado de vinil
+function tocaTema(k, fade = 0.5) {
+  if (!ctx || !running) return;
+  for (const [n, f] of Object.entries(faixas)) if (n !== k && f.g) { f.g.gain.setTargetAtTime(0, ctx.currentTime, fade / 3); setTimeout(() => { if (tema !== n || !running) f.el.pause(); }, fade * 1500); }
+  const f = faixa(k);
+  if (f.g) { f.g.gain.cancelScheduledValues(ctx.currentTime); f.g.gain.setTargetAtTime(1, ctx.currentTime + 0.2, fade / 2); }
+  if (f.el.src && !document.hidden) f.el.play().catch(() => {});
+}
+function paraFaixas() { for (const f of Object.values(faixas)) { f.el.pause(); if (f.g && ctx) f.g.gain.setTargetAtTime(0, ctx.currentTime, 0.05); } }
+/** cada aba tem a sua música; a troca é macia (uma abaixa, a outra entra; voltar pra aba continua de onde parou) */
+export function setLofiTheme(route) {
+  const k = THEME_OF[route] || 'manha';
+  if (k === tema) return;
+  tema = k; tocaTema(k, 1.2);
 }
 let realFire = false;
 /** fogueira de verdade: gravação CC0 ("Fireplace sound loop", PagDev, OpenGameArt) em loop; se falhar, usa a sintetizada */
@@ -219,15 +198,10 @@ function startFireBed() {
   s.connect(f).connect(g).connect(bus.fire); s.start(); lfo.start();
   fireSrc = [s, lfo];
 }
+let nextT = 0;
+/** só os estalos da fogueira sintetizada (quando o arquivo dela falha); a música agora é a faixa da aba */
 function tick() {
-  const beat = 60 / BPM / 4;
-  while (nextT < ctx.currentTime + 0.25) {
-    scheduleStep(nextT, step);
-    crackle(nextT);
-    step = (step + 1) % 16;
-    if (step === 0) bar++;
-    nextT += beat;
-  }
+  while (nextT < ctx.currentTime + 0.25) { crackle(nextT); nextT += 0.18; }
 }
 export function startAmbience() {
   if (!ensure()) return false;
@@ -238,12 +212,14 @@ export function startAmbience() {
   if (!fireSrc) { fireSrc = ['carregando']; loadFire(); }
   timer = setInterval(tick, 60);
   applyVolumes();
+  tocaTema(tema, 1.5);
   prefs.on = true; savePrefs();
   return true;
 }
 export function stopAmbience() {
   running = false;
   clearInterval(timer);
+  paraFaixas();
   applyVolumes();
   prefs.on = false; savePrefs();
 }
@@ -255,8 +231,8 @@ export function toggleMute() {
   savePrefs(); applyVolumes(); return prefs.mute;
 }
 // v8.3 (pedido do dono): sair do app no celular sem fechar a aba deixava a música tocando. Aba escondida = som pausado; voltou = continua.
-document.addEventListener('visibilitychange', () => { if (!ctx) return; try { if (document.hidden) ctx.suspend(); else if (prefs.sfx > 0 || running) ctx.resume(); } catch { /* */ } });
-window.addEventListener('pagehide', () => { try { ctx?.suspend(); } catch { /* */ } });
+document.addEventListener('visibilitychange', () => { if (!ctx) return; try { if (document.hidden) { ctx.suspend(); for (const f of Object.values(faixas)) f.el.pause(); } else if (prefs.sfx > 0 || running) { ctx.resume(); if (running) tocaTema(tema, 0.6); } } catch { /* */ } });
+window.addEventListener('pagehide', () => { try { ctx?.suspend(); for (const f of Object.values(faixas)) f.el.pause(); } catch { /* */ } });
 
 // ───── v3.5: VOZ DO PRIMO (estilo "animalese": um bip por sílaba, com a altura da vogal) ─────
 const VOWEL = { a: 0, á: 0, à: 0, ã: -1, â: 0, e: 4, é: 5, ê: 4, i: 9, í: 9, o: -3, ó: -2, ô: -3, õ: -4, u: -5, ú: -5 };
