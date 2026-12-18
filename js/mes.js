@@ -10,7 +10,7 @@ import * as A from './actions.js';
 import { esc, today, addDays, fmtDM, weekday, calStart, diffDays, lightNow } from './util.js';
 import { toast, openModal, closeModal } from './ui.js';
 import { sfx } from './audio.js';
-import { vitrine, quem } from './elenco.js';
+import { vitrine, quem, anfDoDia } from './elenco.js';
 import { setDue } from './remarcar.js';
 
 const clean = (t) => String(t || '').replace(/\s*\(\d+\s*XP\)/i, '').replace(/^\s*(↳|>)+\s*/, '').replace(/[⭐🛡💰]/g, '').replace(/\s+/g, ' ').trim();
@@ -77,7 +77,7 @@ export function mesCard(ui, shut, picked) {
     <div class="cal-plist">${planos.map(([k, x]) => pill(x, k, m, picked)).join('') || '<p class="meta">Nenhum plano pra este mês. Solte aqui um plano (ou um compromisso que pode esperar).</p>'}</div>
     ${pend.n && m === td.slice(0, 7) ? `<button type="button" class="btn sm" data-act="migra-open" title="O ritual do bullet: o que ficou do mês passado ainda vale?">🗓 MIGRAÇÃO DO MÊS (${pend.n})</button>` : ''}</aside>`;
   const grid = `<div class="cal-wrap mes"><div class="cal-m">${DOW2.map((x) => `<span class="cal-wd">${x}</span>`).join('')}${cells}</div>${side}</div>`;
-  return vitrine({ k: 'c:agenda:meu-dia', v: 'meu-dia', title: `🗓 MEU MÊS · ${R.mesNome(m, true)}`, sub: 'os dias e os planos', topo: `assets/topo/rotina-${lightNow() === 'noite' ? 'noite' : 'dia'}.webp`, host: ['primo', 3, 'PRIMO com o caderno'], shut, body: `${nav}${tip}${grid}` });
+  return vitrine({ k: 'c:agenda:meu-dia', v: 'meu-dia', title: `🗓 MEU MÊS · ${R.mesNome(m, true)}`, sub: 'os dias e os planos', topo: `assets/topo/rotina-${lightNow() === 'noite' ? 'noite' : 'dia'}.webp`, host: anfDoDia(1), shut, body: `${nav}${tip}${grid}` });
 }
 
 // ───── 🗺 ANO ─────
@@ -100,7 +100,7 @@ export function anoCard(ui, shut, picked) {
   const tip = `<p class="meta sem-tip">${picked ? '<b>Agora toque num mês (ou em 🌱 ALGUM DIA).</b>' : 'Arraste um bloco ou plano pra outro mês (◄ ► troca o ano). 🌱 Plano muda de graça; 📌 compromisso vai pro mesmo dia do outro mês (empurrar tarefa cobra como adiar). Toque no nome do mês pra abrir ele.'}</p>`;
   const side = planosOff() ? '' : `<aside class="cal-side ano-algum" data-cal-drop="algum"><header><b>🌱 ALGUM DIA</b><small class="meta">planos sem mês. Arraste pra um mês quando der vontade.</small></header>
     <div class="cal-plist">${algum.map(([k, x]) => pill(x, k, 'algum', picked)).join('') || '<p class="meta">Vazio. Marque algo como 🌱 PLANO (na janela da tarefa ou do bloco) e ele aparece aqui.</p>'}</div></aside>`;
-  return vitrine({ k: 'c:agenda:meu-dia', v: 'meu-dia', title: `🗺 MEU ANO · ${y}`, sub: 'os 12 meses', topo: `assets/topo/rotina-${lightNow() === 'noite' ? 'noite' : 'dia'}.webp`, host: ['primo', 3, 'PRIMO com o caderno'], shut, body: `${nav}${tip}<div class="cal-wrap ano ${planosOff() ? 'solo' : ''}"><div class="ano-g">${cards}</div>${side}</div>` });
+  return vitrine({ k: 'c:agenda:meu-dia', v: 'meu-dia', title: `🗺 MEU ANO · ${y}`, sub: 'os 12 meses', topo: `assets/topo/rotina-${lightNow() === 'noite' ? 'noite' : 'dia'}.webp`, host: anfDoDia(2), shut, body: `${nav}${tip}<div class="cal-wrap ano ${planosOff() ? 'solo' : ''}"><div class="ano-g">${cards}</div>${side}</div>` });
 }
 
 // ───── soltar ─────

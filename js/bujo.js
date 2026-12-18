@@ -92,7 +92,7 @@ function selMove(e) {
   if (!sel) return;
   const t0 = e.touches[0];
   if (!sel.on) { if (Math.hypot(t0.clientX - sel.x, t0.clientY - sel.y) > 10) { clearTimeout(sel.timer); sel = null; } return; } // mexeu antes: é rolagem
-  e.preventDefault(); // segurando: o dedo seleciona, a tela não rola
+  // segurando: o dedo seleciona e a tela não rola (quem impede a rolagem é o `segura` da linha, lá embaixo)
   selAdd(document.elementFromPoint(t0.clientX, t0.clientY)?.closest?.('li.task[data-id]'));
   if (t0.clientY < 80) scrollBy(0, -10); else if (t0.clientY > innerHeight - 90) scrollBy(0, 10);
 }
@@ -159,7 +159,13 @@ export function extendBujo(ACTIONS, FORMS) {
     },
   });
   document.addEventListener('touchstart', selStart, { passive: true });
-  document.addEventListener('touchmove', selMove, { passive: false });
+  // v13.0 (pedido do dono: "rolagem sem trancos"): o touchmove que BLOQUEIA a rolagem ficava na página inteira, e aí o celular
+  // esperava o JavaScript a cada toque antes de rolar (com o app ocupado, engasgava). Agora o da página é passivo (só lê) e
+  // quem pode segurar a rolagem é cada linha de tarefa (o navegador só espera quando o dedo começa numa tarefa).
+  document.addEventListener('touchmove', selMove, { passive: true });
+  const segura = (e) => { if (sel?.on) e.preventDefault(); };
+  const liga = () => document.querySelectorAll('li.task[data-id]:not([data-tm])').forEach((li) => { li.dataset.tm = '1'; li.addEventListener('touchmove', segura, { passive: false }); });
+  new MutationObserver(liga).observe(document.body, { childList: true, subtree: true }); liga();
   document.addEventListener('touchend', selEnd);
   document.addEventListener('touchcancel', () => { if (sel) { clearTimeout(sel.timer); sel = null; selClear(); } });
   document.addEventListener('contextmenu', (e) => { if (sel || document.body.classList.contains('selecting')) e.preventDefault(); }); // segurar não abre o menu do navegador

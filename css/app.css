@@ -3830,3 +3830,41 @@ details.tmenu[open] > summary { background: color-mix(in srgb, var(--c-premio) 2
   .band.qbar > .qtools { grid-column: 2; grid-row: 1; order: 0; align-self: end; }
   .qv-tog .meta { display: none; }
 }
+
+/* ───── v13.0 ROLAGEM SEM TRANCOS (pedido do dono) ─────
+   À noite o brilho do fundo era um background-attachment: fixed no body: no celular isso obriga a repintar a tela INTEIRA a cada
+   quadro da rolagem. Agora o body tem fundo liso e o brilho mora na camada #brasas (position: fixed, já parada na tela). */
+:root[data-mode="night"] body { background: var(--bg) !important; }
+:root[data-mode="night"] #brasas { background: radial-gradient(110% 70% at 50% 115%, rgba(236, 160, 100, .16), transparent 62%) no-repeat; }
+@media (prefers-reduced-motion: reduce) { :root[data-mode="night"] #brasas { display: block !important; } #brasas i { display: none; } }
+
+/* ───── v13.0 (pedido do dono): o QUADRO DA JANELA ENCOSTA NAS ABAS ─────
+   Sem o vão em cima: a linha de baixo da fileira de abas vira a borda de cima do quadro (na cor da janela), e a aba aberta
+   tem a mesma cor do quadro e cobre a linha, então os dois viram uma peça só (margens só dos lados e embaixo). */
+.band.qbar + .qjan { margin-top: -18px; }
+.band.qbar[style*="--wfill"] { background: linear-gradient(to top, color-mix(in srgb, var(--wfill) 45%, transparent) 2px, var(--bg) 2px) !important; }
+.qbar .seg button.on[style*="--wfill"] { border-color: color-mix(in srgb, var(--wfill) 45%, transparent) !important; position: relative; z-index: 1; }
+/* a fileira com a aba aberta vem pra frente (encostada no quadro), como num fichário. Mesma grade no PC e no celular:
+   linha 1 = a outra fileira + ✎ · linha 2 = a fileira da aba aberta + o MORADOR da janela, em pé na linha do quadro */
+.band.qbar > .seg.fixas, .band.qbar > .seg:not(.fixas) { grid-column: 1 !important; }
+.band.qbar > .seg.fixas { grid-row: 1 !important; }
+.band.qbar > .seg:not(.fixas) { grid-row: 2 !important; }
+.band.qbar.fix-on > .seg.fixas { grid-row: 2 !important; }
+.band.qbar.fix-on > .seg:not(.fixas) { grid-row: 1 !important; }
+.band.qbar > .qtools { grid-column: 2 !important; grid-row: 1 !important; }
+.band.qbar > .seg.frente { flex-wrap: wrap-reverse; }
+@media (max-width: 860px) { .band.qbar > .seg.frente { flex-wrap: nowrap; } }
+/* v13.0 (pedido do dono: "os personagens aparecendo mais"): cada janela tem o seu MORADOR, em pé na quina do quadro */
+.band.qbar > .qhost { grid-column: 2; grid-row: 2; justify-self: end; align-self: end; line-height: 0; margin: 0 6px -2px 0; }
+.qhost img.elenco { height: 66px; width: auto; image-rendering: pixelated; cursor: var(--cur-hand, pointer); animation: sprite-in .4s ease-out both; transform-origin: 50% 100%; }
+.qhost img.elenco:hover { transform: translateY(-3px); }
+@media (max-width: 860px) { .qhost img.elenco { height: 50px; } }
+/* v13.0 📆 GOOGLE AGENDA: os eventos (só pra ver) levam a cor da agenda do Google na faixa da esquerda */
+a.gcal { text-decoration: none; color: var(--ink); border-left: 4px solid var(--gc, #4285f4) !important; background: color-mix(in srgb, var(--gc, #4285f4) 12%, var(--panel)) !important; }
+a.gcal:hover { background: color-mix(in srgb, var(--gc, #4285f4) 22%, var(--panel)) !important; }
+.gcal-dia { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; }
+a.gcal-todo { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; padding: 3px 8px; border-radius: var(--rad); border: 1px solid color-mix(in srgb, var(--gc, #4285f4) 45%, transparent); }
+.sem-t.gcal { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gcal-cals { display: grid; gap: 4px; margin-top: 4px; }
+.gcal-cal { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.gcal-cal i { width: 10px; height: 10px; border-radius: 50%; background: var(--gc); flex: 0 0 auto; }

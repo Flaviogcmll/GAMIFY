@@ -420,6 +420,8 @@ const APP_FEITOS = [
   'tmxozx8hox118', 'tmxp02rrtctmg', 'tmxp03hc80e8c', 'tmxp05gynnpk6', 'tmxp08z4tfm69', 'tmxp0avusp0jr', 'tmxp0dii29y3l', 'tmxp0ev1uxq41', 'tmxp0g9zdpujm', 'tmxp0ixbj19r4', 'tmxp0k5fbz75c', 'tmxp0l8d2frke', 'tmxp3210gg1fb', 'tmxp34kyu1lhh', 'tmxrocsjzodwh', 'tmxroeucmqz6a', 'tmxroj3y4swcm', 'tmxrokuhf6wfz',
   // v12.3: a LISTA ÚNICA dos rituais
   'tmxroid25lz0l',
+  // v13.0: rolagem sem trancos (os 2 pedidos de rolagem)
+  'tmxoqs2p4wwu1', 'tmxoqs4i8f06i',
 ];
 // ───────────────────────── v4.3: a VILA saiu (o XP e o gold das obras voltam pro saldo) ─────────────────────────
 function dropVillage() {

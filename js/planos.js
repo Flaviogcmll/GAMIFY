@@ -7,7 +7,8 @@ import * as A from './actions.js';
 import { esc, today, addDays, fmtDM, weekday, DOW, lightNow, diffDays, calStart, arrastoOn, arrastoOff } from './util.js';
 import { openModal, closeModal, modalOpen, toast, ritMk, ritSteps, passosHtml, markBtns, ask } from './ui.js';
 import { sfx } from './audio.js';
-import { vitrine, fig, NOMES, quem, sorte } from './elenco.js';
+import { vitrine, fig, NOMES, quem, sorte, anfDoDia } from './elenco.js';
+import { gEventos, gChip, gcalOn } from './gagenda.js';
 import { askDestino } from './organiza.js';
 import { setDue } from './remarcar.js';
 import { tone } from './views/rotina.js';
@@ -77,7 +78,7 @@ const CAM_KEY = 'gamify-ui:dia-camadas', SEM_KEY = 'gamify-ui:dia-sem';
 const camHidden = () => { try { return new Set(JSON.parse(ls.get(CAM_KEY) || '[]')); } catch { return new Set(); } };
 const camOfB = (b) => 'w:' + (b?.win || b?.group || 'solto');
 const camOf = (t) => camOfB(t.block && S.quests.blocks.find((x) => x.id === t.block));
-const camName = (k) => { if (k === 'rit') return '🔁 RITUAIS'; if (k === 'rot') return '🗓 ROTINA'; const id = k.slice(2); return (R.windows(S).find((w) => w.id === id)?.name || R.GROUPS[id]?.name || 'SOLTAS').toUpperCase(); };
+const camName = (k) => { if (k === 'gcal') return '📆 GOOGLE'; if (k === 'rit') return '🔁 RITUAIS'; if (k === 'rot') return '🗓 ROTINA'; const id = k.slice(2); return (R.windows(S).find((w) => w.id === id)?.name || R.GROUPS[id]?.name || 'SOLTAS').toUpperCase(); };
 const kidsOpen = () => { try { return new Set(JSON.parse(ls.get(KIDS_KEY) || '[]')); } catch { return new Set(); } };
 
 /** v9.0 (pedido do dono): o MEU DIA virou BANNER, com o visual da ROTINA (cada hora com a cor da atividade) e, do lado,
@@ -143,6 +144,8 @@ export function diaCard(ui, shut = false) {
   for (const r of ritsAt) { const ex = (r.horas || []).filter((x) => x !== r.at), run = runOf(r.at, ex), rs = new Set(run.map(hhmm)); runs.set('r:' + r.id, run); (bySlot[slotOf(r.at)] ||= []).push({ rit: r });
     run.forEach((h, i) => (bySlot[h] ||= []).push({ cont: h, rit: r, last: i === run.length - 1 })); for (const h of ex) if (!rs.has(hhmm(h))) (bySlot[slotOf(h)] ||= []).push({ rit: r, rep: h }); } // v10.13: ritual em várias horas
   for (const b of blocksAt) (bySlot[slotOf(b.at)] ||= []).push({ blk: b });
+  const gev = camHidden().has('gcal') ? { timed: [], allDay: [] } : gEventos(d); // v13.0: eventos do Google Agenda (só pra ver)
+  for (const e of gev.timed) (bySlot[slotOf(e.h)] ||= []).push({ g: e });
   const cur = d === td ? [...hours].reverse().find((h) => toMin(h) <= nowM) : null;
   // v9.1: tarefas E rituais funcionam igual: tocar abre (PC) ou escolhe (celular), arrastar muda a hora
   // v10.10: os passos ↳ moram dentro do cartão da mãe (▸ N passos, toque abre); passo cuja mãe não é do dia mostra "de: MÃE"
@@ -160,7 +163,7 @@ export function diaCard(ui, shut = false) {
   // v10.18 (pedido do dono: "horas picadas, um pouco cedo e um pouco de tarde"): ＋ e depois tocar em outras horas (no celular também; Alt + arrastar continua no PC)
   const plusBtn = (k) => { const on = picked === (k.startsWith('r:') ? 'rrep:' + k.slice(2) : 'rep:' + k); return `<button type="button" class="dia-plus ${on ? 'on' : ''}" data-act="dia-plus" data-k="${esc(k)}" aria-label="${on ? 'Parar de pôr em outras horas' : 'Pôr em outra hora também'}" title="${on ? 'Pronto: toque pra parar' : 'Horas picadas: toque aqui e depois em outras horas (um pouco cedo, um pouco de tarde)'}">${on ? '✓' : '＋'}</button>`; };
   const runLbl = (k, main) => { const run = runs.get(k) || []; return run.length ? `${esc(main)}–${endOf(main, run)}` : esc(main); };
-  const chip = (t) => (t.cont ? contChip(t) : t.blk ? blkChip(t.blk, false) : t.rit && t.rep ? `<span class="dia-fam"><button class="dia-t dia-drag rit rep" data-act="dia-pick" data-rit="${t.rit.id}" data-full="${esc(t.rit.name)}" data-rep="${esc(t.rep)}" title="Continua aqui (o mesmo ritual). Arraste pra outra hora; pra bagunça tira desta hora"><b>${esc(t.rep)}</b> ↻ 🔁 ${esc(t.rit.name)}</button><button type="button" class="dia-x" data-act="dia-rep-del" data-rit="${t.rit.id}" data-h="${esc(t.rep)}" aria-label="Tirar desta hora" title="Tirar desta hora">×</button></span>`
+  const chip = (t) => (t.g ? `<span class="dia-fam">${gChip(t.g)}</span>` : t.cont ? contChip(t) : t.blk ? blkChip(t.blk, false) : t.rit && t.rep ? `<span class="dia-fam"><button class="dia-t dia-drag rit rep" data-act="dia-pick" data-rit="${t.rit.id}" data-full="${esc(t.rit.name)}" data-rep="${esc(t.rep)}" title="Continua aqui (o mesmo ritual). Arraste pra outra hora; pra bagunça tira desta hora"><b>${esc(t.rep)}</b> ↻ 🔁 ${esc(t.rit.name)}</button><button type="button" class="dia-x" data-act="dia-rep-del" data-rit="${t.rit.id}" data-h="${esc(t.rep)}" aria-label="Tirar desta hora" title="Tirar desta hora">×</button></span>`
     : t.rit ? `<span class="dia-fam"><button class="dia-t dia-drag rit ${picked === 'r:' + t.rit.id ? 'picked' : ''}" data-act="dia-pick" data-rit="${t.rit.id}" data-full="${esc(t.rit.name)}" title="Ritual: toque pra ir até ele · arraste pra outra hora ou de volta pra bagunça"><b>${runLbl('r:' + t.rit.id, t.rit.at)}</b> 🔁 ${esc(t.rit.name)}${ritMk(t.rit)}</button>${plusBtn('r:' + t.rit.id)}${ritSteps(t.rit)}</span>`
     : t.rep ? `<span class="dia-fam"><button class="dia-t dia-drag rep" data-act="dia-pick" data-id="${t.t.id}" data-full="${esc(clean(t.t.text))}" data-rep="${esc(t.rep)}" data-color="${R.colorOfTask(S, t.t) || ''}" title="Continua aqui (mesma tarefa). Arraste pra outra hora; pra bagunça tira desta hora"><b>${esc(t.rep)}</b> ↻ ${nomeMk(t.t)}</button><button type="button" class="dia-x" data-act="dia-rep-del" data-id="${t.t.id}" data-h="${esc(t.rep)}" aria-label="Tirar desta hora" title="Tirar desta hora">×</button></span>`
     : `<span class="dia-fam"><button class="dia-t dia-drag ${picked === t.id || picked === 'rep:' + t.id ? 'picked' : ''}" data-act="dia-pick" data-id="${t.id}" data-full="${esc(clean(t.text))}" data-color="${R.colorOfTask(S, t) || ''}"${podre(t, td)} title="Toque pra abrir · arraste pra outra hora, pra AMANHÃ, pra FEITA ou de volta pra bagunça${podreTip(t, td)}${origTip(t)}"><b>${runLbl(t.id, hourOf(t))}</b> ${nomeMk(t)}${mae(t)}</button>${plusBtn(t.id)}${kidsHtml(t)}</span>`);
@@ -193,13 +196,14 @@ export function diaCard(ui, shut = false) {
   const carga = d === td ? R.hojeCarga(S, td).length : 0, teto = R.tetoOf(S), over = d === td && carga > teto && R.neuroOn(S, 'cheio');
   const tetoH = d === td ? `<span class="dia-teto ${over ? 'over' : ''}" title="Teto do dia: quantas coisas cabem no seu dia (AJUSTES). Passou, dá pra mandar o excesso pra amanhã sem custo">🌿 ${carga}/${teto}</span>${over ? `<button type="button" class="btn sm" data-act="cheio" title="Escolher o que vai pra amanhã, sem custo">ALIVIAR ${carga - teto}</button>` : ''}${R.respiroOk(S, td) && R.respiroList(S, td).length ? '<button type="button" class="btn sm ghost" data-act="respiro" title="1 vez por semana: tudo que não é 🐸 nem ⭐ vai pra amanhã, sem custo">🌬 RESPIRO</button>' : ''}` : '';
   const top = `<div class="dia-top"><div class="dia-prog"><b>✓ ${feitasD}/${totD}</b><span class="dia-bar"><i style="width:${totD ? Math.round((feitasD / totD) * 100) : 0}%"></i></span></div>${prox ? `<span class="dia-prox">⏭ <b>${esc(prox.h)}</b> ${esc(prox.txt.slice(0, 40))}</span>` : ''}${sapoD ? `<span class="dia-sapo">🐸 ${esc(clean(sapoD.text).replace(/[⭐🛡💰]/g, '').slice(0, 36))}</span>` : ''}${tetoH}<button type="button" class="btn sm" data-act="dia-png" data-d="${d}" title="Gera uma imagem do dia pra mandar no WhatsApp (no PC, baixa o arquivo)">📸 COMPARTILHAR</button></div>`;
-  const body = `${nav}${top}${d === td && neuroH ? neuroLinha() : ''}${camBar([d])}${d === td ? trancoHtml(td) : ''}<div class="dia-wrap"><div class="dia-grid rot-look">${rows}</div>
+  const gTodo = gev.allDay.length ? `<div class="gcal-dia">${gev.allDay.map((e) => gChip(e, 'gcal-todo')).join('')}</div>` : '';
+  const body = `${nav}${top}${gTodo}${d === td && neuroH ? neuroLinha() : ''}${camBar([d])}${d === td ? trancoHtml(td) : ''}<div class="dia-wrap"><div class="dia-grid rot-look">${rows}</div>
     <aside class="dia-mess" data-dia-mess="1"><header><b>🧺 BAGUNÇA DO DIA</b><small class="meta">${loose.length + rits.length ? `${loose.length + rits.length} sem horário: arraste pra uma hora${picked ? ' · <b>agora toque na hora (ou em AMANHÃ / FEITA)</b>' : ''}` : 'tudo encaixado. Trem bão!'}</small></header>
       <form class="addline" data-form="dia-add" data-d="${d}" autocomplete="off"><input class="inp" name="text" placeholder="+ o que fazer ${dayName(d) === 'HOJE' ? 'hoje' : 'nesse dia'}" aria-label="Nova tarefa nesse dia"></form>
       <div class="dia-zones"><span class="dia-zone" data-dia-zone="amanha" data-act="dia-zone" data-z="amanha" title="Solte aqui (ou toque, no celular) pra passar pro dia seguinte">→ ${d === td ? 'AMANHÃ' : 'DIA SEGUINTE'}</span><span class="dia-zone sem" data-dia-zone="sem" data-act="dia-zone" data-z="sem" title="Solte aqui pra adiar SEM DATA (custa como adiar e pede o 1º passo)">⏸ SEM DATA</span><span class="dia-zone ok" data-dia-zone="feita" data-act="dia-zone" data-z="feita" title="Solte aqui pra marcar como feita">✓ FEITA</span></div>
       ${blocksH}<div class="mess-pile">${mess}${ritsH}${loose.length || rits.length ? '' : '<p class="meta" style="margin:6px 0">Nada solto. Arraste uma tarefa da hora pra cá pra tirar o horário.</p>'}</div>
       ${trens ? `<div class="dia-trens" title="Os TREM do dia: quanto mais vezes remarcado, mais feio (FEI · CUSTOSO 1-2 · TRAPAIADO 3+)">${trens}</div><small class="meta dia-tr-n">${resumo}</small>` : ''}${hordaH}${habMini(d)}${semanaCards()}</aside></div>`;
-  return vitrine({ k: 'c:agenda:meu-dia', v: 'meu-dia', title: `🗓 MEU DIA · ${dayName(d)} ${fmtDM(d)}`, sub: `${timed.length} com hora · ${loose.length} na bagunça${rits.length ? ` · ${rits.length} ritual(is)` : ''}`, topo: `assets/topo/rotina-${lightNow() === 'noite' ? 'noite' : 'dia'}.webp`, host: ['primo', 3, 'PRIMO com a lista do dia'], shut, body });
+  return vitrine({ k: 'c:agenda:meu-dia', v: 'meu-dia', title: `🗓 MEU DIA · ${dayName(d)} ${fmtDM(d)}`, sub: `${timed.length} com hora · ${loose.length} na bagunça${rits.length ? ` · ${rits.length} ritual(is)` : ''}`, topo: `assets/topo/rotina-${lightNow() === 'noite' ? 'noite' : 'dia'}.webp`, host: anfDoDia(1), shut, body });
 }
 
 // ───── v10.15 B) VISÃO DA SEMANA (ideia do Google Agenda) + F) CAMADAS ─────
@@ -209,9 +213,10 @@ function camBar(days) {
   const hid = camHidden(), ks = new Set();
   for (const d of days) { const it = dayItems(d, true); [...it.timed, ...it.loose, ...it.tucked].forEach((t) => ks.add(camOf(t))); [...it.blocks, ...it.blocksAt].forEach((b) => ks.add(camOfB(b))); if (it.rits.length || it.ritsAt.length) ks.add('rit'); }
   if (S.core.routine?.plans?.length) ks.add('rot');
+  if (gcalOn() && days.some((d) => { const g = gEventos(d); return g.timed.length || g.allDay.length; })) ks.add('gcal'); // v13.0
   hid.forEach((k) => ks.add(k));
   if (ks.size < 2) return '';
-  const order = [...ks].sort((a, b) => (a === 'rot') - (b === 'rot') || (a === 'rit') - (b === 'rit') || camName(a).localeCompare(camName(b)));
+  const order = [...ks].sort((a, b) => (a === 'gcal') - (b === 'gcal') || (a === 'rot') - (b === 'rot') || (a === 'rit') - (b === 'rit') || camName(a).localeCompare(camName(b)));
   return `<div class="cam-bar" role="group" aria-label="Camadas: o que aparece"><small class="meta">CAMADAS</small>${order.map((k) => `<button type="button" class="cam ${hid.has(k) ? 'off' : ''}" data-act="dia-cam" data-k="${esc(k)}" aria-pressed="${!hid.has(k)}" title="${hid.has(k) ? 'Escondida: toque pra mostrar' : 'Toque pra esconder'} ${esc(camName(k))}">${hid.has(k) ? '◌' : '●'} ${esc(camName(k))}</button>`).join('')}</div>`;
 }
 function semCard(ui, shut) {
@@ -228,6 +233,7 @@ function semCard(ui, shut) {
       for (const h of repHoras(t)) put(day, h, `<button type="button" class="sem-t cont" data-act="edit-task" data-id="${t.id}" data-full="${esc(clean(t.text))}" data-color="${R.colorOfTask(S, t) || ''}" title="Continua: ${esc(clean(t.text))}">┆ ${esc(clean(t.text).slice(0, 18))}</button>`);
     }
     for (const x of it.ritsAt) { put(day, x.at, `<button type="button" class="sem-t dia-drag rit ${pk('r:' + x.id)}" data-act="dia-pick" data-rit="${x.id}" data-full="${esc(x.name)}" data-sem-from="${day}" title="Ritual: ${esc(x.name)}"><b>${esc(x.at)}</b> 🔁 ${esc(x.name)}</button>`); for (const h of (x.horas || []).filter((y) => y !== x.at)) put(day, h, `<button type="button" class="sem-t cont rit" data-act="jump-rit" data-id="${x.id}" data-full="${esc(x.name)}" title="Continua: ${esc(x.name)}">┆ 🔁 ${esc(x.name.slice(0, 16))}</button>`); }
+    if (day >= td && !camHidden().has('gcal')) { const g = gEventos(day); for (const e of g.timed) put(day, e.h, gChip(e, 'sem-t')); for (const e of g.allDay) put(day, hours[0], gChip(e, 'sem-t')); } // v13.0: Google Agenda
     for (const b of it.blocksAt) put(day, b.at, `<button type="button" class="sem-t dia-drag blk ${pk('b:' + b.id)}" data-act="dia-pick" data-blk="${b.id}" data-full="${esc(R.blockName(b))}" data-sem-from="${day}" data-color="${b.color || ''}" title="Bloco ${esc(R.blockName(b))}"><b>${esc(b.at)}</b> ◆ ${esc(R.blockName(b).slice(0, 30))}</button>`);
     const solto = it.loose.length + it.rits.length + it.blocks.length + it.tucked.length;
     head.push(`<button type="button" class="sem-hd ${day === td ? 'hoje' : ''} ${day < td ? 'past' : ''}" data-act="sem-dia" data-n="${diffDays(td, day)}" title="Abrir este dia${solto ? ` · ${solto} sem horário na bagunça` : ''}"><b>${esc(DOW[weekday(day)] || '')}</b> ${fmtDM(day)}${day <= td ? habIcons(day) : ''}${solto ? `<small>🧺 ${solto}</small>` : ''}</button>`);
@@ -237,7 +243,7 @@ function semCard(ui, shut) {
   const nav = `<!--agnav--><div class="row dia-nav"><button class="btn sm" data-act="ag-dia" data-dir="-7" aria-label="Semana anterior">◄</button><span class="meta dia-n"><b>SEMANA</b> ${fmtDM(days[0])} a ${fmtDM(days[6])}</span><button class="btn sm" data-act="ag-dia" data-dir="7" aria-label="Próxima semana">►</button>${ui.agDay ? '<button class="btn sm ghost" data-act="ag-dia" data-dir="0">HOJE</button>' : ''}<span class="grow"></span>${semToggle(true)}</div><!--/agnav-->`;
   const tip = `<p class="meta sem-tip">${picked ? '<b>Agora toque num dia e numa hora.</b>' : coarse() ? 'Toque numa tarefa e depois num quadrinho pra mudar o dia ou a hora. Toque no dia lá em cima pra abrir ele.' : 'Arraste uma tarefa pra outro dia ou hora. Clique no dia lá em cima pra abrir ele (e a bagunça 🧺 sem horário).'}</p>`;
   const body = `${nav}${semanaCards(true)}${camBar(days.some((x) => x >= td) ? days.filter((x) => x >= td) : days)}${tip}${grid}`;
-  return vitrine({ k: 'c:agenda:meu-dia', v: 'meu-dia', title: `📆 MINHA SEMANA · ${fmtDM(days[0])} a ${fmtDM(days[6])}`, sub: '7 dias lado a lado', topo: `assets/topo/rotina-${lightNow() === 'noite' ? 'noite' : 'dia'}.webp`, host: ['primo', 3, 'PRIMO com a lista do dia'], shut, body });
+  return vitrine({ k: 'c:agenda:meu-dia', v: 'meu-dia', title: `📆 MINHA SEMANA · ${fmtDM(days[0])} a ${fmtDM(days[6])}`, sub: '7 dias lado a lado', topo: `assets/topo/rotina-${lightNow() === 'noite' ? 'noite' : 'dia'}.webp`, host: anfDoDia(2), shut, body });
 }
 /** soltar numa casinha da SEMANA: mesmo dia = só a hora; outro dia = prazo novo (o caminho único setDue) com a hora junto */
 let pickedFrom = null;
@@ -393,7 +399,11 @@ function onDown(e) {
   drag = { el, id: el.dataset.id || (el.dataset.rit ? 'r:' + el.dataset.rit : 'b:' + el.dataset.blk), rep: el.dataset.rep || null, x: e.clientX, y: e.clientY, on: false, touch: e.pointerType !== 'mouse', armed: e.pointerType === 'mouse' };
   if (drag.touch) { const d = drag; d.timer = setTimeout(() => { if (drag === d) { d.armed = true; el.classList.add('armed'); try { navigator.vibrate?.(15); } catch { /* */ } } }, 450); }
 }
-addEventListener('touchmove', (e) => { if (drag?.armed && drag.touch) e.preventDefault(); }, { passive: false }); // pegou: a tela não rola enquanto arrasta
+// pegou: a tela não rola enquanto arrasta. v13.0: o ouvinte que bloqueia mora só nos cartões que se arrastam (antes era na página
+// toda e o celular esperava o JavaScript a cada toque antes de rolar)
+{ const segura = (e) => { if (drag?.armed && drag.touch) e.preventDefault(); };
+  const liga = () => document.querySelectorAll('.dia-drag:not([data-tm])').forEach((el) => { el.dataset.tm = '1'; el.addEventListener('touchmove', segura, { passive: false }); });
+  new MutationObserver(liga).observe(document.body, { childList: true, subtree: true }); liga(); }
 addEventListener('pointercancel', () => { if (!drag) return; clearTimeout(drag.timer); const d = drag; drag = null; d.el.classList.remove('armed', 'dragging'); if (d.on) { arrastoOff(); d.ghost?.remove(); agZonas(false); document.querySelectorAll('.over').forEach((x) => x.classList.remove('over')); } }); // v10.23: cancelado pelo navegador: nada fica preso na tela
 function onMove(e) {
   if (!drag) return;

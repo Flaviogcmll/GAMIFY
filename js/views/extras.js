@@ -10,7 +10,7 @@ import * as R from '../rules.js';
 import { tiles } from '../telas.js';
 
 import { esc, today, fmtDM, fmtDMY, weekday, fmtN, DOW, weekStart, addDays, lightNow } from '../util.js';
-import { isCollapsed } from '../recolher.js';
+import { isCollapsed, toggleCollapse } from '../recolher.js';
 import { vitrine, quem, sorte } from '../elenco.js';
 
 import { settingsVisual, rulesEditor, shopEditor } from '../editores.js';
@@ -20,6 +20,7 @@ import { backupPanel } from '../backup.js';
 import { artWanted } from '../pnew.js';
 
 import { driveCard } from '../drive.js';
+import { gcalCard } from '../gagenda.js';
 
 import { segBar } from '../ui.js';
 import { px } from '../icons.js';
@@ -85,7 +86,7 @@ const CONQ_BANNER = {
 /** v10.13: a categoria (banner) de uma conquista, pelo código dela (o VER do aviso de troféu abre o banner certo) */
 export const conqCatOf = (key) => { const a = R.ACHIEVEMENTS.find((x) => x.key === key); return a ? conqCat(a) : null; };
 const conqCat = (a) => Object.keys(CONQ_OF).find((k) => CONQ_OF[k].includes(a.metric)) || 'outras';
-export function viewConquistas(ui) {
+export function viewConquistas(ui, partes = { top: '', end: '' }) {
   const list = R.achievementList(S);
   const got = list.filter((a) => a.unlocked).sort((a, b) => ((a.date || '') < (b.date || '') ? 1 : -1));
   const left = list.filter((a) => !a.unlocked).sort((a, b) => b.pct - a.pct);
@@ -101,6 +102,8 @@ export function viewConquistas(ui) {
     last && { label: '🕐 Última', value: `<span class="lastm">${esc(last.name)}</span>`, sub: fmtDM(last.date), tone: 'premio' },
   ]); // v9.0 (pedido do dono): o 🎯 FALTA POUCO (as 3 mais perto) saiu; o QUASE LÁ já mostra isso
   // v9.5 (pedido do dono): cada categoria é um BANNER (cenário + o personagem que combina), recolhível; dentro, as medalhas
+  // v13.0 (JORNADA numa página só): as categorias começam RECOLHIDAS uma vez (eram 20 telas de medalhas abertas); depois vale o que você abrir
+  for (const [k] of CONQ_CATS) { const ck = 'c:conq:' + k; try { if (!localStorage.getItem('gamify-ui:cinit:' + ck)) { localStorage.setItem('gamify-ui:cinit:' + ck, '1'); if (!isCollapsed(ck)) toggleCollapse(ck); } } catch { /* */ } }
   const body = CONQ_CATS.map(([k, t]) => {
     const items = [...got, ...left].filter((a) => conqCat(a) === k);
     if (!items.length) return '';
@@ -109,8 +112,8 @@ export function viewConquistas(ui) {
   }).join('');
   // v10.12 🃏 ÁLBUM DO ELENCO: o banner de cima (figurinhas que caem ao concluir tarefas)
   const alb = R.neuroOn(S, 'album') ? (() => { const a = R.album(S); return vitrine({ k: 'c:conq:album', v: 'conq-album', title: '🃏 ÁLBUM DO ELENCO', sub: `${a.n} de ${a.total} figurinhas · ${a.pages.filter((p) => p[1] === p[2]).length} de ${a.pages.length} páginas`, topo: topoD('conquistas'), host: ['primo', 2, 'PRIMO e o álbum da vila'], shut: isCollapsed('c:conq:album'), body: albumBody() }); })() : '';
-  return `<div class="page-title"><div><h1><em>conquistas</em>.</h1><p>O GALPÃO DOS TROFÉUS do BARRANCO BAIXO: toque num banner pra abrir.${f !== 'todas' ? ' <a href="#" data-act="cq" data-v="todas">ver todas</a>' : ''}${S.core.season?.from ? ` · <span title="As do capítulo anterior ficam guardadas">capítulo anterior: ${Object.keys(S.core.achievements || {}).length} conquistas</span>` : ''}</p></div></div>
-    ${strip}${alb}${body}`;
+  return `<div class="page-title"><div><h1><em>jornada</em>.</h1><p>O seu ritmo, os troféus do BARRANCO BAIXO e a rotina: toque num banner pra abrir.${f !== 'todas' ? ' <a href="#" data-act="cq" data-v="todas">ver todas</a>' : ''}${S.core.season?.from ? ` · <span title="As do capítulo anterior ficam guardadas">capítulo anterior: ${Object.keys(S.core.achievements || {}).length} conquistas</span>` : ''}</p></div></div>
+    ${partes.top}${strip}${alb}${body}${partes.end}`;
 }
 
 // ───────────── LIVRO (tutorial + regras + ajustes) ─────────────
@@ -171,7 +174,7 @@ export function viewRegras() {
         <p class="meta" style="margin:10px 0 0">Dados: ${backendKind() === 'db' ? '☁ banco do claude.ai (sincroniza celular e PC; precisa de internet)' : '💻 só neste navegador'} · desde ${fmtDMY(S.core.startDate)} · ${fmtN(tot.earned)} XP · quests ${kb(S.quests)} KB${status.error ? ` · <span class="bad">${esc(status.error)}</span>` : ''}</p></div>
       ${shopEditor()}`)}
     ${capitulo('cofre', '💾 O COFRE', 'Backup, Google Drive e o tamanho dos seus dados.', 'arquivo', ['cajulina', 4, 'CAJULINA guarda tudo no CARTÓRIO'], `      ${metaCard()}
-      ${driveCard()}`)}
+      ${driveCard()}${gcalCard()}`)}
     ${capitulo('historia', '🌅 SUA HISTÓRIA', 'O capítulo que você está vivendo: missão, porquê e até quando.', 'domingo', ['primo', 3, 'PRIMO na estrada'], `      <div class="card c12" data-gk="historia"><header><h2>📖 Sua história · o capítulo que você está vivendo</h2><button class="btn sm pri" data-act="new-chapter" title="Fecha este capítulo (vira uma carta guardada) e começa outro">🌅 NOVO CAPÍTULO</button></header>
         <form data-form="chapter" autocomplete="off">
           <div class="row"><div style="width:90px"><label class="lbl" for="ch-n">Nº</label><input class="inp" id="ch-n" name="n" type="number" min="1" value="${esc(ch.n)}"></div>

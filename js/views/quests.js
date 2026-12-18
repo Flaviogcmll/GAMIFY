@@ -16,7 +16,7 @@ import { moscasHtml, moscaMortaHtml } from '../moscas.js';
 import { soltas } from '../organiza.js';
 import { payChip } from '../pagamentos.js';
 import { muralPc } from '../mural.js';
-import { fig } from '../elenco.js';
+import { fig, NOMES } from '../elenco.js';
 import { ritLista } from '../ritlista.js';
 import { habitosJanela, habFaltam, melhoresDatasRit } from './survival.js'; // v12.9: HÁBITOS virou janela fixa das MISSÕES
 
@@ -371,10 +371,12 @@ export function viewQuests(ui) {
   // v12.2 (pedido do dono): a cor da janela vai na ABA e no FUNDO DA PÁGINA (bem desbotada, tudo a mesma folha), não nos blocos
   const aba = (k, t, fixa) => `<button class="${tab === k ? 'on' : ''} filha ${k === RITK ? 'ritab' : ''} ${k === 'hab' ? 'habtab' : ''} ${R.tabReviewed(S, k) ? 'allrev' : ''}" data-act="qtab" data-tab="${k}" ${winTint(k) ? `style="--wfill:${winTint(k)}"` : ''} ${fixa ? 'title="Janela fixa do app"' : 'draggable="true" title="arraste pra mudar a ordem"'}>${esc(t)}${n[k] != null ? ` · <b class="num">${n[k]}</b>` : ''}</button>`;
   // v12.9 (pedido do dono): a cor da janela fica SÓ no quadro da janela aberta (com borda e margem), não na tela inteira
+  // v13.0 (pedido do dono): o quadro ENCOSTA na fileira de abas e se funde com a aba aberta (sem o vão em cima); a fileira com a aba
+  // aberta vem pra frente, como num fichário (fixas: classe fix-on; abas do dono em 2 linhas: frente() em quests.js)
   return `<div class="quests"><div class="board">
-      <div class="band qbar"><div class="seg fixas">${FIX.map(([k, t]) => aba(k, t, true)).join('')}</div><div class="seg">${MINHAS.map(([k, t]) => aba(k, t)).join('')}<button class="qadd" data-act="win-new" title="Criar uma janela nova">＋</button></div>
-        <div class="qtools"><button class="btn sm ghost" data-act="win-edit" data-id="${tab === 'boss' ? 'boss' : tab === 'hab' ? 'hab' : win ? win.id : 'g:' + tab}" title="${tab === 'boss' ? 'Cor da janela BOSSES' : tab === 'hab' ? 'Cor da janela e os hábitos' : `Renomear, mudar a cor ou apagar esta janela (${esc(win ? win.name : R.GROUPS[tab]?.short || '')})`}">✎</button></div></div>
-      ${ui.mm ? mementoCard(ui) : `${chapterDue()}${mudanca}<div class="qjan ${wfill ? 'has-wfill' : ''}" ${wfill ? `style="--wfill:${wfill}"` : ''}>${body.replace('<!--qtools-->', qtools)}</div>`}
+      <div class="band qbar ${FIX.some(([k]) => k === tab) ? 'fix-on' : ''}" ${wfill ? `style="--wfill:${wfill}"` : ''}><div class="seg fixas">${FIX.map(([k, t]) => aba(k, t, true)).join('')}</div><div class="seg">${MINHAS.map(([k, t]) => aba(k, t)).join('')}<button class="qadd" data-act="win-new" title="Criar uma janela nova">＋</button></div>
+        <div class="qtools"><button class="btn sm ghost" data-act="win-edit" data-id="${tab === 'boss' ? 'boss' : tab === 'hab' ? 'hab' : win ? win.id : 'g:' + tab}" title="${tab === 'boss' ? 'Cor da janela BOSSES' : tab === 'hab' ? 'Cor da janela e os hábitos' : `Renomear, mudar a cor ou apagar esta janela (${esc(win ? win.name : R.GROUPS[tab]?.short || '')})`}">✎</button></div>${moradorHtml(tab, win)}</div>
+      ${ui.mm ? mementoCard(ui) : `<div class="qjan ${wfill ? 'has-wfill' : ''}" ${wfill ? `style="--wfill:${wfill}"` : ''}>${chapterDue()}${mudanca}${body.replace('<!--qtools-->', qtools)}</div>`}
     </div>${sidePanel(ui)}</div>`;
 }
 
@@ -447,4 +449,25 @@ export function extendQuests(ACTIONS, FORMS, render) {
     },
   });
   FORMS.weekly = (f) => { const ids = [...f.querySelectorAll('[name=w]:checked')].map((x) => x.value); if (ids.length > 3) { toast('Só 3. Foco é escolher o que fica de fora.', 'bad'); return; } A.setWeekly(ids, R.weeklyMissions(S, f.dataset.target).ws); closeModal(); };
+}
+
+/** v13.0 (pedido do dono: "quero que os personagens apareçam mais, todos eles"): cada janela das MISSÕES tem o seu MORADOR,
+ *  em pé na quina do quadro (tocar = a voz e uma fala dele). As de fábrica têm o morador da lore (o mesmo da vila.js);
+ *  as janelas que você cria ganham um morador fixo, sorteado pelo id (sempre o mesmo pra mesma janela). */
+const MORADOR = { bd: ['boi-nilton', 2], tr: ['frog-lipe', 1], cap: ['rosemia', 2], gs: ['cajulina', 2], boss: ['primo', 3], hab: ['cumpadi', 3] };
+const RODA_EL = [['eve-la', 1], ['megg', 2], ['brasinha', 3], ['tia-mia', 1], ['rosemia', 1], ['frog-lipe', 2], ['cajulina', 1], ['boi-nilton', 1], ['cumpadi', 6], ['megg', 3], ['eve-la', 2]];
+function moradorHtml(tab, win) {
+  let m = MORADOR[tab];
+  if (!m && win?.id === R.RIT_WIN) m = ['tia-mia', 2];
+  if (!m) { const id = String(win?.id || tab); let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; m = RODA_EL[h % RODA_EL.length]; }
+  return `<span class="qhost">${fig(m[0], m[1], '', `${NOMES[m[0]] || ''} mora nesta janela (toque pra ouvir)`, true)}</span>`;
+}
+/** v13.0: abas do dono quebrando em 2+ linhas: a linha da aba aberta vem pra FRENTE (encostada no quadro), como num fichário.
+ *  Chamada depois de cada redesenho e ao mudar o tamanho da tela. */
+export function abaNaFrente(root = document) {
+  const seg = root.querySelector?.('.band.qbar > .seg:not(.fixas)'); if (!seg) return;
+  seg.classList.remove('frente');
+  const on = seg.querySelector('button.on'); if (!on) return;
+  const last = [...seg.children].pop();
+  if (last && on.offsetTop + 4 < last.offsetTop) seg.classList.add('frente');
 }

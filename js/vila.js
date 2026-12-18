@@ -104,12 +104,16 @@ export function vilaReage(fb) {
 
 /** de vez em quando, sem você fazer nada, um morador comenta o estado da vila */
 const ABAS = ['survival', 'agenda', 'shop', 'conquistas', 'arquivo', 'regras'];
+const ELENCO_FALA = ['primo', 'brasinha', 'boi-nilton', 'cajulina', 'cumpadi', 'eve-la', 'frog-lipe', 'megg', 'rosemia', 'tia-mia', 'guarana'];
 export function vilaViva() {
   setInterval(() => {
-    if (!on() || document.hidden || document.querySelector('.overlay') || Date.now() - last < 150000) return;
+    // v13.0 (pedido do dono: "os personagens aparecendo mais, todos eles"): a vila fala mais vezes (a cada ~1,5 min em vez de
+    // 2,5) e às vezes é um morador QUALQUER do elenco falando do jeito dele (antes quase só o PRIMO e os donos das abas)
+    if (!on() || document.hidden || document.querySelector('.overlay') || Date.now() - last < 90000) return;
+    if (Math.random() < 0.35) { const quem = pick(ELENCO_FALA.filter((k) => FALAS[k]?.length)); if (quem) { bark(quem, 1 + Math.floor(Math.random() * 2), pick(FALAS[quem])); return; } }
     if (Math.random() < 0.4) { const pz = prazoLine(); if (pz) { bark('primo', 2, pz); return; } } // v10.24 (pedido do dono): o PRIMO lembra dos prazos perto
     if (R.neuroOn(S, 'ciencia') && Math.random() < 0.3) { bark('primo', 2, lembrete()); return; } // v10.2: de vez em quando o PRIMO relembra uma da CIÊNCIA
     if (Math.random() < 0.25) { const [w, t] = saudacao(); bark(w, 1, t); return; } // v10.8: cumprimento pela hora
     const v = vozDaAba(pick(ABAS)); if (v) bark(v.who, 1, v.text);
-  }, 60000);
+  }, 45000);
 }

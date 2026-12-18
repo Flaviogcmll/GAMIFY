@@ -9,7 +9,7 @@ import { sfx } from './audio.js';
 
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } }, del: (k) => { try { localStorage.removeItem(k); } catch { /* */ } } };
 const FILE = 'gamify-backup.json', API = 'https://www.googleapis.com';
-let token = null, tokenExp = 0, tc = null, busy = false;
+let token = null, tokenExp = 0, tc = null, busy = false; // eslint-disable-line prefer-const
 const clientId = () => (ls.get('gamify-ui:gclient') || '').trim();
 /** conta Google usada da última vez (fica só neste aparelho): com ela o Google não pergunta de novo "qual conta?" */
 const account = () => (ls.get('gamify-ui:gmail') || '').trim();
@@ -26,27 +26,44 @@ function loadGis() {
 /** a chave de acesso do Google vale ~1 h: guardada neste aparelho, reabrir o app dentro desse tempo não abre a janela do Google de novo */
 function cachedToken() {
   if (token) return;
-  try { const c = JSON.parse(ls.get('gamify-ui:gtok') || 'null'); if (c?.t && c.exp > Date.now()) { token = c.t; tokenExp = c.exp; } } catch { /* */ }
+  try { const c = JSON.parse(ls.get('gamify-ui:gtok') || 'null'); if (c?.t && c.exp > Date.now()) { token = c.t; tokenExp = c.exp; tokenScope = c.sc || DRIVE_SC; } } catch { /* */ }
 }
-function dropToken() { token = null; tokenExp = 0; ls.del('gamify-ui:gtok'); }
-async function getToken(interactive) {
+function dropToken() { token = null; tokenExp = 0; tokenScope = ''; ls.del('gamify-ui:gtok'); }
+// v13.0 GOOGLE AGENDA: a mesma chave do Google serve pro Drive e pra LER a agenda (calendar.readonly), quando o dono liga a agenda.
+// Ligar a agenda pede a permissão nova UMA vez (o Google mostra a janela de novo). Desligada, a chave continua só do Drive.
+const DRIVE_SC = 'https://www.googleapis.com/auth/drive.appdata', CAL_SC = 'https://www.googleapis.com/auth/calendar.readonly';
+const wantScope = () => (ls.get('gamify-ui:gcal-on') === '1' ? DRIVE_SC + ' ' + CAL_SC : DRIVE_SC);
+let tokenScope = '', tcScope = '';
+const hasScopes = () => wantScope().split(' ').every((x) => tokenScope.includes(x));
+async function getToken(interactive, cal = false) {
   cachedToken();
-  if (token && Date.now() < tokenExp - 60000) return token;
+  if (token && Date.now() < tokenExp - 60000 && hasScopes()) return token;
   if (!clientId()) throw new Error('Cole primeiro o ID de acesso do Google (veja o guia).');
   // v8.3: sem toque do dono o Google não abre a janela de login (o navegador bloqueia). Antes a sincronização automática
   // ficava esperando pra sempre (e travava as próximas): agora ela desiste na hora e o app avisa pra tocar em SINCRONIZAR.
   if (!interactive) { const e = new Error('login'); e.needLogin = true; throw e; }
   await loadGis();
+  const sc = wantScope(), novo = !hasScopes() && !!token; // pediu uma permissão nova (a da agenda): o Google precisa perguntar
   return new Promise((res, rej) => {
     setTimeout(() => rej(new Error('O Google demorou demais pra responder. Tente de novo.')), 90e3);
-    tc = tc || window.google.accounts.oauth2.initTokenClient({ client_id: clientId(), scope: 'https://www.googleapis.com/auth/drive.appdata', callback: () => {} });
-    tc.callback = (r) => { if (r.error) rej(new Error(r.error_description || r.error)); else { token = r.access_token; tokenExp = Date.now() + (r.expires_in || 3600) * 1000; ls.set('gamify-ui:gdrive', '1'); ls.set('gamify-ui:gtok', JSON.stringify({ t: token, exp: tokenExp })); res(token); } };
+    if (!tc || tcScope !== sc) { tc = window.google.accounts.oauth2.initTokenClient({ client_id: clientId(), scope: sc, callback: () => {} }); tcScope = sc; }
+    tc.callback = (r) => { if (r.error) rej(new Error(r.error_description || r.error)); else { token = r.access_token; tokenExp = Date.now() + (r.expires_in || 3600) * 1000; tokenScope = r.scope || sc; if (sc.includes(CAL_SC) && !tokenScope.includes(CAL_SC)) { ls.del('gamify-ui:gcal-on'); toast('📆 Sem permissão pra ler a agenda: o Google Agenda ficou desligado.', 'bad'); } if (!cal) ls.set('gamify-ui:gdrive', '1'); ls.set('gamify-ui:gtok', JSON.stringify({ t: token, exp: tokenExp, sc: tokenScope })); res(token); } };
     tc.error_callback = (e) => rej(new Error(e?.type === 'popup_closed' ? 'Janela do Google fechada.' : 'O Google não abriu a janela de login.'));
-    const hint = account(), cfg = { prompt: interactive ? (ls.get('gamify-ui:gdrive') ? '' : 'consent') : '' };
+    const hint = account(), cfg = { prompt: interactive ? (ls.get('gamify-ui:gdrive') && !novo ? '' : 'consent') : '' };
     if (hint) { cfg.login_hint = hint; cfg.hint = hint; } // o nome do campo mudou entre versões da biblioteca do Google: mando os dois
     tc.requestAccessToken(cfg);
   });
 }
+/** v13.0: chamada a qualquer API do Google com a mesma chave (Google Agenda). Sem `interactive`, não abre a janela do Google */
+export async function googleApi(url, interactive = false) {
+  const tk = await getToken(interactive, true);
+  const r = await fetch(url, { headers: { Authorization: 'Bearer ' + tk } });
+  if (r.status === 401) dropToken();
+  if (!r.ok) { const e = new Error('Google ' + r.status); e.status = r.status; try { e.motivo = (await r.json())?.error?.message || ''; } catch { /* */ } throw e; }
+  return r.json();
+}
+export const googleId = () => clientId();
+export const esqueceChave = () => { dropToken(); tc = null; };
 async function api(path, opts = {}, tk) {
   const r = await fetch(API + path, { ...opts, headers: { Authorization: 'Bearer ' + tk, ...(opts.headers || {}) } });
   if (r.status === 401) dropToken(); // chave vencida ou cancelada: na próxima tentativa pede uma nova
