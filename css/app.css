@@ -3849,11 +3849,7 @@ details.tmenu[open] > summary { background: color-mix(in srgb, var(--c-premio) 2
 .band.qbar > .seg.fixas, .band.qbar > .seg:not(.fixas) { grid-column: 1 !important; }
 .band.qbar > .seg.fixas { grid-row: 1 !important; }
 .band.qbar > .seg:not(.fixas) { grid-row: 2 !important; }
-.band.qbar.fix-on > .seg.fixas { grid-row: 2 !important; }
-.band.qbar.fix-on > .seg:not(.fixas) { grid-row: 1 !important; }
 .band.qbar > .qtools { grid-column: 2 !important; grid-row: 1 !important; }
-.band.qbar > .seg.frente { flex-wrap: wrap-reverse; }
-@media (max-width: 860px) { .band.qbar > .seg.frente { flex-wrap: nowrap; } }
 /* v13.0 (pedido do dono: "os personagens aparecendo mais"): cada janela tem o seu MORADOR, em pé na quina do quadro */
 .band.qbar > .qhost { grid-column: 2; grid-row: 2; justify-self: end; align-self: end; line-height: 0; margin: 0 6px -2px 0; }
 .qhost img.elenco { height: 66px; width: auto; image-rendering: pixelated; cursor: var(--cur-hand, pointer); animation: sprite-in .4s ease-out both; transform-origin: 50% 100%; }
@@ -3868,3 +3864,165 @@ a.gcal-todo { display: inline-block; max-width: 100%; overflow: hidden; text-ove
 .gcal-cals { display: grid; gap: 4px; margin-top: 4px; }
 .gcal-cal { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 .gcal-cal i { width: 10px; height: 10px; border-radius: 50%; background: var(--gc); flex: 0 0 auto; }
+
+/* ───── v13.1 (pedidos do dono de 18/12) ───── */
+/* 👁/📌/🌱 no topo, ao lado do ☰: o que aparece no app inteiro (natu.js) */
+.natu-btn { gap: 6px; font-weight: 700; }
+.natu-btn .natu-i { font-size: 14px; line-height: 1; }
+.natu-btn.natu-comp { background: color-mix(in srgb, var(--c-acao) 22%, var(--panel)) !important; border-color: var(--c-acao) !important; }
+.natu-btn.natu-plano { background: color-mix(in srgb, var(--c-ok) 22%, var(--panel)) !important; border-color: var(--c-ok) !important; }
+@media (max-width: 860px) { .natu-btn .natu-n { display: none; } }
+/* abas das MISSÕES paradas no lugar: as 3 FIXAS (BOSSES, RITUAIS, HÁBITOS) em cima, maiores, com ícone e uma fita dourada */
+.qbar .seg.fixas { gap: 8px; }
+.qbar .seg.fixas button.fixa { font-size: 14px; padding: 10px 18px; font-weight: 700; border-width: 2px !important; position: relative; box-shadow: inset 0 3px 0 var(--c-premio), 3px 3px 0 color-mix(in srgb, var(--plum, #2e2430) 35%, transparent) !important; }
+.qbar .seg.fixas button.fixa.on { box-shadow: inset 0 4px 0 var(--c-premio) !important; }
+.qbar .seg.fixas button.fixa .fx-ic { margin-right: 6px; font-size: 15px; }
+@media (max-width: 860px) {
+  .qbar .seg.fixas { flex-wrap: nowrap; overflow: visible; }
+  .qbar .seg.fixas button.fixa { font-size: 12px; padding: 8px 9px; flex: 1 1 0; min-width: 0; }
+  .qbar .seg.fixas button.fixa .fx-ic { margin-right: 3px; font-size: 13px; }
+}
+/* ≡ ORDENAR: o menu era escuro com letra escura (não dava pra ler). Agora é papel, letra de tinta */
+.qmenu .qpop { background: var(--panel) !important; border: 2px solid var(--borda, #352329) !important; box-shadow: 4px 4px 0 color-mix(in srgb, var(--plum, #2e2430) 45%, transparent) !important; }
+.qmenu .qpop .btn { color: var(--ink) !important; }
+.qmenu .qpop .btn.pri { color: #fffaf1 !important; }
+.qmenu .qpop .qpop-h { color: var(--dim); font-weight: 700; letter-spacing: .04em; }
+.qmenu .qham { color: var(--ink) !important; }
+/* MEU DIA, coluna da direita (pedido do dono: "hábitos logo acima e mais chamativos", "trens espaçados com descrição",
+   "missões e boss da semana menores"): HÁBITOS no topo, cada um um adesivo colorido; os que faltam chamam o toque */
+.dia-mess > .dia-habs { margin: 0 0 12px; padding: 10px 10px 12px; border: 2px solid var(--c-ok); background: color-mix(in srgb, var(--c-ok) 14%, var(--panel)); box-shadow: 3px 3px 0 color-mix(in srgb, var(--plum, #2e2430) 30%, transparent); }
+.dia-habs > header b { font-size: 15px; }
+.dia-habs-l { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 8px; }
+.dia-hab { border: 2px solid color-mix(in srgb, var(--ink) 45%, transparent); border-style: solid; box-shadow: 2px 2px 0 color-mix(in srgb, var(--plum, #2e2430) 30%, transparent); padding: 8px 4px 6px; }
+.dia-hab > span { font-size: 24px; filter: none; opacity: 1; }
+.dia-hab > small { font-size: 11px; font-weight: 700; }
+.dia-hab:not(.ok):not(.folga) { background: var(--panel); }
+.dia-hab:not(.ok):not(.folga):hover { transform: translateY(-2px) rotate(-1deg); background: color-mix(in srgb, var(--c-ok) 10%, var(--panel)); }
+.dia-hab.ok { position: relative; background: var(--c-ok); color: #fffaf1; border-color: var(--c-ok); box-shadow: none; }
+.dia-hab.ok::after { content: '✓'; position: absolute; top: -7px; right: -5px; width: 18px; height: 18px; border-radius: 50%; background: #fffaf1; color: var(--c-ok); font: 700 12px/18px var(--f-mono); text-align: center; border: 2px solid var(--c-ok); }
+.dia-habs:not(:has(.dia-hab.ok)) .dia-hab:not(.folga):first-child { animation: hab-chama 2.6s ease-in-out infinite; }
+@keyframes hab-chama { 0%, 70%, 100% { transform: none; } 78% { transform: rotate(-4deg) scale(1.05); } 86% { transform: rotate(3deg) scale(1.05); } }
+@media (prefers-reduced-motion: reduce) { .dia-habs .dia-hab { animation: none !important; } }
+/* ✓ 2/9 feitas */
+.dia-prog { align-items: center; gap: 6px; }
+.dia-prog-l { font-size: 11px; color: var(--dim); margin-right: 2px; }
+/* 🚂 OS TREM DO DIA: um cartão por TREM, com o nome dele, a tarefa e o porquê */
+.dia-trens-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 12px 0 6px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.dia-trens.trem-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; border-top: 0; padding-top: 0; margin-top: 0; align-items: stretch; }
+.trem-c { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 8px; padding: 6px 8px 6px 4px; text-align: left; font: inherit; color: var(--ink); background: var(--panel); border: 2px solid color-mix(in srgb, var(--ink) 30%, transparent); border-radius: var(--rad); cursor: var(--cur-hand, pointer); box-shadow: 2px 2px 0 color-mix(in srgb, var(--plum, #2e2430) 25%, transparent); min-width: 0; }
+.trem-c[data-n="2"] { border-color: color-mix(in srgb, var(--c-quase) 70%, transparent); }
+.trem-c[data-n="3"] { border-color: var(--c-urg); background: color-mix(in srgb, var(--c-urg) 8%, var(--panel)); border-radius: 3px; } /* perigo: canto reto */
+.trem-c:hover { transform: translateY(-2px); }
+.dia-trens.trem-cards .trem-c img.elenco { height: 52px !important; width: 52px; object-fit: contain; margin: 0 !important; }
+.trem-i { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+.trem-i > b { font: 700 11px/1.2 var(--f-mono); letter-spacing: .04em; color: var(--dim); }
+.trem-c[data-n="3"] .trem-i > b { color: var(--c-urg); }
+.trem-t { font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trem-i > small { font-size: 11px; color: var(--dim); }
+/* 📌 MISSÕES DA SEMANA: 3 post-its quadradinhos · 👹 BOSS DA SEMANA numa linha */
+.semana-mini { display: grid; gap: 10px; margin-top: 14px; }
+.semana-mini.faixa { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; margin: 0 0 10px; }
+.mp-h { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.mp-h b { font-size: 13px; }
+.mp-h .btn { margin-left: auto; }
+.mp-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.mp-it { position: relative; aspect-ratio: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding: 22px 8px 7px; background: var(--pn); color: #3a2a24; border: 0; border-radius: 2px 2px 14px 2px; transform: rotate(var(--r, 0deg)); box-shadow: 2px 3px 0 color-mix(in srgb, var(--plum, #2e2430) 25%, transparent); font: inherit; text-align: left; overflow: hidden; }
+.mp-it::before { content: ''; position: absolute; top: -3px; left: 50%; width: 38%; height: 12px; transform: translateX(-50%) rotate(-3deg); background: color-mix(in srgb, #fffaf1 60%, transparent); }
+.mp-it.vazio { align-items: center; justify-content: center; font-size: 22px; color: color-mix(in srgb, #3a2a24 60%, transparent); cursor: var(--cur-hand, pointer); opacity: .7; }
+.mp-it.vazio small { font-size: 10px; }
+.mp-ck { position: absolute; top: 5px; left: 6px; width: 18px; height: 18px; padding: 0; border: 2px solid #3a2a24; border-radius: 4px; background: #fffaf1; font: 700 12px/14px var(--f-mono); color: #2f7a46; cursor: var(--cur-hand, pointer); }
+.mp-tx { all: unset; cursor: var(--cur-hand, pointer); font-size: 12px; font-weight: 700; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+.mp-it.ok .mp-tx { text-decoration: line-through; opacity: .6; }
+.mp-d { position: absolute; top: 6px; right: 7px; font-size: 10px; opacity: .75; }
+.mp-b { margin-top: auto; font-size: 10px; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-mini { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 4px 8px; padding: 8px 10px; border-radius: 3px; border: 2px solid color-mix(in srgb, var(--c-urg) 55%, transparent); background: color-mix(in srgb, var(--c-urg) 7%, var(--panel)); }
+.wb-mini.won { border-color: var(--c-ok); background: color-mix(in srgb, var(--c-ok) 10%, var(--panel)); border-radius: var(--rad); }
+.wb-mini .wb-ic { font-size: 18px; }
+.wb-mini .wb-name { all: unset; cursor: var(--cur-hand, pointer); font-weight: 700; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-mini .wb-hp { grid-column: 1 / -1; }
+@media (max-width: 860px) { .semana-mini.faixa { grid-template-columns: 1fr; } .mp-row { gap: 8px; } .mp-tx { font-size: 11px; } }
+.trem-mais { grid-column: 1 / -1; }
+.trem-mais > summary { list-style: none; width: 100%; justify-content: center; }
+.trem-mais > summary::-webkit-details-marker { display: none; }
+.trem-mais[open] > summary { margin-bottom: 8px; }
+.trem-mais > .trem-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.mp-row { grid-template-columns: repeat(3, minmax(0, 118px)); justify-content: center; }
+/* PRIMO das MISSÕES: um cartão só (pedido do dono). Em cima o SAPO e a dica; no meio ele e a BRASINHA; embaixo o resto, enxuto */
+@media (min-width: 861px) { .side > .side-head.pfull { position: static; box-shadow: 4px 4px 0 color-mix(in srgb, var(--plum, #2e2430) 30%, transparent); } }
+.pfull { border-top-width: 5px !important; border-top-color: var(--mood, var(--edge)) !important; }
+.pfull[data-mood="satisfeito"] { --mood: var(--c-ok); } .pfull[data-mood="orgulhoso"] { --mood: var(--c-premio); } .pfull[data-mood="focado"] { --mood: var(--c-acao); } .pfull[data-mood="cansado"] { --mood: var(--c-calma); } .pfull[data-mood="paranoico"], .pfull[data-mood="medo"] { --mood: var(--c-urg); }
+.pfull .pstat { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pfull .pname { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
+.pfoot { display: grid; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.pfoot .pstatus { margin: 0; justify-content: center; }
+.pfoot-l { display: grid; gap: 6px; }
+.pfoot .pbras, .pfoot .plobo { margin: 0; }
+.pfoot .pask { margin: 0; padding: 8px 10px; border-radius: var(--rad); background: color-mix(in srgb, var(--c-premio) 10%, var(--panel)); border: 1px solid color-mix(in srgb, var(--c-premio) 35%, transparent); font-size: 13px; }
+.pfoot .pask-t { font-weight: 700; font-size: 11px; letter-spacing: .04em; color: var(--dim); }
+.pfull .pstage.hero { min-height: 160px; }
+.pfull .pstage.hero .p-hero img { max-height: 150px; }
+.pfull .pstage.hero .b-hero img { max-height: 70px; }
+.pfull .ptip { margin-bottom: 8px; }
+/* FEIRA: NÍVEL, XP, FERRO e 🎟 dentro do banner grande (adesivos em cima da arte) */
+.pst-txt .fh-moedas { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; pointer-events: auto; }
+.fh-m { display: grid; grid-template-columns: auto auto; align-items: baseline; column-gap: 6px; padding: 5px 10px; border-radius: 10px; background: color-mix(in srgb, var(--panel) 92%, transparent); color: var(--ink); border: 2px solid var(--borda, #352329); box-shadow: 3px 3px 0 color-mix(in srgb, var(--plum, #2e2430) 55%, transparent); transform: rotate(var(--r, 0deg)); cursor: help; }
+.fh-m:nth-child(1) { --r: -1.5deg; } .fh-m:nth-child(2) { --r: 1deg; } .fh-m:nth-child(3) { --r: -.5deg; } .fh-m:nth-child(4) { --r: 1.5deg; }
+.fh-m small { font: 700 10px/1 var(--f-mono); letter-spacing: .06em; color: var(--dim); }
+.fh-m b { font: 700 20px/1.1 var(--f-mono); }
+.fh-m.lv b, .fh-m.xp b { color: var(--c-premio); }
+.fh-m.lv i { grid-column: 1 / -1; font: 700 11px/1.2 var(--f-mono); font-style: normal; color: var(--c-premio); max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 860px) { .pst-txt .fh-moedas { gap: 5px; margin-top: 4px; } .fh-m { padding: 3px 7px; } .fh-m b { font-size: 15px; } .fh-m.lv i { display: none; } }
+/* 🏆 CONQUISTAS: um banner, uma LINHA por categoria (toque abre as medalhas) */
+.conq-rows { display: grid; gap: 6px; }
+.conq-row { border: 2px solid color-mix(in srgb, var(--ink) 18%, transparent); border-radius: var(--rad); background: var(--panel); }
+.conq-rh { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 1.2em minmax(0, auto) minmax(60px, 1fr) auto; align-items: center; gap: 10px; padding: 10px 12px; cursor: var(--cur-hand, pointer); }
+.conq-rh b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.conq-rh .conq-rb .seg, .conq-rh .conq-rb > * { margin: 0; }
+.conq-rh:hover { background: color-mix(in srgb, var(--c-premio) 8%, transparent); }
+.conq-row:not(.shut) > .medals { padding: 0 10px 10px; }
+/* v13.1 (pedido do dono: "muito banner dentro de linha dentro de banner"): cartão DENTRO de um banner vira só uma seção (sem moldura) */
+.vitrine .vit-b .card:not(.pnote) { background: transparent !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; border-top: 1px dashed var(--line) !important; padding: 12px 0 0 !important; margin: 12px 0 0 !important; }
+.vitrine .vit-b > .card:first-child, .vitrine .vit-b > :first-child > .card:first-child { border-top: 0 !important; margin-top: 0 !important; padding-top: 0 !important; }
+.vitrine .vit-b .card::before, .vitrine .vit-b .card::after { display: none !important; }
+/* 🔭 VIEWPORT DO BLOCO em cima da janela da tarefa (vport.js): a janela desce, o bloco mora em cima, de verdade */
+.overlay.has-vport { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 10px; padding-top: 14px; }
+.overlay.has-vport > .vport { width: min(820px, 100%); max-height: 36vh; overflow: auto; overscroll-behavior: contain; flex: 0 0 auto; border-radius: var(--rad); background: color-mix(in srgb, var(--bg) 94%, transparent); border: 2px dashed color-mix(in srgb, var(--c-premio) 70%, transparent); padding: 0 8px 8px; box-shadow: 0 6px 18px rgba(14, 12, 10, .35); animation: sheet-up .22s ease-out both; }
+.overlay.has-vport > .modal { max-height: calc(64vh - 34px) !important; flex: 0 1 auto; }
+.vport-h { position: sticky; top: 0; z-index: 2; display: flex; align-items: baseline; gap: 8px; padding: 6px 4px; background: color-mix(in srgb, var(--bg) 96%, transparent); font-size: 12px; }
+.vport-h b { color: var(--c-premio); letter-spacing: .06em; }
+.vport-h small { color: var(--dim); }
+.vport article.block { margin: 0; }
+.vport li.task.vport-eu { outline: 3px solid var(--c-premio); outline-offset: -2px; border-radius: 8px; background: color-mix(in srgb, var(--c-premio) 12%, transparent); }
+@media (max-width: 860px) { .overlay.has-vport { padding: 8px 6px 0; } .overlay.has-vport > .vport { max-height: 32vh; } .overlay.has-vport > .modal { max-height: calc(68vh - 24px) !important; } }
+@media (max-width: 860px) { .overlay.has-vport { justify-content: flex-end; } }
+/* arrastando na SEMANA/MÊS/ANO: segurar na borda vira a página (planos.js bordaVira) — a borda acende com a seta */
+body.borda-esq::before, body.borda-dir::after { content: '◄'; position: fixed; top: 0; bottom: 0; left: 0; width: 44px; z-index: 90; display: grid; place-items: center; font-size: 22px; color: #fffaf1; background: linear-gradient(to right, color-mix(in srgb, var(--c-acao) 75%, transparent), transparent); pointer-events: none; animation: borda-pisca .6s ease-in-out infinite alternate; }
+body.borda-dir::after { content: '►'; left: auto; right: 0; background: linear-gradient(to left, color-mix(in srgb, var(--c-acao) 75%, transparent), transparent); }
+@keyframes borda-pisca { from { opacity: .55; } to { opacity: 1; } }
+/* v13.1 (pedido do dono: "vibe mais maneira, mais zica"): camada ADESIVO. Contorno ameixa grosso, sombra dura deslocada
+   (sem desfoque: barato pro celular) e o botão AFUNDA quando aperta, como adesivo colado. */
+.btn, .seg button, .icon-btn { border: 2px solid var(--borda) !important; box-shadow: 2px 2px 0 var(--borda); }
+.btn:hover:not(:disabled), .seg button:hover, .icon-btn:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--borda); }
+.btn:active:not(:disabled), .seg button:active, .icon-btn:active { transform: translate(2px, 2px); box-shadow: 0 0 0 var(--borda); transition-duration: .03s; }
+.seg button.on, .seg button[aria-pressed="true"] { box-shadow: inset 2px 2px 0 color-mix(in srgb, var(--borda) 35%, transparent); transform: none; }
+.card, .block, .stat, .vitrine { box-shadow: inset 1px 1px 0 var(--luz, transparent), 4px 4px 0 color-mix(in srgb, var(--borda) 30%, transparent); }
+.chip, .st-chip { border-width: 2px; }
+.page-title, .card > h2:first-child, .vit-t { letter-spacing: .03em; text-shadow: 2px 2px 0 color-mix(in srgb, var(--borda) 18%, transparent); }
+@media (pointer: coarse) { .btn:hover:not(:disabled), .seg button:hover, .icon-btn:hover { transform: none; box-shadow: 2px 2px 0 var(--borda); } }
+@media (prefers-reduced-motion: reduce) { .btn, .seg button, .icon-btn { transition: none !important; } }
+/* v13.1 (pedido do dono: "o mínimo de rolagem"): no celular o topo era 3 fileiras. Agora os botões cabem numa fileira só
+   (menores, sem a tela cheia, que o celular quase não usa) e a busca embaixo: 2 fileiras. Se ainda faltar espaço, rola pro lado. */
+@media (max-width: 860px) {
+  .top > .row { flex-wrap: nowrap !important; gap: 4px !important; overflow-x: auto; scrollbar-width: none; }
+  .top > .row::-webkit-scrollbar { display: none; }
+  .top .wallet { order: 0; gap: 4px; flex: 0 0 auto; }
+  .top .tools { order: 1; gap: 4px; display: flex; flex: 0 0 auto; margin-left: auto; }
+  .top .wallet .coin { flex: 0 0 auto; }
+  .top .row .btn.sm, .top .row .tmenu > summary, .top .row .coin { min-width: 34px; height: 34px; min-height: 34px; padding: 0 6px; }
+  .top .row [data-act="fullscreen"] { display: none; }
+  .top .busca-top { height: 38px; }
+}
+@media (max-width: 600px) {
+  .m-hide { display: none; }
+  .dia-top .btn.sm { padding: 0 10px; }
+}

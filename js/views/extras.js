@@ -1,4 +1,4 @@
-import { prefs as aprefs } from '../audio.js';import * as A from '../actions.js';
+import * as A from '../actions.js';
 import { modelosCard } from '../modelos.js';
 import { toast } from '../ui.js';
 import { sfx } from '../audio.js';
@@ -7,7 +7,6 @@ import { sfx } from '../audio.js';
 import { S, status, backendKind } from '../store.js';
 
 import * as R from '../rules.js';
-import { tiles } from '../telas.js';
 
 import { esc, today, fmtDM, fmtDMY, weekday, fmtN, DOW, weekStart, addDays, lightNow } from '../util.js';
 import { isCollapsed, toggleCollapse } from '../recolher.js';
@@ -77,12 +76,6 @@ const CONQ_OF = {
 };
 const topoD = (k) => `assets/topo/${k}-${lightNow() === 'noite' ? 'noite' : 'dia'}.webp`;
 /** cenário e personagem de cada categoria (até chegar a arte própria de cada banner: ver os prompts no Drive) */
-const CONQ_BANNER = {
-  organizacao: [topoD('arquivo'), ['cajulina', 4, 'CAJULINA carimba cada passo']], tarefas: [topoD('agenda'), ['primo', 1, 'PRIMO e as tarefas do dia']],
-  bosses: [topoD('conquistas'), ['boi-nilton', 3, 'BOI NILTON mede a obra']], habitos: [topoD('survival'), ['eve-la', 2, 'EVE LÃ e o cuidado de todo dia']],
-  praga: [topoD('domingo'), ['guarana', 4, 'GUARANÁ cheirando o chão']], feira: [topoD('ferreiro'), ['frog-lipe', 1, 'FROG LIPÊ na ferraria']],
-  jornada: [topoD('rotina'), ['primo', 3, 'PRIMO na estrada']], outras: [topoD('regras'), ['megg', 1, 'MEGG DE FÁTIMA anota tudo']],
-};
 /** v10.13: a categoria (banner) de uma conquista, pelo código dela (o VER do aviso de troféu abre o banner certo) */
 export const conqCatOf = (key) => { const a = R.ACHIEVEMENTS.find((x) => x.key === key); return a ? conqCat(a) : null; };
 const conqCat = (a) => Object.keys(CONQ_OF).find((k) => CONQ_OF[k].includes(a.metric)) || 'outras';
@@ -96,24 +89,22 @@ export function viewConquistas(ui, partes = { top: '', end: '' }) {
       <div><div class="mn">${esc(a.name)} <span class="xpc">+${a.xp}</span></div><div class="md">${esc(a.desc)}</div>
       ${a.unlocked ? `<div class="md good">desbloqueada ${fmtDM(a.date)}</div>` : `${segBar(a.pct, 'sm')}<div class="md num">${fmtN(Math.min(a.value, a.goal))}/${fmtN(a.goal)}${a.pct >= 0.5 ? ` · falta${a.goal - a.value > 1 ? 'm' : ''} ${fmtN(a.goal - a.value)}` : ''}</div>`}</div></div>`;
   // v9.5 (pedido do dono): os botões de filtro (QUASE LÁ, FALTAM) saíram; os quadrinhos só informam
-  const strip = tiles([
-    { label: '🏆 Desbloqueadas', value: `${got.length}/${list.length}`, tone: 'premio', sub: `${Math.round((got.length / list.length) * 100)}% do galpão` },
-    { label: '✨ XP de medalhas', value: fmtN(xp), cls: 'gold', tone: 'premio' },
-    last && { label: '🕐 Última', value: `<span class="lastm">${esc(last.name)}</span>`, sub: fmtDM(last.date), tone: 'premio' },
-  ]); // v9.0 (pedido do dono): o 🎯 FALTA POUCO (as 3 mais perto) saiu; o QUASE LÁ já mostra isso
   // v9.5 (pedido do dono): cada categoria é um BANNER (cenário + o personagem que combina), recolhível; dentro, as medalhas
   // v13.0 (JORNADA numa página só): as categorias começam RECOLHIDAS uma vez (eram 20 telas de medalhas abertas); depois vale o que você abrir
   for (const [k] of CONQ_CATS) { const ck = 'c:conq:' + k; try { if (!localStorage.getItem('gamify-ui:cinit:' + ck)) { localStorage.setItem('gamify-ui:cinit:' + ck, '1'); if (!isCollapsed(ck)) toggleCollapse(ck); } } catch { /* */ } }
-  const body = CONQ_CATS.map(([k, t]) => {
+  // v13.1 (pedido do dono: "conquistas viram um banner menor, junto com os outros, e as categorias viram LINHAS dentro dele"):
+  // um banner 🏆 CONQUISTAS; dentro, uma linha por categoria (toque abre as medalhas dela). Os quadrinhos do topo viraram o subtítulo.
+  const rows = CONQ_CATS.map(([k, t]) => {
     const items = [...got, ...left].filter((a) => conqCat(a) === k);
     if (!items.length) return '';
-    const n = items.filter((a) => a.unlocked).length, [topo, host] = CONQ_BANNER[k] || CONQ_BANNER.outras;
-    return vitrine({ k: 'c:conq:' + k, v: 'conq-' + k, title: t, sub: `${n} de ${items.length} no galpão`, topo, host, shut: isCollapsed('c:conq:' + k), body: `<div class="medals">${items.map(medal).join('')}</div>` });
+    const n = items.filter((a) => a.unlocked).length, ck = 'c:conq:' + k, shut = isCollapsed(ck);
+    return `<section class="conq-row ${shut ? 'shut' : ''}" data-v="conq-${k}"><button type="button" class="conq-rh" data-act="collapse" data-k="${ck}" aria-expanded="${!shut}"><span class="chev">${shut ? '▸' : '▾'}</span><b>${t}</b><span class="conq-rb">${segBar(n / items.length, 'good sm')}</span><small class="num">${n}/${items.length}</small></button>${shut ? '' : `<div class="medals">${items.map(medal).join('')}</div>`}</section>`;
   }).join('');
+  const body = vitrine({ k: 'c:conq:todas', v: 'conq-todas', title: '🏆 CONQUISTAS', sub: `${got.length} de ${list.length} · +${fmtN(xp)} XP de medalhas${last ? ` · última: ${last.name} (${fmtDM(last.date)})` : ''}`, topo: topoD('conquistas'), host: ['megg', 2, 'MEGG cuida do galpão de troféus'], shut: isCollapsed('c:conq:todas'), body: `<div class="conq-rows">${rows}</div>` });
   // v10.12 🃏 ÁLBUM DO ELENCO: o banner de cima (figurinhas que caem ao concluir tarefas)
   const alb = R.neuroOn(S, 'album') ? (() => { const a = R.album(S); return vitrine({ k: 'c:conq:album', v: 'conq-album', title: '🃏 ÁLBUM DO ELENCO', sub: `${a.n} de ${a.total} figurinhas · ${a.pages.filter((p) => p[1] === p[2]).length} de ${a.pages.length} páginas`, topo: topoD('conquistas'), host: ['primo', 2, 'PRIMO e o álbum da vila'], shut: isCollapsed('c:conq:album'), body: albumBody() }); })() : '';
   return `<div class="page-title"><div><h1><em>jornada</em>.</h1><p>O seu ritmo, os troféus do BARRANCO BAIXO e a rotina: toque num banner pra abrir.${f !== 'todas' ? ' <a href="#" data-act="cq" data-v="todas">ver todas</a>' : ''}${S.core.season?.from ? ` · <span title="As do capítulo anterior ficam guardadas">capítulo anterior: ${Object.keys(S.core.achievements || {}).length} conquistas</span>` : ''}</p></div></div>
-    ${partes.top}${strip}${alb}${body}${partes.end}`;
+    ${partes.top}${body}${alb}${partes.end}`;
 }
 
 // ───────────── LIVRO (tutorial + regras + ajustes) ─────────────
@@ -132,24 +123,17 @@ const COLA = () => [
 // v9.5 (pedido do dono: PERKS mais interessante): o PERKS virou um LIVRO com capítulos (banners recolhíveis, cada um com quem cuida dele)
 // e a MEGG abre a página com uma dica sorteada das regras
 const MEGG_DICAS = ['Sabia que tarefa feita no prazo vale x1,5? E 2 dias antes, x2. Tá no livro.', 'Remarcar a 1ª vez na semana é de graça. A 2ª já pesa no bolso, meu filho.', 'Cada remarcação junta uma mosca na tarefa. Três moscas e ela trava: só sai com hora marcada.', 'A cor da tarefa vem do prazo: até amanhã é URGENTE, até 7 dias ESQUENTANDO.', 'Ferro é raro: o FROG LIPÊ só forja com ele. Gasta com juízo.', 'Domingo tem REVISÃO DA SEMANA. Dez minutinhos e a semana anda sozinha.', 'Ritual cumprido zera as moscas dele. Ritual empurrado junta.', 'O LAMBEHOMI aparece quando uma tarefa apodrece. O ANTÍDOTO é zerar as atrasadas.'];
-const capitulo = (k, title, sub, topo, host, body) => vitrine({ k: 'c:perks:' + k, v: 'perks-' + k, title, sub, topo: `assets/topo/${topo}-${lightNow() === 'noite' ? 'noite' : 'dia'}.webp`, host, shut: isCollapsed('c:perks:' + k), body: `<div class="grid">${body}</div>` });
+/** v13.1 (pedido do dono: "REGRAS com banner demais, rolagem demais"): cada capítulo começa RECOLHIDO uma vez (depois vale o que você abrir) */
+const capInit = (k) => { const ck = 'c:perks:' + k; try { if (!localStorage.getItem('gamify-ui:cinit:' + ck)) { localStorage.setItem('gamify-ui:cinit:' + ck, '1'); if (!isCollapsed(ck)) toggleCollapse(ck); } } catch { /* */ } };
+const capitulo = (k, title, sub, topo, host, body) => (capInit(k), vitrine({ k: 'c:perks:' + k, v: 'perks-' + k, title, sub, topo: `assets/topo/${topo}-${lightNow() === 'noite' ? 'noite' : 'dia'}.webp`, host, shut: isCollapsed('c:perks:' + k), body: `<div class="grid">${body}</div>` }));
 export function viewRegras() {
   const ch = S.core.chapter || {};
   const tot = R.totals(S);
   const kb = (n) => Math.round(JSON.stringify(n || {}).length / 1024);
   const mode = localStorage.getItem('gamify-ui:mode') || 'auto';
-  const nv = R.neuro(S), bools = Object.entries(nv).filter(([, v]) => typeof v === 'boolean'), on = bools.filter(([, v]) => v).length;
-  const cast = { loja: 'LOJA CARA', aviso: 'SÓ AVISO', nenhum: 'NENHUM' }[S.core.settings?.castigo || 'loja'];
-  let cur = 'pena'; try { cur = localStorage.getItem('gamify-ui:cursor') || 'pena'; } catch { /* */ }
-  const strip = tiles([
-    { label: '🧠 Recursos ligados', value: `${on}/${bools.length}`, sub: on === bools.length ? 'tudo ligado' : `${bools.length - on} desligado(s)`, tone: on === bools.length ? 'ok' : 'atencao', tip: 'Relógio do corpo, migração do mês, time box, pato de borracha… (liga e desliga no cartão 🧠)' },
-    { label: '⚖ Castigo', value: `<span class="lastm">${cast}</span>`, tone: cast === 'NENHUM' ? 'neutro' : 'quase', tip: 'O que acontece quando os prazos estouram' },
-    { label: '🔊 Sons', value: aprefs.on ? 'LIGADO' : 'DESLIGADO', sub: `efeitos ${Math.round((aprefs.sfx ?? 0.6) * 100)}%`, tone: aprefs.on ? 'ok' : 'neutro', tip: 'Música e efeitos (botão ♪ no topo)' },
-    { label: '🖱 Cursor', value: `<span class="lastm">${{ pena: 'PENA DA BRASINHA', seta: 'SETA DO JOGO', pincel: 'PINCEL', patinha: 'PATINHA', normal: 'NORMAL' }[cur] || cur}</span>`, tone: 'neutro', tip: 'Troca em Ajustes, mais abaixo' },
-    { label: '📖 Capítulo', value: ch.n || 1, sub: esc(ch.title || ''), tone: 'premio' },
-  ]);
-  return `<div class="page-title"><div><h1><em>perks and rules</em>.</h1></div></div>
-    ${strip}${quem('megg', 1, sorte(MEGG_DICAS))}
+  // v13.1: os 5 quadrinhos do topo e o banner grande saíram (repetiam o que está nos capítulos)
+  return `<div class="page-title"><div><h1><em>regras</em>.</h1><p>Toque num capítulo pra abrir.</p></div></div>
+    ${quem('megg', 1, sorte(MEGG_DICAS))}
     ${capitulo('engrenagem', '⚙ A ENGRENAGEM', 'O que o app faz sozinho.', 'rotina', ['boi-nilton', 2, 'BOI NILTON cuida das máquinas'], engrenagemCard())}
     ${capitulo('modelos', '🧩 MODELOS DE PASSOS', 'Passos que se repetem.', 'rotina', ['boi-nilton', 3, 'BOI NILTON guarda os moldes da obra'], modelosCard())}
     ${capitulo('livro', '📖 O LIVRO DA MEGG', 'Quanto vale cada coisa.', 'regras', ['megg', 1, 'MEGG DE FÁTIMA, dona das REGRAS'], `      <div class="card c12" data-gk="legenda"><header><h2>📖 Cola</h2></header><table class="legend">${COLA().map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table></div>
