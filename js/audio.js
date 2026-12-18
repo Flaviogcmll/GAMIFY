@@ -292,25 +292,11 @@ export function uivo(vol = 1) {
   } catch { /* sem som */ }
 }
 /** v8: ZUMBIDO de mosca, gerado no aparelho (sem arquivo): passa perto e vai embora (no lugar do corvo/urubu) */
+/** v12.9 (pedido do dono: "o barulho da mosca é estranho, alto"): mosca DE VERDADE, gravação CC0 (assets/sons/mosca.mp3), baixinha.
+ *  O zumbido gerado (onda serrote) saiu. */
 export function zumbido(vol = 1) {
   if (!heard || prefs.sfx <= 0) return;
-  try {
-    if (!ensure()) return; if (ctx.state === 'suspended') ctx.resume();
-    const t = ctx.currentTime + 0.03, dur = 1.3 + Math.random() * 0.6, f0 = 175 + Math.random() * 40;
-    const o = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain(), am = ctx.createOscillator(), amg = ctx.createGain(), pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
-    o.type = 'sawtooth';
-    o.frequency.setValueAtTime(f0, t); // a mosca chega, desvia e vai embora (o tom sobe e desce um pouco)
-    o.frequency.linearRampToValueAtTime(f0 * 1.12, t + dur * 0.35); o.frequency.linearRampToValueAtTime(f0 * 0.94, t + dur * 0.7); o.frequency.linearRampToValueAtTime(f0 * 1.05, t + dur);
-    lp.type = 'lowpass'; lp.frequency.value = 1400; lp.Q.value = 2;
-    am.frequency.value = 24 + Math.random() * 8; amg.gain.value = 0.35; // as asas batendo
-    const v = 0.05 * vol;
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + dur * 0.4); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    am.connect(amg).connect(g.gain);
-    let node = o.connect(lp).connect(g);
-    if (pan) { pan.pan.setValueAtTime(-0.7, t); pan.pan.linearRampToValueAtTime(0.7, t + dur); node = node.connect(pan); }
-    node.connect(bus.sfx);
-    o.start(t); am.start(t); o.stop(t + dur + 0.05); am.stop(t + dur + 0.05);
-  } catch { /* sem som */ }
+  playFile('mosca', { vol: 0.35 * vol, rate: 0.92 + Math.random() * 0.16 });
 }
 /** música desafinada (0 = normal; 0.06 = bem torta) */
 export const pragaWarp = (v) => { warp = v || 0; };

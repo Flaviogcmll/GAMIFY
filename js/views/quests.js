@@ -18,6 +18,7 @@ import { payChip } from '../pagamentos.js';
 import { muralPc } from '../mural.js';
 import { fig } from '../elenco.js';
 import { ritLista } from '../ritlista.js';
+import { habitosJanela, habFaltam, melhoresDatasRit } from './survival.js'; // v12.9: HÁBITOS virou janela fixa das MISSÕES
 
 const sortOrd = (a, b) => a.ord - b.ord;
 /** v7.1: ORDENAR pelo menu ≡ (só na tela: a ordem guardada não muda). Uma escolha por janela, lembrada no aparelho.
@@ -99,7 +100,7 @@ function bossPanel(ui) {
   const mx = mixCads(cads, active, solto.map(blkOf), solto.map(card), (b) => card(S.quests.bosses.find((x) => x.block === b.id) || { block: b.id, text: b.title }), bqs);
   return `<div class="group" data-group="bs" data-win="boss"><!-- v11.5: sem "wide" (igual às outras janelas) · v10.4 (pedido do dono): a faixa vermelha "BOSSES" saiu; a aba já diz onde você está -->
     <p class="bhelp">👹 Meta grande. Cada tarefa feita tira vida; zerou, ele cai.</p>
-    <div class="todas-top"><button class="cad-novo" data-act="cad-new" data-win="bs" title="Nova caderneta: junta os bosses de um tema e recolhe como um banner"><span class="cad-elastico" aria-hidden="true"></span>📒 + CADERNETA</button><form class="addline todas-add" data-form="win-add" data-win="bs" autocomplete="off"><input class="inp" name="text" placeholder="+ novo boss ou tarefa" aria-label="Novo boss ou tarefa nos BOSSES"></form><button class="btn sm" data-act="organizar" title="Dar prazo pro que está sem">🗂 ORGANIZAR</button><button class="btn sm ${urg ? 'urg-n' : ''}" data-act="urg-open" title="As PRA HOJE (vencem hoje ou já passaram)">🔥 ${urg}</button><!--qtools-->${bqs ? '' : muralArrumar(mx.blocks)}</div>
+    <div class="todas-top"><button class="cad-novo" data-act="cad-new" data-win="bs" title="Nova caderneta: junta os bosses de um tema e recolhe como um banner"><span class="cad-elastico" aria-hidden="true"></span>📒 + CADERNETA</button><form class="addline todas-add" data-form="win-add" data-win="bs" autocomplete="off"><input class="inp" name="text" placeholder="+ novo boss ou tarefa" aria-label="Novo boss ou tarefa nos BOSSES"></form><button class="btn sm" data-act="organizar" data-win="boss" title="Dar prazo pro que está sem, nos BOSSES">🗂 ORGANIZAR</button><button class="btn sm ${urg ? 'urg-n' : ''}" data-act="urg-open" data-win="boss" title="As PRA HOJE dos BOSSES">🔥 ${urg}</button><!--qtools-->${bqs ? '' : muralArrumar(mx.blocks)}</div>
     ${mx.blocks.length ? board(mx.htmls, mx.blocks, 'boss', bqs) : '<div class="empty">nenhum boss. Dê um nome à meta grande e quebre em subtarefas.</div>'}
     ${hidden > 0 ? `<button class="more" data-act="toggle-stalled">⬛ ${hidden} parado(s) · mostrar</button>` : ''}
     ${cemiterio()}</div>`;
@@ -195,7 +196,7 @@ function group(g, ui, win = null) {
   const key = win ? 'w:' + win.id : g, urg = S.quests.tasks.filter((t) => t.block && R.isOpen(t) && t.st !== 'wait' && t.color === 'red' && R.catOf(S, t) === key).length;
   const mx = mixCads(cads, active, solto, solto.map((b) => blockCard(b, ui)), (b) => blockCard(b, ui), qs);
   return `<div class="group" data-group="${g}" data-win="${key}">
-    <div class="todas-top"><button class="cad-novo" data-act="cad-new" data-win="${key}" title="Nova caderneta: junta os blocos de um tema e recolhe como um banner"><span class="cad-elastico" aria-hidden="true"></span>📒 + CADERNETA</button><form class="addline todas-add" data-form="win-add" data-win="${key}" autocomplete="off"><input class="inp" name="text" placeholder="+ escrever" aria-label="Nova tarefa ou bloco nesta janela"></form><button class="btn sm" data-act="organizar" title="Dar prazo pro que está sem">🗂 ORGANIZAR</button><button class="btn sm ${urg ? 'urg-n' : ''}" data-act="urg-open" title="As PRA HOJE (vencem hoje ou já passaram)">🔥 ${urg}</button><!--qtools-->${qs ? '' : muralArrumar(mx.blocks)}</div>
+    <div class="todas-top"><button class="cad-novo" data-act="cad-new" data-win="${key}" title="Nova caderneta: junta os blocos de um tema e recolhe como um banner"><span class="cad-elastico" aria-hidden="true"></span>📒 + CADERNETA</button><form class="addline todas-add" data-form="win-add" data-win="${key}" autocomplete="off"><input class="inp" name="text" placeholder="+ escrever" aria-label="Nova tarefa ou bloco nesta janela"></form><button class="btn sm" data-act="organizar" data-win="${key}" title="Dar prazo pro que está sem, só nesta janela">🗂 ORGANIZAR</button><button class="btn sm ${urg ? 'urg-n' : ''}" data-act="urg-open" data-win="${key}" title="As PRA HOJE desta janela (vencem hoje ou já passaram)">🔥 ${urg}</button><!--qtools-->${qs ? '' : muralArrumar(mx.blocks)}</div>
     ${mx.blocks.length ? board(mx.htmls, mx.blocks, key, qs) : '<div class="empty">nenhum bloco.</div>'}
     ${blocks.length > active.length ? `<button class="more" data-act="toggle-stalled">⬛ ${blocks.length - active.length} parado(s) · mostrar</button>` : ''}</div>`;
 }
@@ -251,7 +252,7 @@ export function sidePanel(ui) {
 const RITK = 'w:' + R.RIT_WIN;
 // v12.6 (pedido do dono: "só de ver a cor eu já sei onde estou"): toda janela tem uma cor própria, bem desbotada, na aba e no fundo da página.
 // A escolhida no ✎ vale; sem escolha, a de fábrica (as das abas) ou uma da roda pelas janelas criadas; 'none' = sem cor.
-const WT_FAB = { bd: '#3f9e94', tr: '#c07a3e', cap: '#a8577f', gs: '#7f9a4a', boss: '#c0504a', [RITK]: '#8d7fae' };
+const WT_FAB = { bd: '#3f9e94', tr: '#c07a3e', cap: '#a8577f', gs: '#7f9a4a', boss: '#c0504a', [RITK]: '#8d7fae', hab: '#5f9a72' };
 const WT_RODA = ['#4a6e8f', '#c4687e', '#8a6abf', '#c9a23c', '#5f9a72', '#8a6a4a', '#3f8fae'];
 export function winTint(k) {
   const v = S.core.winCor?.[k] ?? S.core.winCor?.['g:' + k];
@@ -262,7 +263,9 @@ export function winTint(k) {
   const i = R.windows(S).filter((w) => !w.rit).findIndex((w) => 'w:' + w.id === k);
   return i < 0 ? '' : WT_RODA[i % WT_RODA.length];
 }
-const qtAll = () => { const rw = R.ritWin(S); return [['boss', R.TAB_NAMES.boss], ...(rw ? [[RITK, rw.name]] : []), ...R.liveGroups(S).map((g) => [g, R.GROUPS[g].short]), ...R.windows(S).filter((w) => w.id !== R.RIT_WIN).map((w) => ['w:' + w.id, w.name])]; }; // v12: RITUAIS logo depois dos BOSSES
+// v12.9 (pedido do dono): 3 janelas FIXAS do app (BOSSES, RITUAIS, HÁBITOS) na fileira de cima; as do dono (GERAL, ARQUITETURA…) embaixo
+const FIXAS = () => { const rw = R.ritWin(S); return [['boss', R.TAB_NAMES.boss], ...(rw ? [[RITK, rw.name]] : []), ['hab', 'HÁBITOS']]; };
+const qtAll = () => [...R.liveGroups(S).map((g) => [g, R.GROUPS[g].short]), ...R.windows(S).filter((w) => w.id !== R.RIT_WIN).map((w) => ['w:' + w.id, w.name])];
 /** v12 🪞 ESPELHOS (pedido do dono: "o vai e volta continua onde está e ganha um espelho dele na RITUAIS, com um título dizendo de onde vem"):
  *  os 🔁 que moram fora da janela RITUAIS aparecem aqui, agrupados pelo bloco de origem. Tocar no título vai até o lugar de verdade. */
 function espelhos(ui) {
@@ -283,7 +286,9 @@ function espelhos(ui) {
 /** v12.5 📋 POR PRAZO (pedido do dono: "não consigo achar nada"): todas as tarefas abertas da janela numa lista só, pelo prazo
  *  (ATRASADAS, HOJE, AMANHÃ, ESSA SEMANA, MAIS PRA FRENTE, SEM DATA, AGUARDANDO, PLANOS), cada uma dizendo onde mora (📒 caderneta › ◆ bloco › mãe) */
 const QV = 'gamify-ui:qvista';
-const qVista = () => { try { return localStorage.getItem(QV) === 'lista'; } catch { return false; } };
+/** v12.9 (pedido do dono): 📋 LISTA ou ▦ BLOCOS em TODA janela (era só nos RITUAIS), cada janela lembra a sua */
+const vistaOf = (tab) => { let v = ''; try { v = localStorage.getItem(QV + ':' + tab) || (tab === RITK ? localStorage.getItem('gamify-ui:rit-vista') : localStorage.getItem(QV) === 'lista' ? 'lista' : '') || ''; } catch { /* */ } return v || (tab === RITK ? 'lista' : 'blocos'); };
+const vistaTog = (tab, v) => `<div class="row qv-tog">${[['lista', '📋 LISTA'], ['blocos', '▦ BLOCOS']].map(([k, n]) => `<button class="btn sm ${v === k ? 'pri' : 'ghost'}" data-act="qvista" data-tab="${tab}" data-v="${k}">${n}</button>`).join('')}<small class="meta">${tab === RITK ? (v === 'lista' ? 'os rituais e, embaixo, as tarefas vai e volta dos blocos' : 'os blocos daqui e os 🪞 espelhos') : v === 'lista' ? 'todas as tarefas daqui, pelo prazo, dizendo de onde cada uma vem' : 'os blocos e as cadernetas'}</small></div>`;
 const limpa = (x) => String(x || '').replace(/^(↳|>|⚔)\s*/, '').replace(/\s*\(\d+\s*XP\)/i, '').trim();
 function prazoLista(key, g, ui) {
   const td = today(), in7 = addDays(td, 7), cads = S.quests.cadernetas || [];
@@ -300,18 +305,15 @@ function prazoLista(key, g, ui) {
 }
 /** v12.3 (pedido do dono: "não tô gostando de como está RECORRENTES e RITUAIS"): a janela RITUAIS abre numa LISTA ÚNICA
  *  (todos os 🔁, daqui e de outros blocos, pelo próximo dia). ▦ BLOCOS mostra o jeito de antes (blocos + espelhos). */
-function ritVista(ui, win) {
-  let v = 'lista'; try { v = localStorage.getItem('gamify-ui:rit-vista') || 'lista'; } catch { /* */ }
-  const tog = `<div class="row rit-vista">${[['lista', '📋 LISTA'], ['blocos', '▦ BLOCOS']].map(([k, n]) => `<button class="btn sm ${v === k ? 'pri' : 'ghost'}" data-act="rit-vista" data-v="${k}">${n}</button>`).join('')}<small class="meta">${v === 'lista' ? 'os rituais e, embaixo, as tarefas vai e volta dos blocos' : 'os blocos daqui e os 🪞 espelhos'}</small></div>`;
-  if (v === 'blocos') return tog + group(win.base, ui, win).replace('class="group ', 'class="group wide ') + espelhos(ui);
-  return `${tog}<div class="rit-lista-g">${ritLista({ add: `<div class="todas-top"><form class="addline todas-add" data-form="win-add" data-win="w:${win.id}" autocomplete="off"><input class="inp" name="text" placeholder="+ novo ritual" aria-label="Novo ritual"></form></div>` })}</div>`;
+function ritVista(ui, win, v) {
+  if (v === 'blocos') return group(win.base, ui, win).replace('class="group ', 'class="group wide ') + espelhos(ui);
+  return `<div class="rit-lista-g">${ritLista({ add: `<div class="todas-top"><form class="addline todas-add" data-form="win-add" data-win="w:${win.id}" autocomplete="off"><input class="inp" name="text" placeholder="+ novo ritual" aria-label="Novo ritual"></form></div>` })}${melhoresDatasRit()}</div>`;
 }
 /** a ordem das janelas é sua: arraste um nome de janela sobre outro (PC). LISTAS fica sempre na frente: é dela que tudo deriva. */
 function qtabs() {
   let saved = [];
   try { saved = JSON.parse(localStorage.getItem('gamify-ui:qtabs')) || []; } catch { /* */ }
   const all = qtAll(), ids = all.map((x) => x[0]), order = [...saved.filter((i) => ids.includes(i)), ...ids.filter((i) => !saved.includes(i))];
-  if (!saved.includes(RITK) && order.includes(RITK)) { order.splice(order.indexOf(RITK), 1); order.splice(order.indexOf('boss') + 1, 0, RITK); } // v12: RITUAIS nasce do lado dos BOSSES
   return order.map((id) => all.find((x) => x[0] === id)).filter(Boolean); // v9.5: a TODAS saiu (só as janelas)
 }
 // ───────────── v5.14: relógio do corpo e toque de recolher (neurociência) ─────────────
@@ -330,7 +332,7 @@ function closingView() {
     <div class="closing-grid">
       <div><h3>✓ Hoje você fez ${done.length} · +${fmtN(xp)} XP</h3><ul class="tasks">${done.slice(0, 8).map((t) => `<li class="task done"><span></span><div class="txt">${esc(t.text.replace(/\s*\(\d+\s*XP\)/i, ''))}</div></li>`).join('') || '<div class="empty">nada concluído hoje. Amanhã é outro jogo.</div>'}</ul></div>
       <div><h3>☀ Amanhã · ${tom.length}</h3><ul class="tasks">${tom.slice(0, 6).map((t) => `<li class="task"><span></span><div class="txt">${esc(t.text.replace(/\s*\(\d+\s*XP\)/i, ''))}</div></li>`).join('') || '<div class="empty">nada marcado pra amanhã.</div>'}</ul>
-        ${habits ? `<p class="meta">✓ ${habits} hábito(s) de hoje sem marcar · <a href="#survival">marcar agora</a></p>` : '<p class="meta">✓ hábitos de hoje marcados.</p>'}</div>
+        ${habits ? `<p class="meta">✓ ${habits} hábito(s) de hoje sem marcar · <a href="#quests" data-act="qtab" data-tab="hab">marcar agora</a></p>` : '<p class="meta">✓ hábitos de hoje marcados.</p>'}</div>
     </div>
     <p class="meta">😴 Deitar às ${c.bed} e acordar às ${c.wake} = ${String(c.sleepH).replace('.', ',')} h de sono. ${c.sleepH < 7 ? '<b class="bad">Menos de 7 h: ajuste em PERKS.</b>' : 'Dentro dos 7 a 9 h.'}</p>
     <div class="row"><button class="btn sm pri" data-act="plan-tomorrow">🌙 PLANEJAR AMANHÃ</button><button class="btn sm ghost" data-act="curfew-skip">VER AS LISTAS MESMO ASSIM (15 MIN)</button></div></div>`;
@@ -338,29 +340,28 @@ function closingView() {
 
 export function viewQuests(ui) {
   if (inCurfew()) return `<div class="quests"><div class="board">${closingView()}</div>${sidePanel(ui)}</div>`;
-  const QTABS = qtabs();
-  const tab = QTABS.some(([k]) => k === ui.qtab) ? ui.qtab : (QTABS.find(([k]) => k !== 'boss' && k !== RITK) || ['boss'])[0]; // v9.5: sem a TODAS, a janela padrão é a GERAL
+  const MINHAS = qtabs(), FIX = FIXAS(), QTABS = [...FIX, ...MINHAS];
+  const tab = QTABS.some(([k]) => k === ui.qtab) ? ui.qtab : (MINHAS[0] || FIX[0])[0]; // v9.5: sem a TODAS, a janela padrão é a GERAL
   const win = tab.startsWith('w:') ? R.windows(S).find((w) => 'w:' + w.id === tab) : null;
-  const n = { listas: S.quests.tasks.filter((t) => !t.block && R.isOpen(t)).length, boss: S.quests.bosses.filter((b) => b.st !== 'done').length };
+  const n = { listas: S.quests.tasks.filter((t) => !t.block && R.isOpen(t)).length, boss: S.quests.bosses.filter((b) => b.st !== 'done').length, hab: habFaltam() };
   for (const [k] of QTABS) if (!(k in n)) n[k] = R.tabBlocks(S, k).filter((b) => b.st !== 'done').length;
   // RECOLHER TUDO: vale para o que está na janela aberta (listas, blocos ou bosses)
   const ckeys = tab === 'boss' ? S.quests.bosses.map((b) => 'b:' + (b.block || b.id))
     : R.tabBlocks(S, tab).filter(stalledOff(ui)).map((b) => 'b:' + b.id);
-  // v6.4: também recolhe MISSÕES DA SEMANA e BOSS DO CAPÍTULO (cartões do topo)
-  ckeys.push(new Date().getDay() === 0 ? 'c:quests:missoes-da-proxima-semana' : 'c:quests:missoes-da-semana'); ckeys.push(new Date().getDay() === 0 ? 'c:quests:boss-da-proxima-semana' : 'c:quests:boss-da-semana'); // v10.14: o BOSS DO CAPÍTULO saiu (pedido do dono)
   const qs = qsortOf(ui, tab);
   const allCol = ckeys.length > 0 && ckeys.every(isCollapsed); // v6.1: o botão voltou (pedido do dono); tocar de novo na janela aberta continua sendo o memento mori
   const sem = soltas().length; // v9.5: tarefas sem casa (eram da TODAS): o app pergunta pra onde vão
   const mudanca = sem ? `<div class="banner info mud-b">📦 <b>${sem} tarefa${sem === 1 ? '' : 's'} sem casa</b> (eram da janela TODAS, que saiu). <button class="btn sm pri" data-act="mudanca">ESCOLHER PRA ONDE VÃO</button></div>` : '';
-  const lista = qVista() && win?.id !== R.RIT_WIN;
-  const body = lista ? prazoLista(tab === 'boss' ? 'boss' : win ? 'w:' + win.id : tab, win ? win.base : tab, ui)
+  const vista = tab === 'hab' ? '' : vistaOf(tab), lista = vista === 'lista' && win?.id !== R.RIT_WIN;
+  const body = tab === 'hab' ? habitosJanela(ui)
+    : (vista ? vistaTog(tab, vista) : '') + (lista ? prazoLista(tab === 'boss' ? 'boss' : win ? 'w:' + win.id : tab, win ? win.base : tab, ui)
     : tab === 'boss' ? bossPanel(ui)
-    : win?.id === R.RIT_WIN ? ritVista(ui, win)
-    : group(win ? win.base : tab, ui, win).replace('class="group ', 'class="group wide ');
+    : win?.id === R.RIT_WIN ? ritVista(ui, win, vista)
+    : group(win ? win.base : tab, ui, win).replace('class="group ', 'class="group wide '));
   const wfill = winTint(tab); // v12.1: cor escolhida no ✎ · v12.6: ou a de fábrica
   // v12.1 (pedido do dono): RECOLHER e ≡ (ordenar por urgência) moram ao lado do ORGANIZAR e da linha de escrever
   // v12.4 (pedido do dono): volta o RECOLHER e o ≡ à vista, como na v12.1
-  const qtools = `${win?.id === R.RIT_WIN ? '' : `<button class="btn sm ${lista ? 'pri' : 'ghost'} qvista" data-act="qvista" title="${lista ? 'Voltar pros blocos' : 'Todas as tarefas desta janela numa lista só, pelo prazo, dizendo de onde cada uma vem'}">${lista ? '▦ BLOCOS' : '📋 POR PRAZO'}</button>`}<button class="btn sm ghost qcol" data-act="collapse-all" title="Recolhe ou abre tudo desta janela de uma vez">${allCol ? '▾ ABRIR' : '▸ RECOLHER'}</button>
+  const qtools = `<button class="btn sm ghost qcol" data-act="collapse-all" title="Recolhe ou abre tudo desta janela de uma vez">${allCol ? '▾ ABRIR' : '▸ RECOLHER'}</button>
         <details class="qmenu"><summary class="btn sm ghost qham" title="Ordenar e o que aparece">≡${qs ? `<small class="qh-m">${qs === 'urg' ? 'URGÊNCIA' : 'DATA'}</small>` : ''}${ui.showDone || ui.showStalled ? '<small class="qh-m">👁</small>' : ''}</summary><div class="qpop">
             <small class="qpop-h">ORDENAR OS BLOCOS</small>
             <button class="btn sm ${qs === 'urg' ? 'pri' : 'ghost'}" data-act="qsort" data-v="urg" title="Atrasado, PRA HOJE, ESQUENTANDO… primeiro. Toque de novo pra voltar à sua ordem">${qs === 'urg' ? '☑' : '☐'} POR URGÊNCIA</button>
@@ -368,11 +369,12 @@ export function viewQuests(ui) {
             <button class="btn sm ${ui.showDone ? 'pri' : 'ghost'}" data-act="toggle-done">${ui.showDone ? '☑' : '☐'} FEITAS</button>
             <button class="btn sm ${ui.showStalled ? 'pri' : 'ghost'}" data-act="toggle-stalled" title="⬛ parados: blocos e tarefas com a cor PARADO">${ui.showStalled ? '☑' : '☐'} PARADOS</button></div></details>`;
   // v12.2 (pedido do dono): a cor da janela vai na ABA e no FUNDO DA PÁGINA (bem desbotada, tudo a mesma folha), não nos blocos
-  return `<div class="quests ${wfill ? 'has-wfill' : ''}" ${wfill ? `style="--wfill:${wfill}"` : ''}><div class="board">
-      ${topStrip()}
-      <div class="band qbar"><div class="seg">${QTABS.map(([k, t]) => `<button class="${tab === k ? 'on' : ''} ${k === 'listas' ? 'mae' : 'filha'} ${k === RITK ? 'ritab' : ''} ${R.tabReviewed(S, k) ? 'allrev' : ''}" data-act="qtab" data-tab="${k}" ${winTint(k) ? `style="--wfill:${winTint(k)}"` : ''} ${k === 'listas' ? 'title="Janela mãe: tudo passa por aqui"' : 'draggable="true" title="arraste pra mudar a ordem"'}>${k === 'listas' ? '◆ ' : ''}${esc(t)}${n[k] != null ? ` · <b class="num">${n[k]}</b>` : ''}</button>`).join('')}<button class="qadd" data-act="win-new" title="Criar uma janela nova">＋</button></div>
-        <div class="qtools"><button class="btn sm ghost" data-act="win-edit" data-id="${tab === 'boss' ? 'boss' : win ? win.id : 'g:' + tab}" title="${tab === 'boss' ? 'Cor da janela BOSSES' : `Renomear, mudar a cor ou apagar esta janela (${esc(win ? win.name : R.GROUPS[tab]?.short || '')})`}">✎</button></div></div>
-      ${ui.mm ? mementoCard(ui) : `${chapterDue()}${mudanca}${body.replace('<!--qtools-->', qtools)}`}
+  const aba = (k, t, fixa) => `<button class="${tab === k ? 'on' : ''} filha ${k === RITK ? 'ritab' : ''} ${k === 'hab' ? 'habtab' : ''} ${R.tabReviewed(S, k) ? 'allrev' : ''}" data-act="qtab" data-tab="${k}" ${winTint(k) ? `style="--wfill:${winTint(k)}"` : ''} ${fixa ? 'title="Janela fixa do app"' : 'draggable="true" title="arraste pra mudar a ordem"'}>${esc(t)}${n[k] != null ? ` · <b class="num">${n[k]}</b>` : ''}</button>`;
+  // v12.9 (pedido do dono): a cor da janela fica SÓ no quadro da janela aberta (com borda e margem), não na tela inteira
+  return `<div class="quests"><div class="board">
+      <div class="band qbar"><div class="seg fixas">${FIX.map(([k, t]) => aba(k, t, true)).join('')}</div><div class="seg">${MINHAS.map(([k, t]) => aba(k, t)).join('')}<button class="qadd" data-act="win-new" title="Criar uma janela nova">＋</button></div>
+        <div class="qtools"><button class="btn sm ghost" data-act="win-edit" data-id="${tab === 'boss' ? 'boss' : tab === 'hab' ? 'hab' : win ? win.id : 'g:' + tab}" title="${tab === 'boss' ? 'Cor da janela BOSSES' : tab === 'hab' ? 'Cor da janela e os hábitos' : `Renomear, mudar a cor ou apagar esta janela (${esc(win ? win.name : R.GROUPS[tab]?.short || '')})`}">✎</button></div></div>
+      ${ui.mm ? mementoCard(ui) : `${chapterDue()}${mudanca}<div class="qjan ${wfill ? 'has-wfill' : ''}" ${wfill ? `style="--wfill:${wfill}"` : ''}>${body.replace('<!--qtools-->', qtools)}</div>`}
     </div>${sidePanel(ui)}</div>`;
 }
 
@@ -395,24 +397,6 @@ function mementoCard(ui) {
       <p class="mm-k">${c.key === 'sono' ? 'Hora de dormir.' : `Já se foi ${Math.round(pct * 100)}% do seu dia acordado. Faltam <b>${h(Math.max(0, awake - gone))}</b> pra dormir.`}</p>
       <p class="mm-l">${MM_LINES[now.getDate() % MM_LINES.length]}</p><p class="meta">toque pra voltar</p></div></div></div>`;
 }
-/** v10.14 BOSS DA SEMANA (pedido do dono: "igual às missões da semana, marco só UM"): no lugar do BOSS DO CAPÍTULO */
-function wbCard(wb, sunday) {
-  const b = wb.b, nm = sunday ? 'próxima semana' : 'semana';
-  return `<div class="card pnote boss-r wboss ${wb.won ? 'won' : ''}" data-nocol><header><h2>👹 Boss da ${nm}</h2><span class="meta" title="as tarefas dele valem x${String(R.WBOSS_MULT).replace('.', ',')} · fechar o bloco até domingo = +${R.WBOSS_XP} XP e +1 🎟">${b ? `${wb.done}/${wb.items} ` : ''}<button class="btn sm" data-act="wboss-pick">${b ? 'TROCAR' : 'ESCOLHER'}</button></span></header>
-    ${b ? `<button type="button" class="wb-name" data-act="jump-block" data-id="${b.id}" title="Ir até o bloco">${wb.won ? '🏆 ' : '◆ '}${esc(R.blockName(b))}</button>${segBar(wb.won ? 0 : 1 - wb.pct, 'hp')}
-      <p class="meta" style="margin:6px 0 0">${wb.won ? `DERROTADO! +${R.WBOSS_XP} XP e +1 🎟` : `tarefas dele x${String(R.WBOSS_MULT).replace('.', ',')} · fechar o bloco até domingo = +${R.WBOSS_XP} XP e +1 🎟`}</p>`
-    : `<div class="empty">Escolha UM bloco pra derrotar nesta ${nm}. As tarefas dele valem mais.</div>`}</div>`;
-}
-function topStrip() {
-  const sunday = new Date().getDay() === 0, wm = R.weeklyMissions(S, sunday ? addDays(today(), 1) : today()), wb = R.weekBoss(S, sunday ? addDays(today(), 1) : today());
-  return `<div class="topstrip">
-    <div class="card pnote pn-wk" data-nocol><header><h2>📌 Missões da ${sunday ? 'próxima semana' : 'semana'}</h2><span class="meta" title="cada uma vale x1,5 · as 3 feitas = +100 XP e +1 🎟">${wm.done}/3 <button class="btn sm" data-act="weekly-pick">ESCOLHER</button></span></header>
-      ${wm.tasks.length ? `<ul class="tasks">${wm.tasks.map((t) => taskRow(t, { go: true, sub: t.block ? R.findBlock(S, t.block)?.title : R.areaName(t.area) })).join('')}</ul>` : '<div class="empty">Escolha as 3 pedras grandes da semana. O resto é backlog, sem culpa.</div>'}</div>
-    ${wbCard(wb, sunday)}
-  </div>`;
-}
-
-/** trocar de janela (tocar de novo = memento mori) e as 3 MISSÕES DA SEMANA */
 function cadNome(name, win, id = '') {
   openModal(`<form data-form="cad-nome" data-id="${id}" data-win="${esc(win)}" autocomplete="off"><h2>📒 ${id ? 'renomear caderneta' : 'nova caderneta'}</h2><p class="meta" style="margin:0 0 8px">Um tema que junta vários blocos (ex.: CLIENTES, OBRA DA CASA, CURSOS). Depois é só arrastar os blocos pela fita até a capa.</p>
     <input class="inp" name="name" value="${esc(name)}" maxlength="40" required autofocus placeholder="nome da caderneta" aria-label="Nome da caderneta">
@@ -438,7 +422,7 @@ export function extendQuests(ACTIONS, FORMS, render) {
   };
   window.__weeklyPick = () => ACTIONS['weekly-pick']();
   Object.assign(ACTIONS, {
-    qtab: (d) => { const ui = window.__ui; if ((document.querySelector('.qbar .seg button.on')?.dataset.tab || ui.qtab || 'listas') === d.tab && !ui.mm) ui.mm = true; else { ui.mm = false; ui.qtab = d.tab; } render(); sfx('tab'); }, // v6: tocar de novo na janela aberta = memento mori
+    qtab: (d) => { const ui = window.__ui; if (location.hash.replace('#', '') !== 'quests') { ui.mm = false; ui.qtab = d.tab; location.hash = '#quests'; return; } if ((document.querySelector('.qbar .seg button.on')?.dataset.tab || ui.qtab || 'listas') === d.tab && !ui.mm) ui.mm = true; else { ui.mm = false; ui.qtab = d.tab; } render(); sfx('tab'); }, // v6: tocar de novo na janela aberta = memento mori
     'mm-off': () => { window.__ui.mm = false; render(); sfx('tab'); },
     // v10.24 📍 FIXAR e 📒 CADERNETAS (pedidos do dono)
     fixar: (d) => { const r = A.toggleFixo(d.id); if (r?.msg) toast(esc(r.msg)); sfx('tab'); },
@@ -448,8 +432,8 @@ export function extendQuests(ACTIONS, FORMS, render) {
       openModal(`<form data-form="cad-bloco" data-id="${c.id}" autocomplete="off"><h2>＋ bloco novo em 📒 ${esc(c.name)}</h2>
         <input class="inp" name="name" maxlength="80" required autofocus placeholder="nome do bloco" aria-label="Nome do bloco">
         <div class="actions"><button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">＋ CRIAR</button></div></form>`); },
-    qvista: () => { try { localStorage.setItem(QV, qVista() ? '' : 'lista'); } catch { /* */ } sfx('tab'); render(); },
-    'rit-vista': (d) => { try { localStorage.setItem('gamify-ui:rit-vista', d.v); } catch { /* */ } render(); },
+    qvista: (d) => { try { localStorage.setItem(QV + ':' + (d.tab || RITK), d.v); } catch { /* */ } sfx('tab'); render(); },
+    'rit-vista': (d) => { try { localStorage.setItem(QV + ':' + RITK, d.v); } catch { /* */ } render(); },
     'conta-mais': (d) => { A.contaAdd(d.id, 1); sfx('coin'); }, 'conta-menos': (d) => A.contaAdd(d.id, -1),
     'cad-up': (d) => trocaVizinho(d.id, -1), 'cad-down': (d) => trocaVizinho(d.id, 1), // v12.2: ordem das cadernetas
     'cad-rename': (d) => { const c = (S.quests.cadernetas || []).find((x) => x.id === d.id); if (c) cadNome(c.name, c.win, c.id); },

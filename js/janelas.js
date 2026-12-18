@@ -271,6 +271,7 @@ export const corJanela = (key) => { const cur = S.core.winCor?.[String(key).repl
   return `<label class="lbl">🎨 Cor da janela <span class="meta">· pinta a aba e o fundo da página, bem desbotada</span></label><div class="row win-cor" style="gap:6px;flex-wrap:wrap">${COR_SUG.map((c) => `<button type="button" class="wc-sw ${cur === c ? 'on' : ''}" data-act="win-cor" data-k="${esc(key)}" data-c="${c}" style="--sw:${c}" aria-label="Cor ${c}"></button>`).join('')}
     <label class="wc-any" title="Qualquer cor"><input type="color" data-win-cor="${esc(key)}" value="${cur || '#8d7fae'}"> 🎨 OUTRA</label><button type="button" class="btn sm ghost" data-act="win-cor" data-k="${esc(key)}" data-c="">SEM COR</button></div>`; };
 export function windowModal(id) {
+  if (id === 'hab') { openModal(`<div class="mform"><h2>✓ HÁBITOS</h2>${corJanela('hab')}<div class="actions"><button type="button" class="btn" data-act="edit-habits">✎ EDITAR HÁBITOS</button><button type="button" class="btn pri" data-close>PRONTO</button></div></div>`); return; } // v12.9: janela fixa HÁBITOS
   if (id === 'boss') { openModal(`<div class="mform"><h2>👹 BOSSES</h2>${corJanela('boss')}<div class="actions"><button type="button" class="btn pri" data-close>PRONTO</button></div></div>`); return; } // v12.1: os BOSSES também ganham cor
   // v10.7 (pedido do dono): as de fábrica (GERAL, TRABALHO, CAPTAÇÕES, GESTÃO) também renomeiam e apagam; BOSSES não
   const g = id?.startsWith('g:') ? id.slice(2) : null;

@@ -206,7 +206,7 @@ export const BANK = {
     ['pensativo', 'O que é medido é melhorado. Foi o Drucker que disse.'], ['orgulhoso', 'Disciplina é a ponte entre metas e conquistas. Jim Rohn tinha razão.'], ['animado', 'Pequenos passos todos os dias. Parece pouco, mas é o que constrói casa.'],
   ],
   descanso: [
-    ['preocupado', '5 dias fortes seguidos! Hoje que tal um dia leve? Marque 🏕 DESCANSO no SURVIVAL: amanhã +20% nos hábitos.'], ['cansado', 'Você tá no limite. Parar um pouco hoje é estratégia, não preguiça.'],
+    ['preocupado', '5 dias fortes seguidos! Hoje que tal um dia leve? Marque 🏕 DESCANSO no ☰ lá em cima: amanhã +20% nos hábitos.'], ['cansado', 'Você tá no limite. Parar um pouco hoje é estratégia, não preguiça.'],
   ],
   envenenado: [
     ['enjoado', 'Tô envenenado… uma missão de REDENÇÃO cura a gente.'], ['enjoado', 'Eu tô verde. Faz uma REDENÇÃO que eu melhoro.'],

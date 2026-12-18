@@ -41,6 +41,6 @@ export function viewAgora() {
     <section class="ag-sec"><h2 class="ag-s">📌 HOJE</h2>${comp.slice(0, MAX).map(row).join('')}${rits.map(ritRow).join('')}${!comp.length && !rits.length ? '<p class="meta">Livre. Se quiser, dá um passinho no plano aí embaixo.</p>' : ''}
       ${mais > 0 ? `<a class="btn sm ghost" href="#agenda">+ ${mais} no MEU DIA</a>` : ''}</section>
     ${pl ? `<section class="ag-sec plano"><h2 class="ag-s">🌱 UM PASSINHO NUM PLANO</h2><button type="button" class="ag-pl" data-act="${pl.k === 'b' ? 'edit-block' : 'edit-task'}" data-id="${pl.x.id}">${pl.k === 'b' ? '◆ ' : ''}${esc(pl.name)}<small>${pl.x.mes ? `plano de ${esc(R.mesNome(pl.x.mes))}` : 'plano pra algum dia'} · sem pressa, sem cobrança</small></button></section>` : ''}
-    <nav class="ag-go"><a class="btn pri" href="#quests">⚔ MISSÕES</a><a class="btn" href="#agenda">🗓 MEU DIA</a><a class="btn ghost" href="#survival">✓ HÁBITOS</a></nav>
+    <nav class="ag-go"><a class="btn pri" href="#quests">⚔ MISSÕES</a><a class="btn" href="#agenda">🗓 MEU DIA</a><a class="btn ghost" href="#quests" data-act="qtab" data-tab="hab">✓ HÁBITOS</a></nav>
     <p class="meta ag-off">Essa tela aparece quando o app abre. Dá pra desligar em REGRAS → ⚙ A ENGRENAGEM.</p></div>`;
 }
