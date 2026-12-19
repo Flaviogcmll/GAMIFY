@@ -441,7 +441,10 @@ export function explodeBlock(id) {
       // a tarefa que vai junto pra dentro continua dona do XP dela (o "(40XP)" no título do bloco faria o bloco pagar uma vez só)
       const title = String(t.text || '').replace(/^\s*(↳|>|⚔)\s*/, '').replace(viva ? /\s*\(\d+\s*XP\)/i : /$^/, '').trim() || 'BLOCO';
       const nb = { id: uid('k'), group: b.group, ...(b.win ? { win: b.win } : {}), ...(b.cad ? { cad: b.cad } : {}), title, color: t.color === 'black' ? 'black' : b.color || 'green', st: t.st === 'wait' ? 'wait' : '', due: t.due || null, created: d,
-        ord: b.ord + ((teto - b.ord) * (i + 1)) / (topo.length + 1), ...(Number.isInteger(b.col) ? { col: (b.col + i) % 2 } : {}) };
+        ord: b.ord + ((teto - b.ord) * (i + 1)) / (topo.length + 1), seq: i + 1, ...(Number.isInteger(b.col) ? { col: b.col } : {}) };
+      // v13.2 (pedido do dono: "quando explodo um bloco não vejo sequência"): os pedaços ficam NA COLUNA dele, um embaixo do outro, numerados.
+      // No mural (PC), entram no lugar dele: o 1º onde ele estava e os outros logo abaixo (o mural empurra pra baixo quem vinha depois).
+      if (b.pos) { const ph = b.pos.h || 200; nb.pos = { x: b.pos.x, y: b.pos.y + i, h: i === topo.length - 1 ? Math.max(1, ph - i) : -23 }; nb.z = b.z || 1; }
       for (const k of ['who', 'waitAt', 'dep', 'prio', 'star', 'home', 'money', 'goal', 'imgs', 'at', 'dias', 'ate']) if (t[k] != null && t[k] !== false) nb[k] = t[k];
       if (t.plano || b.plano) { nb.plano = true; const mes = t.mes || b.mes; if (mes) nb.mes = mes; }
       S.quests.blocks.push(nb); novos.push(nb);

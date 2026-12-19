@@ -12,6 +12,9 @@ const CK = 'gamify-ui:collapsed';
 let collapsed = new Set((() => { try { return JSON.parse(localStorage.getItem(CK)) || []; } catch { return []; } })());
 export const isCollapsed = (k) => collapsed.has(k);
 export function toggleCollapse(k) { collapsed.has(k) ? collapsed.delete(k) : collapsed.add(k); try { localStorage.setItem(CK, JSON.stringify([...collapsed])); } catch { /* */ } }
+/** v13.2: o ⚡ FAZER / 🧭 PLANEJAR guarda e devolve o que estava recolhido em cada momento */
+export const collapsedList = () => [...collapsed];
+export function setCollapsedList(arr) { collapsed = new Set(arr || []); try { localStorage.setItem(CK, JSON.stringify([...collapsed])); } catch { /* */ } }
 
 // ───────────────────────── RECOLHER QUALQUER CARTÃO ─────────────────────────
 const slug = (t) => t.normalize('NFD').replace(/[^A-Za-z ]/g, '').trim().toLowerCase().replace(/\s+/g, '-').slice(0, 30);

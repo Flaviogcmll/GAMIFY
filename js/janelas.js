@@ -1,5 +1,6 @@
 // JANELAS das coisas: tarefa, bloco, boss, ritual, hábitos, distribuir, modelos de passos, baú misterioso e o tour.
 // (saiu do app.js na faxina técnica; os cliques continuam no ACTIONS/FORMS do app.js)
+import { moverBtns } from './mover.js'; // v13.2
 import { moveOptions } from './organiza.js';
 import { isMoney, valorField } from './pagamentos.js';
 import { ateField, diasField, folgaBox } from './campos.js';
@@ -47,7 +48,8 @@ const natuField = (x, kind) => { const pl = !!x.plano; return `<div class="natu"
   <span class="natu-mes"><input class="inp" type="month" name="mes" value="${esc(x.mes || '')}" aria-label="Mês do plano" style="width:auto"><small class="meta">vazio = algum dia</small></span></div>`; };
 document.addEventListener('change', (e) => { const r = e.target.closest?.('[name=natu]'); if (!r) return; const f = r.closest('form'); f?.classList.toggle('is-plano', r.value === 'plano'); f?.querySelectorAll('.natu-o').forEach((l) => l.classList.toggle('on', l.querySelector('input').checked)); });
 const quickDue = (td) => [['HOJE', td], ['AMANHÃ', addDays(td, 1)], ['+7', addDays(td, 7)], ['SEM', '']].map(([n, d]) => `<button type="button" class="pill" data-act="due-quick" data-d="${d}"><span>${n}</span></button>`).join('');
-const mais = (hint, body) => `<details class="mais" ${localStorage.getItem('gamify-ui:mais2') === '1' ? 'open' : ''}><summary>⚙ MAIS OPÇÕES${hint ? ` <span class="meta">${hint}</span>` : ''}</summary>${body}</details>`;
+/* v13.2 (pedido do dono): na janela do BLOCO e do BOSS o ⚙ MAIS OPÇÕES abre sempre recolhido (fechado = true) */
+const mais = (hint, body, fechado) => `<details class="mais" ${!fechado && localStorage.getItem('gamify-ui:mais2') === '1' ? 'open' : ''}><summary>⚙ MAIS OPÇÕES${hint ? ` <span class="meta">${hint}</span>` : ''}</summary>${body}</details>`;
 addEventListener('toggle', (e) => { if (e.target.matches?.('details.mais')) localStorage.setItem('gamify-ui:mais2', e.target.open ? '1' : '0'); }, true);
 /** v10.7 (pedido do dono: "não consigo pôr por que um BLOCO está aguardando; padronizar"): a MESMA caixa de AGUARDANDO na tarefa e no bloco.
  *  x = tarefa ou bloco. Quem segura (pessoa/órgão) e/ou de quem depende (tarefa ou bloco inteiro: libera sozinho quando ele termina). */
@@ -103,7 +105,7 @@ export function editTask(id) {
     <div class="mhead"><span class="mtype">${p.mini ? '⚔ mini-boss' : p.step ? '↳ passo' : 'tarefa'}</span><span class="mwhere">${esc(where)}</span>
       <span class="chip xp" title="${now.parts.length ? esc(now.parts.join(' · ')) : 'XP desta tarefa'}">${t.st === 'done' ? `+${t.xp}` : now.xp} XP</span></div>
     <textarea class="inp mtitle" id="t-text" name="text" rows="2" aria-label="Texto" autofocus>${esc(t.text.replace(MARK_RE.star, '').replace(MARK_RE.home, '').replace(MARK_RE.xp, '').replace(/💰/g, '$').replace(/^(⚔|↳|>)\s*/, '').trim())}</textarea>${(t.pragaLog || []).length ? `<p class="meta" title="Motivos que você escreveu ao remarcar um TREM TRAPAIADO">🐛 ${t.pragaLog.map((x) => `${esc(x.d.slice(8))}/${esc(x.d.slice(5, 7))}: ${esc(x.why)}`).join(' · ')}</p>` : ''}
-    ${(() => { const b = [R.isOpen(t) && `<button type="button" class="btn sm pri" data-act="comecar5" data-id="${id}" title="Só começar: 5 minutos e pronto. Aguentou = vitória pequena (+${R.COMECO_XP} XP). Continuar é escolha.">▶ COMEÇAR 5 MIN</button>`, R.isOpen(t) && `<button type="button" class="btn sm" data-act="foco-open" data-id="${id}" title="Esconde o resto do app: só esta tarefa, os passos e o cronômetro">🔥 MODO FOCO</button>`, t.block && !p.step && `<button type="button" class="btn sm" data-act="add-step" data-id="${id}">+ ↳ PASSO</button>`, t.parent && `<button type="button" class="btn sm" data-act="unnest" data-id="${id}" title="Deixa de ser passo e vira uma tarefa normal do bloco (os passos dela vão junto)">↰ VIRAR TAREFA</button>`, R.isOpen(t) && t.due && `<a class="btn sm" href="${esc(gcalLink(t, String(t.text || "").replace(/\s*\(\d+\s*XP\)/i, "").replace(/^\s*(↳|>|⚔)\s*/, "").trim()))}" target="_blank" rel="noopener" title="Abre o Google Agenda com esta tarefa já preenchida (data${t.at || t.box?.at ? ' e hora' : ''}): é só salvar lá">📆 GOOGLE</a>`].filter(Boolean); return b.length ? `<div class="macts">${b.join('')}</div>` : ''; })()}
+    ${(() => { const b = [R.isOpen(t) && `<button type="button" class="btn sm pri" data-act="comecar5" data-id="${id}" title="Só começar: 5 minutos e pronto. Aguentou = vitória pequena (+${R.COMECO_XP} XP). Continuar é escolha.">▶ COMEÇAR 5 MIN</button>`, R.isOpen(t) && `<button type="button" class="btn sm" data-act="foco-open" data-id="${id}" title="Esconde o resto do app: só esta tarefa, os passos e o cronômetro">🔥 MODO FOCO</button>`, t.block && !p.step && `<button type="button" class="btn sm" data-act="add-step" data-id="${id}">+ ↳ PASSO</button>`, t.parent && `<button type="button" class="btn sm" data-act="unnest" data-id="${id}" title="Deixa de ser passo e vira uma tarefa normal do bloco (os passos dela vão junto)">↰ VIRAR TAREFA</button>`, moverBtns(t), R.isOpen(t) && t.due && `<a class="btn sm" href="${esc(gcalLink(t, String(t.text || "").replace(/\s*\(\d+\s*XP\)/i, "").replace(/^\s*(↳|>|⚔)\s*/, "").trim()))}" target="_blank" rel="noopener" title="Abre o Google Agenda com esta tarefa já preenchida (data${t.at || t.box?.at ? ' e hora' : ''}): é só salvar lá">📆 GOOGLE</a>`].filter(Boolean); return b.length ? `<div class="macts">${b.join('')}</div>` : ''; })()}
     <div class="ficha">
     ${R.isOpen(t) ? natuField(t, 't') : ''}
     <label class="lbl" for="t-due">📅 Prazo</label><div class="row qd-row">${quickDue(td)}<input class="inp" type="date" id="t-due" name="due" value="${t.due || ''}" style="width:auto">
@@ -165,10 +167,11 @@ export function editBlock(id) {
   <label class="lbl">XP <span class="meta">· quanto vale FECHAR o bloco (AUTO = pelo tipo da janela)</span></label><div class="pills xpset">${[['', 'AUTO'], [50, '50'], [100, '100'], [200, '200'], [300, '300'], [500, '500']].map(([v, n]) => `<button type="button" class="pill ${String(xpFix) === String(v) ? 'on' : ''}" data-act="xp-preset" data-v="${v}"><span>${n}</span></button>`).join('')}<input class="inp" type="number" min="1" name="xp" value="${xpFix}" placeholder="outro" aria-label="XP fixo" style="width:76px"></div>
     <label class="lbl" for="b-group">📦 Mudar de lugar <span class="meta">· a janela onde o bloco mora (BOSSES = vira boss)</span></label><select class="inp" id="b-group" name="group">${Object.entries(R.GROUPS).map(([g, i]) => `<option value="${g}" ${b.group === g && !R.winOf(S, b) ? 'selected' : ''}>${i.name}</option>`).join('')}${R.windows(S).map((w) => `<option value="win:${w.id}" ${b.win === w.id ? 'selected' : ''}>▣ ${esc(w.name)}</option>`).join('')}</select>
     ${imgSection(b)}
-    ${b.st !== 'done' ? mergeBox(id) : ''}`)}
+    ${b.st !== 'done' ? mergeBox(id) : ''}`, true)}
     <div class="actions"><div class="left"><button type="button" class="btn sm goto" data-act="jump-block" data-id="${id}" title="Fecha a janela, vai até ele nas MISSÕES e faz piscar">📍 IR ATÉ</button><button type="button" class="btn sm danger" data-act="del-block" data-id="${id}">APAGAR</button></div>
       <button type="button" class="btn" data-close>FECHAR</button><button class="btn pri">SALVAR</button></div></form>`, { wide: true });
   fillImgs(); // v10.14 (pedido do dono): imagens também nos blocos
+  vportMount(document.querySelector('.overlay .modal form[data-form="block"]')?.closest('.modal'), id, '', '◆ O BLOCO, DE VERDADE'); // v13.2: aberto de fora (AGENDA, busca…), mostra o cartão dele em cima
 }
 export function distribute() {
   let scope = 'dated';
@@ -243,8 +246,9 @@ export function editBoss(id) {
     <label class="lbl" for="bo-xp">XP</label><input class="inp" id="bo-xp" name="xp" type="number" min="1" value="${b.xp}" style="width:120px">
     ${blk ? `<label class="lbl" for="bo-group">📦 Janela <span class="meta">· tirar dos BOSSES = vira um bloco comum</span></label><select class="inp" id="bo-group" name="group"><option value="bs" selected>👹 BOSSES</option>${Object.entries(R.GROUPS).filter(([g]) => g !== 'bs').map(([g, i]) => `<option value="${g}">${i.name}</option>`).join('')}${R.windows(S).map((w) => `<option value="win:${w.id}">▣ ${esc(w.name)}</option>`).join('')}</select>` : ''}
     ${R.neuroOn(S, 'why') ? `<label class="lbl" for="bo-why">💡 Por que isso importa pra mim?</label><textarea class="inp" id="bo-why" name="why" rows="2" maxlength="300" placeholder="opcional">${esc(b.why || '')}</textarea>
-    <label class="lbl" for="bo-fear" title="Quando o boss ficar ${R.BOSS_IDLE_DAYS} dias parado, o PRIMO te lembra destas respostas">⚠ O que acontece se eu NÃO fizer?</label><textarea class="inp" id="bo-fear" name="fear" rows="2" maxlength="300" placeholder="opcional">${esc(b.fear || '')}</textarea>` : ''}`)}
+    <label class="lbl" for="bo-fear" title="Quando o boss ficar ${R.BOSS_IDLE_DAYS} dias parado, o PRIMO te lembra destas respostas">⚠ O que acontece se eu NÃO fizer?</label><textarea class="inp" id="bo-fear" name="fear" rows="2" maxlength="300" placeholder="opcional">${esc(b.fear || '')}</textarea>` : ''}`, true)}
     <div class="actions"><div class="left">${b.block ? `<button type="button" class="btn sm goto" data-act="jump-block" data-id="${b.block}" title="Fecha a janela, vai até ele nas MISSÕES e faz piscar">📍 IR ATÉ</button>` : ''}<button type="button" class="btn sm danger" data-act="del-boss" data-id="${id}">APAGAR</button></div><button type="button" class="btn" data-close>FECHAR</button><button class="btn pri">SALVAR</button></div></form>`);
+  if (b.block) vportMount(document.querySelector('.overlay .modal form[data-form="boss"]')?.closest('.modal'), b.block, '', '👹 O BOSS, DE VERDADE'); // v13.2
 }
 export function tour(step = 0) {
   // v10.24 (pedido do dono: "simplificar ao máximo os tutoriais"): 3 cartões de uma linha

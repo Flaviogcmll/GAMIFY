@@ -3,6 +3,7 @@ import { layoutMural } from './mural.js';
 import { extendOrganiza, destBlock } from './organiza.js';
 import { porta, openInbox, inboxBtn } from './porta.js';
 import { natuBtn, natuCycle, natuMsg } from './natu.js'; // v13.1
+import { momentoBtn, momentoTroca, momentoMsg, agendaZoom } from './momento.js'; // v13.2
 import { ideiaBtn, seteCheck, extendIdeias } from './ideias.js'; // v12.2 💡 caixa de entrada · 📅 máximo 7 por dia
 import { extendLobo } from './lobo.js';
 import { extendPagamentos, askCarteira } from './pagamentos.js';
@@ -52,11 +53,11 @@ import { tripBanner, tripCheck, extendTrip } from './trip.js';
 import { extendReview } from './review.js';
 import { extendPlanos, diaCard } from './planos.js';
 import { extendModelos } from './modelos.js';
-import { extendSugere } from './sugere.js';
 import { extendEspera } from './espera.js';
 import { viewAgora } from './views/agora.js';
 import { extendBujo, afterRenderBujo } from './bujo.js';
 import { extendSelecao, selPaint, selRange, selToggle } from './selecao.js';
+import { extendMover } from './mover.js'; // v13.2 Alt + setas
 import { perksGo, applyCursor, CURSOR_KEY } from './telas.js';
 import { extendMapa } from './mapa.js';
 import { ROT, rotParts } from './views/rotina.js';
@@ -145,7 +146,7 @@ function header() {
     <!-- v12.5 (pedido do dono): o NÍVEL saiu do topo (mora na FEIRA); no lugar, a BUSCA grande: achar qualquer tarefa, bloco ou ritual -->
     <button type="button" class="busca-top" data-act="find" title="Buscar e ir direto (Ctrl+K)" aria-label="Buscar"><span class="bt-i">🔍</span><span class="bt-ph">procurar tarefa, bloco, ritual…</span><kbd>Ctrl K</kbd></button>
     <div class="row" style="gap:6px;flex-wrap:nowrap">
-      <div class="wallet">${cmdMenu()}${natuBtn()}${ideiaBtn()}${inboxBtn()}${drivePill()}</div><!-- v12.6 (pedido do dono): XP, FERRO e 🎟 saíram do topo; moram só na FEIRA -->
+      <div class="wallet"><button type="button" class="btn sm colpage" data-act="collapse-page" title="Recolher ou abrir tudo desta página" aria-label="Recolher ou abrir tudo">▸ <span class="m-hide">RECOLHER</span></button>${cmdMenu()}${momentoBtn()}${natuBtn()}${ideiaBtn()}${inboxBtn()}${drivePill()}</div><!-- v12.6 (pedido do dono): XP, FERRO e 🎟 saíram do topo; moram só na FEIRA -->
       <div class="tools">${using.map((p) => `<button class="timer-chip" data-act="goto-bag" title="${esc(p.item)}" data-countdown="${p.endsAt}">${mmss(p.endsAt - Date.now())}</button>`).join('')}
         <button class="btn sm" data-act="undo" data-undo-btn ${A.undoState().undo ? '' : 'disabled'} title="Desfazer (Ctrl+Z)" aria-label="Desfazer">↩</button><button class="btn sm" data-act="redo" data-redo-btn ${A.undoState().redo ? '' : 'disabled'} title="Refazer (Ctrl+Y)" aria-label="Refazer">↪</button>
         <button class="btn sm" data-act="mode" title="Dia/noite (N)">${px(night ? 'moon' : 'sun', 12)}</button>
@@ -212,7 +213,7 @@ function render() {
     autoSnapshot(); // cópia de segurança do dia, antes de o app ajustar qualquer coisa sozinho
     A.startup();
     // v10.24 (pedido do dono): abrir o app SEM # cai na AGENDA, no MEU DIA de hoje (a TELA DO AGORA virou escolha na ENGRENAGEM, desligada de fábrica)
-    if (!location.hash || location.hash === '#') { const ag = S.core.settings?.neuro?.agora === true; history.replaceState(null, '', ag ? '#agora' : '#agenda'); cur = ag ? 'agora' : 'agenda'; if (!ag) { try { localStorage.setItem('gamify-ui:dia-sem', '1'); } catch { /* */ } ui.agDay = 0; } /* v13.1 (pedido do dono): a AGENDA abre na SEMANA */ }
+    if (!location.hash || location.hash === '#') { const ag = S.core.settings?.neuro?.agora === true; history.replaceState(null, '', ag ? '#agora' : '#agenda'); cur = ag ? 'agora' : 'agenda'; if (!ag) { try { localStorage.setItem('gamify-ui:dia-sem', agendaZoom()); } catch { /* */ } ui.agDay = 0; } /* v13.1 (pedido do dono): a AGENDA abre na SEMANA */ }
     { const sf = S._startFb; S._startFb = null; if (sf && (sf.released?.length || sf.voltou?.length || sf.aguardou?.length || sf.voltouCiclo?.length)) setTimeout(() => A.notify?.({ released: sf.released, voltou: sf.voltou, aguardou: sf.aguardou, voltouCiclo: sf.voltouCiclo }), 1800); } // v10.7: liberou/voltou enquanto o app estava fechado
     if (S._ladderUp) toast(`🪜 <b>7 dias seguidos na meta!</b> Ela subiu um degrau: agora é ${R.dailyGoal(S).goal} XP. O difícil está virando fácil.`, 'good');
     if (S._ladderDown) toast(`🪜 Semana mais fraca: a meta desceu um degrau (${R.dailyGoal(S).goal} XP). Sem culpa: ela volta a subir com 7 dias bons.`, 'good');
@@ -262,23 +263,23 @@ function render() {
   try { renderPostit(); } catch (err) { console.error(err); }
   try { pragaGuide(); } catch (err) { console.error(err); }
   document.getElementById('lobo-termo')?.remove(); // v10.1 (pedido do dono): o lobo-termômetro do canto saiu (o lugar é do post-it no celular)
-  try { tabTools(cur); } catch (err) { console.error(err); }
+  try { tabTools(); } catch (err) { console.error(err); }
   tips($main); // v6.1: os afterRender acima ainda acrescentam botões; eles também ganham legenda
   refocus();
   redraft();
   const side = $main.querySelector('.side'); // o painel da direita tem rolagem própria: volta pra onde estava
   if (side && sideY) side.scrollTop = sideY;
 }
-/** v7.1: RECOLHER TUDO discreto nas outras abas (em cima do banner). Vale para todos os cartões recolhíveis da aba. */
-const tabKeys = () => [...new Set([...$main.querySelectorAll('[data-act="collapse"][data-k]')].filter((x) => !x.closest('.modal, .side')).map((x) => x.dataset.k))];
-function tabTools(cur) {
-  if (cur === 'quests') return;
-  const keys = tabKeys();
-  if (keys.length < 2) return;
-  const all = keys.every(isCollapsed);
-  const el = document.createElement('div'); el.className = 'tab-tools';
-  el.innerHTML = `<button class="btn sm ghost" data-act="collapse-tab" title="Recolhe ou abre todos os cartões desta aba">${all ? '▾ ABRIR TUDO' : '▸ RECOLHER TUDO'}</button>`;
-  const at = $main.querySelector('.scene.pstrip'); if (at) at.before(el); else $main.prepend(el);
+/** v13.2 (pedido do dono: "o RECOLHER sai de todos os lugares e fica fixo na barrinha lá em cima"): um botão só no topo,
+ *  à esquerda do ☰, que recolhe ou abre TUDO o que dá pra recolher na página de agora (cartões, banners, blocos, grupos da LISTA…). */
+const tabKeys = () => [...new Set([...$main.querySelectorAll('[data-act="collapse"][data-k]')].filter((x) => !x.closest('.modal, .side, .postit') && x.checkVisibility?.() !== false).map((x) => x.dataset.k))];
+const shutK = (k) => (k.startsWith('cadopen:') ? !isCollapsed(k) : isCollapsed(k)); /* a caderneta guarda o contrário: a chave marca ABERTA */
+function tabTools() {
+  const b = document.querySelector('#top .colpage'); if (!b) return;
+  const keys = tabKeys(), all = keys.length > 0 && keys.every(shutK);
+  b.disabled = !keys.length;
+  b.innerHTML = `${all ? '▾' : '▸'} <span class="m-hide">${all ? 'ABRIR' : 'RECOLHER'}</span>`;
+  b.title = all ? 'Abrir tudo desta página' : 'Recolher tudo desta página';
 }
 /** onde termina o topo (cabeçalho + abas) na tela agora: a barra das janelas do QUESTS e o painel da direita ficam presos logo abaixo.
  *  O topo só acompanha a primeira tela de rolagem; quando ele sai, os dois sobem e aproveitam o espaço. */
@@ -506,7 +507,8 @@ const ACTIONS = {
   'cancel-block': async (d) => { const b = S.quests.blocks.find((x) => x.id === d.id), n = S.quests.tasks.filter((t) => t.block === d.id && R.isOpen(t)).length;
     if (b && await ask('Cancelar o bloco?', `"${R.blockName(b)}" fecha sem XP${n ? ` e as ${n} tarefa(s) abertas dele viram canceladas` : ''}. Vai pro ARQUIVO como cancelado. Dá pra desfazer com ↩.`, '✕ CANCELAR O BLOCO', true, quem('boi-nilton', 4, 'Parar a obra? Fica registrado que foi decisão, não esquecimento.'), 'VOLTAR')) { A.cancelBlock(d.id); sfx('tab'); } },
   'done-all': async (d) => { const b = S.quests.blocks.find((x) => x.id === d.id), n = S.quests.tasks.filter((t) => t.block === d.id && R.isOpen(t)).length;
-    if (b && n && await ask('Concluir tudo?', `Marca as ${n} tarefa(s) abertas de "${b.title}" como feitas (dá pra desfazer com ↩).`, 'CONCLUIR TUDO')) A.doneAll(d.id); },
+    if (b && !n) { A.doneAll(d.id); return; } // v13.2: tudo feito = o ✓ só fecha o bloco
+    if (b && n && await ask('Concluir tudo?', `Marca as ${n} tarefa(s) abertas de "${b.title}" como feitas e fecha o bloco (dá pra desfazer com ↩).`, 'CONCLUIR TUDO')) A.doneAll(d.id); },
   'jump-block': (d) => jumpBlock(d.id),
   'wboss-pick': () => { // v10.14 BOSS DA SEMANA: escolher UM bloco (qualquer janela, BOSSES inclusive)
     const sunday = new Date().getDay() === 0, ws = weekStart(sunday ? addDays(today(), 1) : today()), cur = S.core.wboss?.[ws];
@@ -603,7 +605,7 @@ const ACTIONS = {
   // v5.16 (2E) FOCO AGORA: concluir, pular pra outra sugestão, ir até a tarefa
   'rot-chip-del': (d) => { const l = [...(S.core.routine?.[d.k] || [])]; l.splice(+d.i, 1); A.setRoutineList(d.k, l); sfx('tab'); },
   credits: () => openModal(`<h2>ⓘ créditos</h2><p class="muted">PRIMO, rostos, BRASINHA, cenários e ícone: arte gerada por IA com direção do autor do app.</p>
-    <p class="muted">Porquinho clássico em pixel: "Free Pets Pack" por <a href="https://frakassets.itch.io/free-pets-pack" target="_blank" rel="noopener">Frakassets</a> (CC BY 4.0). Ícones da loja: Kenney (CC0). Fogueira: "Fireplace sound loop" (CC0). Músicas (CC0, OpenGameArt): "Apple Cider" (Zane Little Music), "Chill lofi inspired" (omfgdude, loop de qubodup), "Bossa Town" (KarateStudios) e "Meadow Thoughts" (Écrivain). Mosca: "fly01.wav" (Kneedless, Freesound, CC0). Fontes: Pixelify Sans (The Pixelify Sans Project Authors) e Roboto Mono, licença SIL OFL 1.1.</p>
+    <p class="muted">Porquinho clássico em pixel: "Free Pets Pack" por <a href="https://frakassets.itch.io/free-pets-pack" target="_blank" rel="noopener">Frakassets</a> (CC BY 4.0). Ícones da loja: Kenney (CC0). Fogueira: "Fireplace sound loop" (CC0). Músicas (CC0, OpenGameArt): "Apple Cider" (Zane Little Music), "Chill lofi inspired" (omfgdude, loop de qubodup), "Bossa Town" (KarateStudios) e "Meadow Thoughts" (Écrivain). Mosca: "fly01.wav" (Kneedless, Freesound, CC0). Fontes: Jersey 10 (The Soft Type Project Authors) e Roboto Mono, licença SIL OFL 1.1.</p>
     <div class="actions"><button class="btn" data-close>FECHAR</button></div>`),
   'toggle-done': () => { ui.showDone = !ui.showDone; render(); },
   'toggle-stalled': () => { ui.showStalled = !ui.showStalled; try { localStorage.setItem('gamify-ui:stalled', ui.showStalled ? '1' : '0'); } catch { /* */ } render(); sfx('tab'); },
@@ -611,13 +613,7 @@ const ACTIONS = {
   'preset-apply': async (d) => { if (await ask(`Usar o preset ${d.n}?`, 'Os ajustes de PERKS viram os desse preset (seus horários ficam). O ↩ desfaz.', 'USAR')) { const r = A.applyPreset(d.n); if (r?.error) toast(esc(r.error), 'bad'); else sfx('tab'); } },
   'preset-del': async (d) => { if (await ask(`Apagar o preset ${d.n}?`, 'Os ajustes de agora não mudam.', 'APAGAR', true)) A.deletePreset(d.n); },
   'settings-reset': async () => { if (await ask('Voltar ao padrão?', 'Todos os ajustes de PERKS voltam ao padrão do app. Seus horários (acordar, dormir, comer) ficam. Dica: salve antes um preset com o jeito atual. O ↩ desfaz.', 'VOLTAR AO PADRÃO', true)) { A.resetSettings(); sfx('tab'); } },
-  'collapse-tab': () => { const keys = tabKeys(), close = keys.some((k) => !isCollapsed(k)); for (const k of keys) if (isCollapsed(k) !== close) toggleCollapse(k); render(); sfx('swish'); },
-  'collapse-all': () => {
-    const keys = [...new Set([...$main.querySelectorAll('.board [data-act="collapse"][data-k]')].map((x) => x.dataset.k).filter((k) => /^([bl]:|c:quests:)/.test(k)))]; // v6.4: inclui MISSÕES e BOSS DO CAPÍTULO
-    const close = keys.some((k) => !isCollapsed(k));
-    for (const k of keys) if (isCollapsed(k) !== close) toggleCollapse(k);
-    render(); sfx('swish');
-  },
+  'collapse-page': () => { const keys = tabKeys(), close = keys.some((k) => !shutK(k)); for (const k of keys) if (shutK(k) !== close) toggleCollapse(k); render(); sfx('swish'); },
   'arq-more': () => { ui.arqLimit = (ui.arqLimit || 80) + 100; render(); },
   'arq-st': (d) => { ui.arqF.st = ui.arqF.st === d.v ? '' : d.v; sfx('tab'); render(); },
   'archive-now': async () => {
@@ -662,6 +658,7 @@ const ACTIONS = {
   'find-go': (d) => { closeModal(); if (d.k === 'task') jump(d.id); else if (d.k === 'block') jumpBlock(d.id); else if (d.k === 'rit') jumpRit(d.id); },
   'to-top': () => scrollTo({ top: 0, behavior: 'smooth' }),
   natu: () => { natuCycle(); sfx('tab'); toast(natuMsg()); render(); }, // v13.1 botão do topo: TUDO → 📌 → 🌱
+  momento: () => { momentoTroca(); sfx('swish'); toast(momentoMsg()); render(); }, // v13.2 ⚡ FAZER / 🧭 PLANEJAR
   mute: () => { const m = toggleMute(); toast(m ? '🔇 Som desligado (efeitos, música e a bagunça dos TREM).' : '🔊 Som de volta.', 'gold'); render(); },
   'set-field': (d, e, el) => { const f = el?.closest('form'), i = f?.elements?.[d.name]; if (!i) return; i.value = d.v; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); f.querySelectorAll(`[data-act="set-field"][data-name="${d.name}"]`).forEach((b) => b.classList.toggle('on', b === el)); },
   'gold-edit': (d) => { const p = goldByKey(d.key); if (p) openModal(`<form data-form="gold-edit" data-key="${esc(p.key)}"><h2>💰 ${esc(p.title)}</h2><label class="lbl" for="ge-v">Quanto entrou (sua parte)</label><input class="inp" id="ge-v" name="v" type="number" min="1" value="${p.amount}" autofocus><div class="actions"><button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">GUARDAR</button></div></form>`); },
@@ -915,11 +912,11 @@ extendTrip(ACTIONS);
 extendReview(ACTIONS);
 extendBujo(ACTIONS, FORMS);
 extendSelecao(ACTIONS, FORMS);
+extendMover(ACTIONS);
 extendMapa(ACTIONS, FORMS);
 extendPlanos(ACTIONS, FORMS);
 extendModelos(ACTIONS, FORMS, () => render());
 extendIdeias(ACTIONS, FORMS);
-extendSugere(ACTIONS); // v11 O PRIMO SUGERE (caixinha 📬)
 extendEspera(ACTIONS); // v11.1 ⏳ aguardando há 1 mês
 extendLobo(ACTIONS);
 extendPagamentos(ACTIONS); // v9.9 pagamentos no bloco
@@ -1089,7 +1086,7 @@ setInterval(() => { applyMode(); if (today() !== lastDay) { lastDay = today(); s
 setInterval(() => { try { if (S.quests) checkAvisos(); } catch { /* */ } }, 20000); // v9.2: aviso 10 min antes do que tem horário
 setTimeout(() => { try { if (S.quests) checkAvisos(); } catch { /* */ } }, 4000);
 let lastRoute = route();
-window.addEventListener('hashchange', () => { closeModal(); { const r = route(); if (r === 'agenda' && lastRoute !== 'agenda') { try { localStorage.setItem('gamify-ui:dia-sem', '1'); } catch { /* */ } } lastRoute = r; } /* v13.1: entrar na AGENDA vindo de outra aba = SEMANA */ render(); scrollTo(0, 0); sfx('tab'); });
+window.addEventListener('hashchange', () => { closeModal(); { const r = route(); if (r === 'agenda' && lastRoute !== 'agenda') { try { localStorage.setItem('gamify-ui:dia-sem', agendaZoom()); } catch { /* */ } } lastRoute = r; } /* v13.1: entrar na AGENDA vindo de outra aba = SEMANA */ render(); scrollTo(0, 0); sfx('tab'); });
 let pendingRender = false;
 const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && $main.contains(document.activeElement);
 document.addEventListener('focusout', () => setTimeout(() => { if (pendingRender && !typing()) { pendingRender = false; render(); } }, 0));

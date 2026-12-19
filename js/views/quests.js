@@ -57,6 +57,8 @@ function sortBlocks(list, mode, td = today()) {
 /** blocos em 3 colunas fixas: abrir um bloco só empurra os de baixo dele.
  *  v7.0: o bloco guarda a coluna (b.col, 0 a 2) quando você arrasta ele pra outra; sem isso, fica na coluna i % 3 (como antes) */
 // v9.2 (resposta do dono, 11): 3 colunas sempre; os blocos ficaram maiores na VERTICAL (linhas mais altas e letra um pouco maior, no CSS)
+/** v13.2 (pedido do dono): os blocos que nasceram de um 💥 EXPLODIR ganham número (1, 2, 3…), na ordem em que estavam */
+const seqHtml = (b) => (b.seq ? `<span class="bseq num" title="${b.seq}º pedaço do bloco que explodiu">${b.seq}</span>` : '');
 const NCOL = () => 2; // v10 (pedido do dono): 2 colunas, 3 ficava apertado pra ler
 const colOf = (b, i, n = NCOL(), solto) => (!solto && Number.isInteger(b?.col) && b.col >= 0 ? b.col % n : i % n);
 /** v10.22 (pedido do dono): o post-it se arrasta pela FITA ADESIVA de cima (no lugar do ⠿).
@@ -141,22 +143,23 @@ function blockCard(b, ui, opts = {}) {
   const rev = R.reviewed(b), shut = !opts.open && isCollapsed('b:' + b.id);
   const stIcon = b.st === 'wait' || boss?.st === 'wait' ? `<span class="chip wait" title="aguardando: ${esc(R.waitingOn(S, b).label)}">⏳ ${esc((b.who || (b.dep ? '🔗' : 'aguardando')).slice(0, 14))}</span>` : '';
   const head = boss
-    ? `<h3>👹 ${mkPre(b)}${esc(boss.text.replace(/:\s*[\d.]+\s*XP.*$/i, ''))}${mkPost(b)}</h3>
+    ? `<h3>👹 ${seqHtml(b)}${mkPre(b)}${esc(boss.text.replace(/:\s*[\d.]+\s*XP.*$/i, ''))}${mkPost(b)}</h3>
         <div class="bm">${stIcon}<span class="acc">${fmtN(boss.xp)} XP + 1🎟</span>${hp && hp.total ? `<span>HP ${fmtN(hp.left)}/${fmtN(hp.total)}</span>` : '<span>quebre em subtarefas ↓</span>'}<span>${b.due ? '◆ ' + fmtDM(b.due) : dues[0] ? 'próx. ' + fmtDM(dues[0]) : 'sem prazo'}</span>${bdone ? `<span class="good">RESOLVIDO ${fmtDM(boss.doneAt)}</span>` : paused ? `<span class="info">⏸ volta ${fmtDM(boss.pause)}</span>` : idle >= R.BOSS_IDLE_DAYS && R.neuroOn(S, 'why') ? `<span class="warn">💤 ${idle} dias parado</span>` : ''}${payChip(b)}</div>
         ${!bdone && boss.why && R.neuroOn(S, 'why') ? `<p class="bwhy">💡 ${esc(boss.why)}</p>` : ''}
         ${hp && hp.total && !bdone ? segBar(hp.pct, 'hp') : ''}`
-    : `<h3${b.pronto ? ` title="🏁 PRONTO QUANDO: ${esc(b.pronto)}"` : ''}>${mkPre(b)}${esc(R.blockName(b))}${mkPost(b)}</h3>
+    : `<h3${b.pronto ? ` title="🏁 PRONTO QUANDO: ${esc(b.pronto)}"` : ''}>${seqHtml(b)}${mkPre(b)}${esc(R.blockName(b))}${mkPost(b)}</h3>
         <div class="bm">${b.color === 'black' && b.st !== 'done' ? moscaMortaHtml('Mosca morta: este bloco está PARADO (o PRIMO lembra dele a cada 7 dias)') : ''}${stIcon}<span>${done.length}/${counted.length}</span>${b.st === 'done' ? `<span class="good">FECHADO ${fmtDM(b.doneAt)} · +${b.xp}</span>` : `${b.plano ? ((f) => `<span class="plano-chip" data-broto="${f.k}" title="${f.icon} PLANO (${f.name}: ${f.dica}). Meta futura, sem cobrança (o mês aparece no ANO da AGENDA)">${f.icon} ${esc(R.mesNome(b.mes) || 'ALGUM DIA')}</span>`)(R.planoFase(S, b)) : ''}<span>${b.due ? '◆ ' + fmtDM(b.due) : dues[0] ? 'próx. ' + fmtDM(dues[0]) : b.plano ? '' : 'sem prazo'}</span><span class="acc">${fmtN(xpLeft)} XP</span>${payChip(b)}${b.premio ? `<span class="chip premio" title="🎁 Recompensa ao fechar o bloco todo: ${esc(b.premio)}" data-full="🎁 ${esc(b.premio)}">🎁</span>` : ''}`}</div>
         ${segBar(counted.length ? done.length / counted.length : 0, 'good sm')}`;
   // v10.7 (pedido do dono: "como no post-it, digitar no bloco FECHADO"): o bloco recolhido ganha a linha de escrever embaixo da barra
   const addLine = (cls) => `<form class="addline ${cls}" data-form="add-task" data-block="${b.id}" autocomplete="off"><input class="inp" name="text" placeholder="${shut ? '+ anotar aqui (Enter)' : '+ subtarefa'}" aria-label="Adicionar subtarefa"></form>`;
-  return `<article class="block ${closed ? 'closed' : ''} ${boss ? 'boss-b' : ''} ${paused ? 'paused' : ''} ${shut ? 'collapsed' : ''} ${rev ? 'reviewed' : ''}" data-color="${b.st === 'wait' ? 'purple' : b.color === 'black' ? 'black' : b.plano ? 'plano' : b.color || 'none'}" data-drop-block="${b.id}">
+  const pronto = R.prontoFechar(S, b); // v13.2: o bloco não fecha sozinho; tudo feito = o ✓ pisca
+  return `<article class="block ${closed ? 'closed' : ''} ${pronto ? 'pronto-fechar' : ''} ${boss ? 'boss-b' : ''} ${paused ? 'paused' : ''} ${shut ? 'collapsed' : ''} ${rev ? 'reviewed' : ''}" data-color="${b.st === 'wait' ? 'purple' : b.color === 'black' ? 'black' : b.plano ? 'plano' : b.color || 'none'}" data-drop-block="${b.id}">
     <div class="bh"><div class="stripe"></div>
       <button class="icon-btn bchev" data-act="collapse" data-k="b:${b.id}" aria-label="Recolher bloco"><span class="chev">${shut ? '▸' : '▾'}</span></button><div class="bt" data-act="${boss ? 'edit-boss' : 'edit-block'}" data-id="${boss ? boss.id : b.id}">${head}</div>
-      ${b.conta && !closed ? contaCtl(b) : ''}<div class="bbtns">${boss ? `<button class="icon-btn" data-act="boss-toggle" data-id="${boss.id}" aria-label="${bdone ? 'Reabrir' : 'Resolver'} boss" title="${bdone ? 'Reabrir' : 'Resolver na hora'}">${bdone ? '↺' : '⚔'}</button>` : ''}${!closed && open.length ? `<button class="icon-btn done-all" data-act="done-all" data-id="${b.id}" title="Concluir todas as tarefas deste bloco" aria-label="Concluir tudo">✓</button>` : ''}${!closed ? `<button class="icon-btn cancel-all" data-act="cancel-block" data-id="${b.id}" title="Cancelar o bloco inteiro (sem XP; dá pra desfazer)" aria-label="Cancelar bloco">✕</button>` : ''}${!closed && open.length ? `<button class="icon-btn explode-ic" data-act="explodir" data-id="${b.id}" title="💥 Explodir: o bloco é concluído e some, e cada tarefa vira um bloco novo aqui" aria-label="Explodir bloco">💥</button>` : ''}${closed ? '' : `<button class="icon-btn rev-ic ${rev ? 'on' : ''}" data-act="review-block" data-id="${b.id}" title="${rev ? 'Revisado (o selo dura 7 dias): toque pra tirar' : 'Marcar como revisado: olhei e está tudo em ordem (o selo dura 7 dias)'}" aria-label="Revisado">👁</button>`}<button class="icon-btn" data-act="sort" data-block="${b.id}" title="Organizar por data">⇅</button><button class="icon-btn ${pinned.includes(b.id) ? 'on' : ''}" data-act="pin-block" data-id="${b.id}" title="${pinned.includes(b.id) ? 'Tirar o post-it da tela' : 'Virar post-it na tela (fica sempre à mão, em qualquer aba)'}" aria-label="Post-it na tela">🗒</button></div>${closed ? '' : bTrem(open)}
+      ${b.conta && !closed ? contaCtl(b) : ''}<div class="bbtns">${boss ? `<button class="icon-btn" data-act="boss-toggle" data-id="${boss.id}" aria-label="${bdone ? 'Reabrir' : 'Resolver'} boss" title="${bdone ? 'Reabrir' : 'Resolver na hora'}">${bdone ? '↺' : '⚔'}</button>` : ''}${!closed && (open.length || pronto) ? `<button class="icon-btn done-all ${pronto ? 'pronto' : ''}" data-act="done-all" data-id="${b.id}" title="${pronto ? 'Tudo feito: toque pra FECHAR o bloco' : 'Concluir todas as tarefas e fechar o bloco'}" aria-label="Concluir tudo">✓</button>` : ''}${!closed ? `<button class="icon-btn cancel-all" data-act="cancel-block" data-id="${b.id}" title="Cancelar o bloco inteiro (sem XP; dá pra desfazer)" aria-label="Cancelar bloco">✕</button>` : ''}${!closed && open.length ? `<button class="icon-btn explode-ic" data-act="explodir" data-id="${b.id}" title="💥 Explodir: o bloco é concluído e some, e cada tarefa vira um bloco novo aqui" aria-label="Explodir bloco">💥</button>` : ''}${closed ? '' : `<button class="icon-btn rev-ic ${rev ? 'on' : ''}" data-act="review-block" data-id="${b.id}" title="${rev ? 'Revisado (o selo dura 7 dias): toque pra tirar' : 'Marcar como revisado: olhei e está tudo em ordem (o selo dura 7 dias)'}" aria-label="Revisado">👁</button>`}<button class="icon-btn" data-act="sort" data-block="${b.id}" title="Organizar por data">⇅</button><button class="icon-btn ${pinned.includes(b.id) ? 'on' : ''}" data-act="pin-block" data-id="${b.id}" title="${pinned.includes(b.id) ? 'Tirar o post-it da tela' : 'Virar post-it na tela (fica sempre à mão, em qualquer aba)'}" aria-label="Post-it na tela">🗒</button></div>${closed ? '' : bTrem(open)}
     </div>
     ${shut && !closed ? addLine('shut-add') : ''}
-    <div class="bbody">${closed || shut ? '' : addLine('')}
+    <div class="bbody">${shut ? '' : addLine('')}
       <ul class="tasks">${show.map((t) => taskRow(t, { showPin: true, kids: kidsOf(t.id), kidsShut: isCollapsed('t:' + t.id), flat: !!t.parent && !shownIds.has(t.parent) })).join('') || `<div class="empty">${boss ? 'sem subtarefas.' : 'sem itens.'}</div>`}</ul>
       ${!ui.showDone && !closed && items.length > shown.length ? `<button class="more" data-act="toggle-done">✓ ${items.length - shown.length} feitas · mostrar</button>` : ''}
       ${stalled ? `<button class="more" data-act="toggle-stalled">⬛ ${stalled} parada(s) · mostrar</button>` : ''}</div>
@@ -295,6 +298,8 @@ function espelhos(ui) {
 /** v12.5 📋 POR PRAZO (pedido do dono: "não consigo achar nada"): todas as tarefas abertas da janela numa lista só, pelo prazo
  *  (ATRASADAS, HOJE, AMANHÃ, ESSA SEMANA, MAIS PRA FRENTE, SEM DATA, AGUARDANDO, PLANOS), cada uma dizendo onde mora (📒 caderneta › ◆ bloco › mãe) */
 const QV = 'gamify-ui:qvista';
+const QMK = 'gamify-ui:qminhas';
+const qMinhasAb = () => { try { return localStorage.getItem(QMK) !== '0'; } catch { return true; } };
 /** v12.9 (pedido do dono): 📋 LISTA ou ▦ BLOCOS em TODA janela (era só nos RITUAIS), cada janela lembra a sua */
 const vistaOf = (tab) => { let v = ''; try { v = localStorage.getItem(QV + ':' + tab) || (tab === RITK ? localStorage.getItem('gamify-ui:rit-vista') : localStorage.getItem(QV) === 'lista' ? 'lista' : '') || ''; } catch { /* */ } return v || (tab === RITK ? 'lista' : 'blocos'); };
 const vistaTog = (tab, v) => `<div class="row qv-tog">${[['lista', '📋 LISTA'], ['blocos', '▦ BLOCOS']].map(([k, n]) => `<button class="btn sm ${v === k ? 'pri' : 'ghost'}" data-act="qvista" data-tab="${tab}" data-v="${k}">${n}</button>`).join('')}<small class="meta">${tab === RITK ? (v === 'lista' ? 'os rituais e, embaixo, as tarefas vai e volta dos blocos' : 'os blocos daqui e os 🪞 espelhos') : v === 'lista' ? 'todas as tarefas daqui, pelo prazo, dizendo de onde cada uma vem' : 'os blocos e as cadernetas'}</small></div>`;
@@ -352,13 +357,10 @@ export function viewQuests(ui) {
   const MINHAS = qtabs(), FIX = FIXAS(), QTABS = [...FIX, ...MINHAS];
   const tab = QTABS.some(([k]) => k === ui.qtab) ? ui.qtab : (MINHAS[0] || FIX[0])[0]; // v9.5: sem a TODAS, a janela padrão é a GERAL
   const win = tab.startsWith('w:') ? R.windows(S).find((w) => 'w:' + w.id === tab) : null;
-  const n = { listas: S.quests.tasks.filter((t) => !t.block && R.isOpen(t)).length, boss: S.quests.bosses.filter((b) => b.st !== 'done').length, hab: habFaltam() };
-  for (const [k] of QTABS) if (!(k in n)) n[k] = R.tabBlocks(S, k).filter((b) => b.st !== 'done').length;
-  // RECOLHER TUDO: vale para o que está na janela aberta (listas, blocos ou bosses)
-  const ckeys = tab === 'boss' ? S.quests.bosses.map((b) => 'b:' + (b.block || b.id))
-    : R.tabBlocks(S, tab).filter(stalledOff(ui)).map((b) => 'b:' + b.id);
+  // v13.2 (pedido do dono): o número na aba segue o 👁 TUDO · 📌 COMPROMISSOS · 🌱 PLANOS do topo (nenhum = 0)
+  const n = { listas: S.quests.tasks.filter((t) => !t.block && R.isOpen(t) && natuOk(t)).length, boss: S.quests.bosses.filter((b) => b.st !== 'done' && (!b.block || natuBlk(R.findBlock(S, b.block) || {}))).length, hab: habFaltam() };
+  for (const [k] of QTABS) if (!(k in n)) n[k] = R.tabBlocks(S, k).filter((b) => b.st !== 'done' && natuBlk(b)).length;
   const qs = qsortOf(ui, tab);
-  const allCol = ckeys.length > 0 && ckeys.every(isCollapsed); // v6.1: o botão voltou (pedido do dono); tocar de novo na janela aberta continua sendo o memento mori
   const sem = soltas().length; // v9.5: tarefas sem casa (eram da TODAS): o app pergunta pra onde vão
   const mudanca = sem ? `<div class="banner info mud-b">📦 <b>${sem} tarefa${sem === 1 ? '' : 's'} sem casa</b> (eram da janela TODAS, que saiu). <button class="btn sm pri" data-act="mudanca">ESCOLHER PRA ONDE VÃO</button></div>` : '';
   const vista = tab === 'hab' ? '' : vistaOf(tab), lista = vista === 'lista' && win?.id !== R.RIT_WIN;
@@ -370,8 +372,7 @@ export function viewQuests(ui) {
   const wfill = winTint(tab); // v12.1: cor escolhida no ✎ · v12.6: ou a de fábrica
   // v12.1 (pedido do dono): RECOLHER e ≡ (ordenar por urgência) moram ao lado do ORGANIZAR e da linha de escrever
   // v12.4 (pedido do dono): volta o RECOLHER e o ≡ à vista, como na v12.1
-  const qtools = `<button class="btn sm ghost qcol" data-act="collapse-all" title="Recolhe ou abre tudo desta janela de uma vez">${allCol ? '▾ ABRIR' : '▸ RECOLHER'}</button>
-        <details class="qmenu"><summary class="btn sm ghost qham" title="Ordenar e o que aparece">≡${qs ? `<small class="qh-m">${qs === 'urg' ? 'URGÊNCIA' : 'DATA'}</small>` : ''}${ui.showDone || ui.showStalled ? '<small class="qh-m">👁</small>' : ''}</summary><div class="qpop">
+  const qtools = `<details class="qmenu"><summary class="btn sm ghost qham" title="Ordenar e o que aparece">≡${qs ? `<small class="qh-m">${qs === 'urg' ? 'URGÊNCIA' : 'DATA'}</small>` : ''}${ui.showDone || ui.showStalled ? '<small class="qh-m">👁</small>' : ''}</summary><div class="qpop">
             <small class="qpop-h">ORDENAR OS BLOCOS</small>
             <button class="btn sm ${qs === 'urg' ? 'pri' : 'ghost'}" data-act="qsort" data-v="urg" title="Atrasado, PRA HOJE, ESQUENTANDO… primeiro. Toque de novo pra voltar à sua ordem">${qs === 'urg' ? '☑' : '☐'} POR URGÊNCIA</button>
             <small class="qpop-h">MOSTRAR</small>
@@ -380,11 +381,14 @@ export function viewQuests(ui) {
   // v12.2 (pedido do dono): a cor da janela vai na ABA e no FUNDO DA PÁGINA (bem desbotada, tudo a mesma folha), não nos blocos
   const FIXA_IC = { boss: '👹', hab: '✓', [RITK]: '🔁' }; // v13.1 (pedido do dono): as 3 janelas fixas do app com destaque e ícone
   const aba = (k, t, fixa) => `<button class="${tab === k ? 'on' : ''} filha ${fixa ? 'fixa' : ''} ${k === RITK ? 'ritab' : ''} ${k === 'hab' ? 'habtab' : ''} ${R.tabReviewed(S, k) ? 'allrev' : ''}" data-act="qtab" data-tab="${k}" ${winTint(k) ? `style="--wfill:${winTint(k)}"` : ''} ${fixa ? 'title="Janela fixa do app"' : 'draggable="true" title="arraste pra mudar a ordem"'}>${fixa ? `<span class="fx-ic" aria-hidden="true">${FIXA_IC[k] || ''}</span>` : ''}${esc(t)}${n[k] != null ? ` · <b class="num">${n[k]}</b>` : ''}</button>`;
+  // v13.2 (pedido do dono): uma BOLINHA depois das janelas fixas esconde/mostra a fileira das suas janelas (lembra; recolhida mostra só a aberta)
+  const minAb = qMinhasAb(), totM = MINHAS.reduce((a, [k]) => a + (n[k] || 0), 0);
+  const bola = MINHAS.length ? `<button class="qbola ${minAb ? 'on' : ''}" data-act="qminhas" aria-expanded="${minAb}" title="${minAb ? 'Esconder suas janelas' : 'Mostrar suas janelas'} (${MINHAS.length})"><span class="qb-dot">${minAb ? '−' : '+'}</span><span class="qb-n num">${MINHAS.length}</span>${!minAb && totM ? `<small class="num">${totM}</small>` : ''}</button>` : '';
   // v12.9 (pedido do dono): a cor da janela fica SÓ no quadro da janela aberta (com borda e margem), não na tela inteira
   // v13.0 (pedido do dono): o quadro ENCOSTA na fileira de abas e se funde com a aba aberta (sem o vão em cima); a fileira com a aba
   // v13.1 (pedido do dono): as abas NÃO mudam de lugar ao tocar (só arrastando): fixas sempre primeiro, as do dono depois
   return `<div class="quests"><div class="board">
-      <div class="band qbar" ${wfill ? `style="--wfill:${wfill}"` : ''}><div class="seg fixas">${FIX.map(([k, t]) => aba(k, t, true)).join('')}</div><div class="seg">${MINHAS.map(([k, t]) => aba(k, t)).join('')}<button class="qadd" data-act="win-new" title="Criar uma janela nova">＋</button></div>
+      <div class="band qbar" ${wfill ? `style="--wfill:${wfill}"` : ''}><div class="seg fixas">${FIX.map(([k, t]) => aba(k, t, true)).join('')}${bola}</div>${minAb ? `<div class="seg minhas">${MINHAS.map(([k, t]) => aba(k, t)).join('')}<button class="qadd" data-act="win-new" title="Criar uma janela nova">＋</button></div>` : MINHAS.some(([k]) => k === tab) ? `<div class="seg minhas so1">${MINHAS.filter(([k]) => k === tab).map(([k, t]) => aba(k, t)).join('')}</div>` : ''}
         <div class="qtools"><button class="btn sm ghost" data-act="win-edit" data-id="${tab === 'boss' ? 'boss' : tab === 'hab' ? 'hab' : win ? win.id : 'g:' + tab}" title="${tab === 'boss' ? 'Cor da janela BOSSES' : tab === 'hab' ? 'Cor da janela e os hábitos' : `Renomear, mudar a cor ou apagar esta janela (${esc(win ? win.name : R.GROUPS[tab]?.short || '')})`}">✎</button></div>${moradorHtml(tab, win)}</div>
       ${ui.mm ? mementoCard(ui) : `<div class="qjan ${wfill ? 'has-wfill' : ''}" ${wfill ? `style="--wfill:${wfill}"` : ''}>${chapterDue()}${mudanca}${body.replace('<!--qtools-->', qtools)}</div>`}
     </div>${sidePanel(ui)}</div>`;
@@ -444,6 +448,7 @@ export function extendQuests(ACTIONS, FORMS, render) {
       openModal(`<form data-form="cad-bloco" data-id="${c.id}" autocomplete="off"><h2>＋ bloco novo em 📒 ${esc(c.name)}</h2>
         <input class="inp" name="name" maxlength="80" required autofocus placeholder="nome do bloco" aria-label="Nome do bloco">
         <div class="actions"><button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">＋ CRIAR</button></div></form>`); },
+    qminhas: () => { try { localStorage.setItem(QMK, qMinhasAb() ? '0' : '1'); } catch { /* */ } sfx('swish'); render(); },
     qvista: (d) => { try { localStorage.setItem(QV + ':' + (d.tab || RITK), d.v); } catch { /* */ } sfx('tab'); render(); },
     'rit-vista': (d) => { try { localStorage.setItem(QV + ':' + RITK, d.v); } catch { /* */ } render(); },
     'conta-mais': (d) => { A.contaAdd(d.id, 1); sfx('coin'); }, 'conta-menos': (d) => A.contaAdd(d.id, -1),

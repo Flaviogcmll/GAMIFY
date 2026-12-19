@@ -94,7 +94,7 @@ function orgHtml(list, titulo) {
 }
 let orgList = [];
 export function openOrganizar(list = semRumo(), titulo = `🗂 Sem prazo há ${SEM_DIAS}+ dias (${list.length})`) { orgList = list.map((t) => t.id); openModal(orgHtml(list, titulo), { wide: true }); }
-const redrawOrg = () => { const m = document.querySelector('.modal .org-list'); if (!m) return; const list = orgList.map((id) => S.quests.tasks.find((t) => t.id === id)).filter((t) => t && R.isOpen(t)); m.innerHTML = list.map(orgRow).join(''); window.__deaccent?.(m); };
+const redrawOrg = () => { if (document.querySelector('.modal .revisao')) return redrawRev(); const m = document.querySelector('.modal .org-list'); if (!m) return; const list = orgList.map((id) => S.quests.tasks.find((t) => t.id === id)).filter((t) => t && R.isOpen(t)); m.innerHTML = list.map(orgRow).join(''); window.__deaccent?.(m); };
 
 // ───── 2) MODO FOCO ─────
 let foco = null;
@@ -142,12 +142,29 @@ const ACT_FOCO = {
 const redrawFoco = () => { const t = foco && S.quests.tasks.find((x) => x.id === foco.id); const m = document.querySelector('.modal .foco-full'); if (t && m) { m.outerHTML = focoHtml(t); window.__deaccent?.(document.querySelector('.modal')); } };
 
 // ───── 3) REVISÃO DA SEMANA (domingo) ─────
-let rv = 0;
+let rv = 0, rvAba = 'comp';
+/** v13.2 (pedido do dono: "145 tarefas sem prazo numa lista só; separa compromisso de plano e diz de onde cada uma vem"):
+ *  duas abas (📌 COMPROMISSOS sem data · 🌱 PLANOS) e cada uma agrupada por JANELA › BLOCO, recolhível */
+const winNm = (b) => (b?.group === 'bs' ? 'BOSSES' : R.winOf(S, b)?.name || R.GROUPS[b?.group]?.short || '');
+function porBloco(list) {
+  const by = new Map(); for (const t of list) { const k = t.block || ''; if (!by.has(k)) by.set(k, []); by.get(k).push(t); }
+  return [...by].map(([bid, l]) => ({ b: bid && R.findBlock(S, bid), l })).sort((a, z) => winNm(a.b).localeCompare(winNm(z.b)) || z.l.length - a.l.length);
+}
+const planoRow = (t) => { const td = today(), m = td.slice(0, 7); return `<div class="li org-row"><div class="lt">${esc(clean(t))}<small>${R.planoFase(S, t).icon} ${esc(R.mesNome(t.mes) || 'algum dia')}</small></div><span class="row org-acts"><button class="btn sm ghost" data-act="rv-mes" data-id="${t.id}" data-m="${m}" title="Fica pra este mês (sem cobrança)">🗓 ESTE MÊS</button><button class="btn sm ghost" data-act="rv-mes" data-id="${t.id}" data-m="${R.addMes(m, 1)}">PRÓXIMO MÊS</button><button class="btn sm ghost" data-act="rv-comp" data-id="${t.id}" title="Vira compromisso pra hoje">📌 HOJE</button></span></div>`; };
+function caixaHtml(caixa) {
+  const planos = S.quests.tasks.filter((t) => R.isOpen(t) && t.st !== 'wait' && t.color !== 'black' && R.isPlano(S, t));
+  const aba = rvAba === 'plano' ? 'plano' : 'comp', list = aba === 'plano' ? planos : caixa, row = aba === 'plano' ? planoRow : orgRow;
+  const gs = porBloco(list).map(({ b, l }, i) => `<details class="rv-g" ${i < 3 ? 'open' : ''}><summary><span class="rv-w">${esc(winNm(b) || '—')}</span> › <b>◆ ${esc(b ? R.blockName(b) : 'sem bloco')}</b><small class="num">${l.length}</small></summary><div class="list org-list rv-l">${l.map(row).join('')}</div></details>`).join('');
+  return `<h3>2 · O que está sem data</h3>
+    <div class="row rv-abas"><button class="btn sm ${aba === 'comp' ? 'pri' : 'ghost'}" data-act="rv-aba" data-v="comp">📌 COMPROMISSOS · <b class="num">${caixa.length}</b></button><button class="btn sm ${aba === 'plano' ? 'pri' : 'ghost'}" data-act="rv-aba" data-v="plano">🌱 PLANOS · <b class="num">${planos.length}</b></button></div>
+    <p class="meta">${aba === 'comp' ? 'Compromisso precisa de dia. Não é cobrança? 🌱 É PLANO.' : 'Plano não cobra. Só escolha o mês (ou deixe pra algum dia).'}</p>
+    <div class="rv-grupos">${gs || `<div class="empty">${aba === 'comp' ? 'nenhum compromisso sem data. 👏' : 'nenhum plano.'}</div>`}</div>`;
+}
 const RV_STEPS = ['arquivo', 'caixa', 'missoes', 'segunda'];
 function revHtml() {
   const k = RV_STEPS[rv], p = A.archivePreview(), n = p.tasks + p.canceled + p.blocks, caixa = loose().filter((t) => !t.due), wm = R.weeklyMissions(S, addDays(today(), weekday(today()) === 0 ? 1 : 0));
   const body = k === 'arquivo' ? `<h3>1 · Arquivar o que já foi</h3><p>${n ? `Tem <b>${n}</b> coisa${n > 1 ? 's' : ''} feita${n > 1 ? 's' : ''} ainda no quadro.` : 'O quadro já está limpo.'}</p>${n ? '<button class="btn" data-act="rev-arq">🗄 ARQUIVAR AGORA</button>' : ''}`
-    : k === 'caixa' ? `<h3>2 · Dar prazo pro que está sem</h3><p class="meta">Tarefas sem prazo (${caixa.length}): escolha um dia.</p><div class="list org-list">${caixa.map(orgRow).join('') || '<div class="empty">caixa vazia. 👏</div>'}</div>`
+    : k === 'caixa' ? caixaHtml(caixa)
     : k === 'missoes' ? `<h3>3 · As 3 pedras grandes da semana</h3><p>${wm.tasks.length ? `Escolhidas: ${wm.tasks.map((t) => '<b>' + esc(clean(t)) + '</b>').join(' · ')}` : 'Ainda não escolheu.'}</p><button class="btn" data-act="weekly-pick">📌 ESCOLHER AS 3 MISSÕES</button>`
     : `<h3>4 · Planejar ${weekday(today()) === 0 ? 'a segunda' : 'amanhã'}</h3><p>Dê horário pro que importa: amanhã cedo é só seguir o MEU DIA.</p><button class="btn" data-act="plan-tomorrow">🌙 PLANEJAR AMANHÃ</button>`;
   return `<div class="org revisao">${quem('megg', 2, sorte(['Domingo é dia de arrumar a casa por dentro, meu filho. Dez minutinhos.', 'Quem revisa no domingo não se perde na segunda. Tá no livro.']))}
@@ -188,6 +205,9 @@ export function extendOrganiza(ACTIONS, FORMS) {
     'comecar5': (d) => { closeModal(); setTimeout(() => comecar5(d.id), 60); },
 
     revisao: () => openRevisao(),
+    'rv-aba': (d) => { rvAba = d.v; sfx('tab'); redrawRev(); },
+    'rv-mes': (d) => { A.setPlanoMes('t', d.id, d.m); sfx('tab'); redrawRev(); },
+    'rv-comp': (d) => { A.planoToDia('t', d.id, today()); sfx('tab'); redrawRev(); },
     'rev-nav': (d) => { rv = Math.max(0, Math.min(RV_STEPS.length - 1, rv + +d.d)); sfx('tab'); redrawRev(); },
     'rev-arq': () => { A.archiveNow(); sfx('stamp'); redrawRev(); },
     'rev-fim': () => { A.stat('revisao'); closeModal(); sfx('ready'); toast('🧭 Semana revisada. A MEGG aprovou.', 'good'); },

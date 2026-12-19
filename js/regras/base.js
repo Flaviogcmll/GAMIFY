@@ -443,3 +443,9 @@ export function migraBujo(s, td = today()) {
   return { m, blocks, tasks, n: blocks.length + tasks.length };
 }
 export const migraPending = (s, td = today()) => neuroOn(s, 'mig') && s.core?.migra?._last !== ym(td) && migraBujo(s, td).n > 0;
+/** v13.2: o bloco NÃO fecha sozinho. PRONTO PRA FECHAR = aberto, com tarefas, nenhuma aberta e pelo menos uma feita (o ✓ do cabeçalho fecha) */
+export function prontoFechar(s, b) {
+  if (!b || b.st === 'done') return false;
+  const items = s.quests.tasks.filter((t) => t.block === b.id);
+  return items.length > 0 && items.every((t) => t.st === 'done' || t.st === 'cancel') && items.some((t) => t.st === 'done');
+}

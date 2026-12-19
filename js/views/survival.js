@@ -9,7 +9,7 @@ import { anotacoesBody } from '../mapa.js';
 import { vitrine } from '../elenco.js';
 import { moscasHtml } from '../moscas.js';
 import { rotinaBody } from './rotina.js';
-import { isCollapsed } from '../recolher.js';
+import { isCollapsed, toggleCollapse } from '../recolher.js';
 import { ritLista } from '../ritlista.js'; // v12.3: lista única dos 🔁
 const topoOf = (k) => `assets/topo/${k}-${lightNow() === 'noite' ? 'noite' : 'dia'}.webp`;
 
@@ -73,10 +73,8 @@ function streakInfo(h, td) {
  *  `top` = status do dia + REVISÃO + MEU RITMO (vai em cima das conquistas); `end` = ROTINA + ANOTAÇÕES (vão no fim). */
 export function jornadaPartes(ui) {
   const td = today();
-  const st = R.dayStatus(S, td);
   return {
     top: `<div class="page-actions"><button class="btn" data-act="revisao" title="Domingo, 10 minutos: arquivar, esvaziar a caixa de entrada, escolher as 3 missões e planejar a segunda">🧭 REVISÃO DA SEMANA</button></div>
-    <div class="status-solto" title="Toque num status pra ver o que é e como resolver">${statusChips(st, R.alerts(S, td)) || '<span class="meta">🎭 nenhum buff nem debuff hoje.</span>'}</div>
     ${ritmoBanner(td)}`,
     end: `${vitrine({ k: 'c:survival:rotina', v: 'rotina', title: '🕰 ROTINA', sub: 'A semana hora a hora.', topo: topoOf('rotina'), host: ['tia-mia', 3, 'TIA MIA e a lida de todo dia'], shut: isCollapsed('c:survival:rotina'), body: rotinaBody(ui) })}
     ${anotacoesBanner()}`,
@@ -102,7 +100,10 @@ function notaCard(td) {
     <em>${prev.nota == null ? '' : `passada: ${nf(prev.nota)}${diff == null ? '' : ` · ${diff >= 0 ? '▲ +' : '▼ '}${nf(diff)}`}`}</em></div><div class="nt-parts">${parts}</div></div>`;
 }
 function ritmoBanner(td) {
-  const k = 'c:survival:ritmo', shut = isCollapsed(k);
+  const k = 'c:survival:ritmo';
+  // v13.2 (pedido do dono: "o MEU RITMO sempre aparece, não fica dentro de banner"): começa recolhido uma vez, igual aos outros banners
+  if (!localStorage.getItem('gamify-ui:cinit:' + k)) { localStorage.setItem('gamify-ui:cinit:' + k, '1'); if (!isCollapsed(k)) toggleCollapse(k); }
+  const shut = isCollapsed(k);
   const body = shut ? '' : (() => {
     const m = R.meuRitmo(S, td), n1 = (x) => (x == null ? '–' : x >= 10 ? Math.round(x) : Math.round(x * 10) / 10);
     const top = Math.max(1, ...m.serie.map(([, n]) => n));

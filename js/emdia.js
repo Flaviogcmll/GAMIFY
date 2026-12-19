@@ -11,6 +11,7 @@ import { openModal, closeModal, modalOpen, toast, markBtns } from './ui.js';
 import { sfx } from './audio.js';
 import { quem, sorte } from './elenco.js';
 import { setDue } from './remarcar.js';
+import { vportInl, vportInlFoco } from './vport.js'; // v13.2: tocar na tarefa mostra o bloco dela
 
 const VISTO = 'gamify-ui:visto', FORA_MS = 10 * 3600e3, DIAS_MAX = 3;
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } } };
@@ -85,7 +86,8 @@ function corpo() {
     if (!t) return null;
     return `${quem('rosemia', 2, sorte(['Uma de cada vez, menino. Um toque e passa.', 'O que ficou pra trás? Decide e solta.', 'Sem culpa: hoje, amanhã, depois… ou não vale mais.']))}
       <p class="meta ed-n">${E.i + 1} de ${E.fila.length}</p>
-      <div class="ed-card" data-full="${esc(nome(t))}"><small>⏰ atrasada há <b class="num">${diasAtras(t.due)}</b> dia${diasAtras(t.due) > 1 ? 's' : ''} · era pra ${fmtDM(t.due)}</small><h3>${esc(nome(t))}</h3><small class="meta">${esc(onde(t))}</small></div>
+      <div class="ed-card ${t.block ? 'tem-vp' : ''}" data-full="${esc(nome(t))}" ${t.block ? `data-act="ed-ver" data-id="${t.id}" role="button" tabindex="0" title="Ver o bloco dela"` : ''}><small>⏰ atrasada há <b class="num">${diasAtras(t.due)}</b> dia${diasAtras(t.due) > 1 ? 's' : ''} · era pra ${fmtDM(t.due)}</small><h3>${esc(nome(t))}</h3><small class="meta">${esc(onde(t))}${t.block ? ` · <b class="ed-ver-l">${E.ver === t.id ? '▾ esconder o bloco' : '🔭 ver no bloco'}</b>` : ''}</small></div>
+      ${E.ver === t.id && t.block ? vportInl(t.block, t.id, '◆ O BLOCO DELA', 'ed-vp') : ''}
       <div class="ed-acts">
         <button class="btn good" data-act="ed-do" data-v="done" data-id="${t.id}">✓ FEITA</button>
         <button class="btn pri" data-act="ed-do" data-v="${td}" data-id="${t.id}">☀ HOJE</button>
@@ -100,7 +102,7 @@ function corpo() {
     const l = deHoje(), sobra = l.length - R.SETE, sapo = l.some((t) => t.prio);
     return `${quem('frog-lipe', 2, sorte(['Ribbit. Qual é o SAPO de hoje? Toca no 🐸 dele.', 'Hoje é dia de quê? No máximo 7, e um SAPO.']))}
       <p class="meta" style="margin:0 0 8px"><b class="num">${l.length}</b> pra hoje${sobra > 0 ? ` · <b class="bad">cabem ${R.SETE}: mande ${sobra} pra amanhã</b>` : ''}${sapo ? '' : ' · toque no 🐸 da que mais importa'}</p>
-      <div class="list ed-hoje">${l.map((t) => `<div class="li"><div class="lt">${esc(nome(t))}<small>${esc(onde(t))}</small></div><span class="row" style="gap:4px;flex-wrap:nowrap">${markBtns(t, ['prio'])}<button class="btn sm good" data-act="ed-do" data-v="done" data-id="${t.id}" data-lista="1" title="Feita">✓</button><button class="btn sm" data-act="ed-do" data-v="${addDays(td, 1)}" data-id="${t.id}" data-lista="1" title="Pra amanhã">→ AMANHÃ</button></span></div>`).join('') || '<div class="empty">nada pra hoje. 👏</div>'}</div>`;
+      <div class="list ed-hoje">${l.map((t) => `<div class="li"><div class="lt ${t.block ? 'tem-vp' : ''}" ${t.block ? `data-act="ed-ver" data-id="${t.id}" title="Ver o bloco dela"` : ''}>${esc(nome(t))}<small>${esc(onde(t))}${t.block ? ` · <b class="ed-ver-l">${E.ver === t.id ? '▾' : '🔭'}</b>` : ''}</small></div><span class="row" style="gap:4px;flex-wrap:nowrap">${markBtns(t, ['prio'])}<button class="btn sm good" data-act="ed-do" data-v="done" data-id="${t.id}" data-lista="1" title="Feita">✓</button><button class="btn sm" data-act="ed-do" data-v="${addDays(td, 1)}" data-id="${t.id}" data-lista="1" title="Pra amanhã">→ AMANHÃ</button></span></div>${E.ver === t.id && t.block ? vportInl(t.block, t.id, '◆ O BLOCO DELA', 'ed-vp') : ''}`).join('') || '<div class="empty">nada pra hoje. 👏</div>'}</div>`;
   }
   if (k === 'hab') {
     const hs = S.core.habits || [];
@@ -130,6 +132,7 @@ function draw(first = false) {
   const cur = document.querySelector('.modal .emdia');
   if (cur && !first) { cur.outerHTML = m; window.__deaccent?.(document.querySelector('.modal')); }
   else openModal(m, { wide: true });
+  vportInlFoco(document.querySelector('.modal .emdia') || document);
 }
 /** depois de uma ação que pode ter aberto outra janela (o adiar pergunta às vezes), volta pro passo a passo */
 const volta2 = () => setTimeout(() => { if (!E) return; if (document.querySelector('.modal .emdia')) draw(); else if (!modalOpen()) draw(true); }, 60);
@@ -138,6 +141,7 @@ export function extendEmdia(ACTIONS) {
   Object.assign(ACTIONS, {
     emdia: () => openEmdia(),
     'plan-change': () => openEmdia(), // o 🔀 REVISAR (PRIMO e AGENDA) virou o PÔR EM DIA
+    'ed-ver': (d) => { E.ver = E.ver === d.id ? '' : d.id; sfx('tab'); draw(); }, // v13.2 (pedido do dono): tocar na tarefa mostra o bloco dela ali mesmo
     'ed-prox': () => { E.k++; E.i = 0; sfx('tab'); draw(); },
     'ed-passo': () => { E.k++; E.i = 0; sfx('tab'); draw(); },
     'ed-inbox': () => { closeModal(); setTimeout(() => ACTIONS.inbox?.(), 80); },

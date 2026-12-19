@@ -91,7 +91,7 @@ const tremLevel = (t, td) => Math.min(3, R.tremOf(S, t, td)?.nivel || 0); // v10
 let picked = null; // celular: a tarefa escolhida esperando a hora
 /** v10.7 (pedido do dono: "as atrasadas dos dias anteriores aparecem no MEU DIA como se estivessem apodrecendo"): 1 a 4 = dias de atraso */
 const podre = (t, td) => { const n = t.due && t.due < td ? diffDays(t.due, td) : 0; return n ? ` data-podre="${Math.min(4, n)}" data-podre-n="${n}"` : ''; };
-const podreTip = (t, td) => (t.due && t.due < td ? ` · apodrecendo há ${diffDays(t.due, td)} dia(s)` : '');
+const podreTip = (t, td) => (t.due && t.due < td ? `\n🍂 apodrecendo há ${diffDays(t.due, td)} dia(s)` : ''); // v13.2: legenda em linhas (era tudo numa linha só, com ·)
 /** v10.7 ⚡ PEGAR NO TRANCO (pedido do dono): as tarefas de menos de 15 min em aberto, pra fazer em sequência num tempinho livre */
 export function trancoHtml(td = today()) {
   const list = R.openTasks(S).filter((t) => t.quick && !R.waiting(S, t)).sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || a.ord - b.ord);
@@ -151,7 +151,7 @@ export function diaCard(ui, shut = false) {
   // v9.1: tarefas E rituais funcionam igual: tocar abre (PC) ou escolhe (celular), arrastar muda a hora
   // v10.10: os passos ↳ moram dentro do cartão da mãe (▸ N passos, toque abre); passo cuja mãe não é do dia mostra "de: MÃE"
   const mae = (t) => { const o = origemOf(t); return o.short ? `<small class="dia-mae">${esc(o.short)}</small>` : ''; };
-  const origTip = (t) => { const o = origemOf(t); return o.full ? ` · de: ${esc(o.full)}` : ''; };
+  const origTip = (t) => { const o = origemOf(t); return o.full ? `\n📍 ${esc(o.full)}` : ''; };
   const blkChip = (b, solto) => `<span class="dia-fam ${solto ? 'solto-f' : ''}"${solto ? ` style="--r:${(seed(b.id) % 7) - 3}deg"` : ''}><button type="button" class="dia-t dia-drag blk ${solto ? 'solto' : ''} ${picked === 'b:' + b.id ? 'picked' : ''}" data-act="dia-pick" data-blk="${b.id}" data-full="${esc(R.blockName(b))}" data-color="${b.color || ''}" title="Bloco ${esc(winName(b))} › ${esc(R.blockName(b))}${b.due ? ` · prazo ${fmtDM(b.due)}` : ''}: toque pra abrir · arraste pra uma hora, pra bagunça ou pra AMANHÃ">${b.at && !solto ? `<b>${esc(b.at)}</b> ` : ''}◆ ${esc(R.blockName(b).slice(0, 40))}${b.due && b.due < td ? ' <small class="dia-mae">atrasado</small>' : `<small class="dia-mae">${esc(winName(b))}</small>`}</button>${(b.dias || []).includes(d) && !(b.due && (d === td ? b.due <= d : b.due === d)) ? `<button type="button" class="dia-x" data-act="dia-blk-del" data-id="${b.id}" data-d="${d}" aria-label="Tirar do dia" title="Tirar este bloco deste dia">×</button>` : ''}${blkFolder(b)}</span>`;
   const blkFolder = (b) => { const ks = blkKids[b.id] || []; // v10.14 BLOCO VIRA PASTA: o mesmo "▸ N" dos passos
     return passosHtml({ open: kOpen.has(b.id), tog: { act: 'dia-kids', id: b.id, what: 'as tarefas deste bloco' }, count: `${ks.length} tarefa${ks.length > 1 ? 's' : ''}`,
@@ -186,9 +186,15 @@ export function diaCard(ui, shut = false) {
   // v13.1 (pedido do dono: "os trens mais espaçados, com uma leve descrição: qual o nome do TREM e por que ele está ali"): cartãozinho por TREM
   const TREM_NM = ['', 'FEI', 'CUSTOSO', 'TRAPAIADO'];
   const tremPor = (t, n) => (t.due && t.due < td ? `atrasada há ${diffDays(t.due, td)} dia${diffDays(t.due, td) > 1 ? 's' : ''}` : t.rs ? `adiada ${t.rs}x${n === 3 ? ': virou bagunça' : ''}` : n === 1 ? 'tem prazo: ainda dá tempo' : 'já foi adiada');
-  const trens0 = [...timed, ...loose, ...tucked].map((t) => ({ t, n: tremLevel(t, td) })).filter((x) => x.n).sort((a, b) => b.n - a.n).slice(0, 8)
-    .map(({ t, n }, i) => { const nome = clean(t.text).replace(/^\s*(↳|>)\s*/, ''); return `<button type="button" class="trem-c" data-n="${n}" data-act="edit-task" data-id="${t.id}" title="${esc(NOMES['trem-' + n])}: ${esc(nome.slice(0, 80))}${origTip(t)}${podreTip(t, td)}">${fig('trem-' + n, (i % 3) + 1, 'dia-trem', '')}<span class="trem-i"><b>TREM ${TREM_NM[n]}</b><span class="trem-t" data-full="${esc(nome)}">${esc(nome)}</span><small>${esc(tremPor(t, n))}</small></span></button>`; });
+  // v13.2 (pedido do dono): o TREM tem o tamanho do nível (FEI pequeno · CUSTOSO médio · TRAPAIADO grande), o cartão diz de onde vem
+  // e a legenda vem em linhas (nome · 📍 de onde · por quê). Embaixo, os TREM de AMANHÃ, com a data, pra adiantar.
+  const tremCard = ({ t, n }, i, dd) => { const nome = clean(t.text).replace(/^\s*(↳|>)\s*/, ''), o = origemOf(t), por = dd ? (t.at ? `amanhã às ${t.at}` : 'pra amanhã') + (t.rs ? ` · adiada ${t.rs}x` : '') : tremPor(t, n);
+    return `<button type="button" class="trem-c" data-n="${n}" data-act="edit-task" data-id="${t.id}" title="${esc(NOMES['trem-' + n])}: ${esc(nome.slice(0, 90))}${o.full ? `\n📍 ${esc(o.full)}` : ''}\n⏰ ${esc(por)}"><span class="trem-fig">${fig('trem-' + n, (i % 3) + 1, 'dia-trem', '')}</span><span class="trem-i"><b>TREM ${TREM_NM[n]}</b><span class="trem-t" data-full="${esc(nome)}">${esc(nome)}</span><small>${esc(por)}</small>${o.short ? `<small class="trem-de" data-full="${esc(o.full)}">${esc(o.short)}</small>` : ''}</span></button>`; };
+  const trens0 = [...timed, ...loose, ...tucked].map((t) => ({ t, n: tremLevel(t, td) })).filter((x) => x.n).sort((a, b) => b.n - a.n).slice(0, 8).map((x, i) => tremCard(x, i));
   const trens = trens0.slice(0, 4).join('') + (trens0.length > 4 ? `<details class="trem-mais"><summary class="btn sm ghost">+ ${trens0.length - 4} TREM</summary><div class="trem-cards">${trens0.slice(4).join('')}</div></details>` : '');
+  const am = addDays(d, 1), hj = new Set([...timed, ...loose, ...tucked].map((t) => t.id)), amI = dayItems(am);
+  const amL = [...amI.timed, ...amI.loose, ...amI.tucked].filter((t) => !hj.has(t.id)).map((t) => ({ t, n: Math.max(1, tremLevel(t, td)) })).sort((a, b) => b.n - a.n || (a.t.at || '99').localeCompare(b.t.at || '99'));
+  const amH = amL.length ? `<details class="trem-amanha" ${ls.get('gamify-ui:trem-am') === '1' ? 'open' : ''} data-ls="gamify-ui:trem-am"><summary><b>🌙 AMANHÃ · ${WD[weekday(am)].toUpperCase()} ${fmtDM(am)}</b><small class="meta">${amL.length} pra adiantar</small></summary><div class="dia-trens trem-cards am">${amL.slice(0, 6).map((x, i) => tremCard(x, i, am)).join('')}</div>${amL.length > 6 ? `<small class="meta">+ ${amL.length - 6} no dia de amanhã (◄ ► lá em cima)</small>` : ''}</details>` : '';
   const resumo = [nT[2] && `${nT[2]} TRAPAIADO`, nT[1] && `${nT[1]} CUSTOSO`, nT[0] && `${nT[0]} FEI`].filter(Boolean).join(' · ');
   const nTot = nT[0] + nT[1] + nT[2], hordaH = d === td && nTot >= HORDA_MIN ? `<div class="horda">${fig('primo', 4, 'horda-primo', 'PRIMO', true)}<p class="horda-say">${esc(HORDA_FALA(nTot, nT[2]))}</p><button type="button" class="btn sm pri" data-act="horda">⚔ ENFRENTAR A HORDA</button></div>` : '';
   const nav = `<!--agnav--><div class="row dia-nav"><button class="btn sm" data-act="ag-dia" data-dir="-1" aria-label="Dia anterior">◄</button><span class="meta dia-n"><b>${dayName(d)}</b> ${fmtDM(d)}</span><button class="btn sm" data-act="ag-dia" data-dir="1" aria-label="Próximo dia">►</button>${ui.agDay ? '<button class="btn sm ghost" data-act="ag-dia" data-dir="0">HOJE</button>' : ''}<span class="grow"></span>${semToggle(false)}</div><!--/agnav-->`;
@@ -207,7 +213,7 @@ export function diaCard(ui, shut = false) {
       <form class="addline" data-form="dia-add" data-d="${d}" autocomplete="off"><input class="inp" name="text" placeholder="+ o que fazer ${dayName(d) === 'HOJE' ? 'hoje' : 'nesse dia'}" aria-label="Nova tarefa nesse dia"></form>
       <div class="dia-zones"><span class="dia-zone" data-dia-zone="amanha" data-act="dia-zone" data-z="amanha" title="Solte aqui (ou toque, no celular) pra passar pro dia seguinte">→ ${d === td ? 'AMANHÃ' : 'DIA SEGUINTE'}</span><span class="dia-zone sem" data-dia-zone="sem" data-act="dia-zone" data-z="sem" title="Solte aqui pra adiar SEM DATA (custa como adiar e pede o 1º passo)">⏸ SEM DATA</span><span class="dia-zone ok" data-dia-zone="feita" data-act="dia-zone" data-z="feita" title="Solte aqui pra marcar como feita">✓ FEITA</span></div>
       ${blocksH}<div class="mess-pile">${mess}${ritsH}</div>
-      ${trens ? `<div class="dia-trens-h"><b>🚂 OS TREM DO DIA</b><small class="meta">${resumo}</small></div><div class="dia-trens trem-cards" title="Quanto mais vezes remarcado, mais feio (FEI · CUSTOSO 1-2 · TRAPAIADO 3+ ou atrasada)">${trens}</div>` : ''}${hordaH}${semanaCards()}</aside></div>`;
+      ${trens ? `<div class="dia-trens-h"><b>🚂 OS TREM DO DIA</b><small class="meta">${resumo}</small></div><div class="dia-trens trem-cards" title="Quanto mais vezes remarcado, mais feio (FEI · CUSTOSO 1-2 · TRAPAIADO 3+ ou atrasada)">${trens}</div>` : ''}${amH}${hordaH}${semanaCards()}</aside></div>`;
   return vitrine({ k: 'c:agenda:meu-dia', v: 'meu-dia', title: `🗓 MEU DIA · ${dayName(d)} ${fmtDM(d)}`, sub: `${timed.length} com hora · ${loose.length} na bagunça${rits.length ? ` · ${rits.length} ritual(is)` : ''}`, topo: `assets/topo/rotina-${lightNow() === 'noite' ? 'noite' : 'dia'}.webp`, host: anfDoDia(1), shut, body });
 }
 
@@ -229,7 +235,7 @@ function semCard(ui, shut) {
   const hours = r?.hours?.length ? r.hours : ['07', '08', '09', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22'];
   const slotOf = (hm) => [...hours].reverse().find((h) => toMin(h) <= toMin(hm)) || hours[0];
   const now = new Date(), nowM = now.getHours() * 60 + now.getMinutes(), cur = [...hours].reverse().find((h) => toMin(h) <= nowM), rotOff = camHidden().has('rot');
-  const cells = {}, head = [], origTip = (t) => { const o = origemOf(t); return o.full ? ` · de: ${esc(o.full)}` : ''; };
+  const cells = {}, head = [], origTip = (t) => { const o = origemOf(t); return o.full ? `\n📍 ${esc(o.full)}` : ''; };
   const put = (day, h, html) => ((cells[day + '|' + slotOf(h)] ||= []).push(html));
   for (const day of days) {
     const it = day < td ? { timed: [], loose: [], tucked: [], rits: [], ritsAt: [], blocks: [], blocksAt: [] } : dayItems(day), pk = (k) => (picked === k ? 'picked' : ''); // dia que passou: vazio (as atrasadas moram em HOJE)
@@ -755,3 +761,6 @@ export function habList() {
     <p class="meta" style="margin:8px 0 0">${falta ? `Faltam ${falta}. Dá pra marcar depois no MEU DIA.` : '🌟 Todos marcados hoje.'}</p></div>`;
 }
  // v9.9/v10 (pedido do dono): a MESMA janela do ☀ REVISAR do PRIMO, inteira (hábitos de ontem e de hoje, atrasadas…)
+
+// v13.2: <details data-ls="chave"> lembra se ficou aberto (os TREM de AMANHÃ)
+document.addEventListener('toggle', (e) => { const d = e.target; if (d?.matches?.('details[data-ls]')) ls.set(d.dataset.ls, d.open ? '1' : '0'); }, true);
