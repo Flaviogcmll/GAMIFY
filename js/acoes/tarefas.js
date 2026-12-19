@@ -85,6 +85,8 @@ export function completeTask(t, d, auto = false) {
   if (auto) t.auto = true; else delete t.auto;
   if (!auto) t.doneH = new Date().getHours(); else delete t.doneH; // v11.5: a HORA em que foi feita (pro RELATÓRIO DA SEMANA: suas melhores horas)
   delete t.cancelAt;
+  // v13.2 (pedido do dono: "concluí CRIAR APRESENTAÇÃO: se a grande foi feita, as menores também"): os passos abertos vão junto (sem XP; o XP é da mãe)
+  if (!auto) for (const k of descendants(t)) if (!k.cycle && (R.isOpen(k) || k.st === 'wait')) { Object.assign(k, { st: 'done', doneAt: d, xp: 0, auto: true, byParent: t.id }); delete k.doneH; }
   S._epoch++;
   const extra = checkParent(t.parent, d);
   if (t.block) checkBlock(t.block, d);
@@ -110,15 +112,19 @@ function uncompleteTask(t) {
   removeLoot(t);
   t.st = '';
   for (const k of ['doneAt', 'doneH', 'xp', 'onTime', 'early', 'auto', 'cancelAt']) delete t[k];
+  for (const k of S.quests.tasks) if (k.byParent === t.id && k.st === 'done') { k.st = ''; for (const f of ['doneAt', 'xp', 'auto', 'byParent']) delete k[f]; } // v13.2: desmarcar a mãe devolve os passos que ela levou
   if (t.parent) {
     const p = T(t.parent);
     if (p && p.st === 'done' && p.auto) uncompleteTask(p);
   }
   if (t.block) { const b = B(t.block); if (b?.st === 'done') reopenBlock(b); }
 }
-function checkBlock(id, d) {
+function checkBlock(id, d, force = false) {
   const b = B(id);
   if (!b || b.st === 'done') return;
+  // v13.2 (pedido do dono: "concluí a última tarefa e ele fechou o bloco inteiro; eu queria pôr mais uma"): o bloco NÃO fecha mais sozinho.
+  // Fica PRONTO PRA FECHAR (R.prontoFechar) e quem fecha é você, no ✓ do cabeçalho (doneAll). O bloco 🔁 continua fechando sozinho (pra renascer).
+  if (!force && !b.cycle) return;
   const items = S.quests.tasks.filter((t) => t.block === id);
   if (items.length && items.every((t) => t.st === 'done' || t.st === 'cancel') && items.some((t) => t.st === 'done')) {
     Object.assign(b, { st: 'done', doneAt: d, xp: R.blockXp(b) });
@@ -293,13 +299,15 @@ function removeLoot(t, day = null) { // v12: day = só o que caiu nesse dia (des
 /** v6.4: CONCLUIR TUDO de um bloco (um commit só; o bloco fecha sozinho se era o que faltava) */
 export function doneAll(blockId) {
   const list = S.quests.tasks.filter((t) => t.block === blockId && R.isOpen(t));
-  if (!list.length) return;
+  const b = B(blockId);
+  if (!list.length && !(b && R.prontoFechar(S, b))) return;
   S._closedBlock = null; S._bossDown = null;
   return commit(['quests'], () => {
     const d = today(); let n = 0;
     let parada = null;
     for (const t of list) if (R.isOpen(t)) { completeTask(t, d); n++; parada = (!R.isOpen(t) && addParada(t, d)) || parada; }
-    return { msg: `✓ ${n} tarefa(s) concluída(s) de uma vez.`, feedback: { closedBlock: S._closedBlock, boss: S._bossDown || undefined, parada } };
+    checkBlock(blockId, d, true); // v13.2: o ✓ do cabeçalho conclui o que falta E fecha o bloco
+    return { msg: n ? `✓ ${n} tarefa(s) concluída(s) e o bloco fechado.` : '✓ Bloco fechado.', feedback: { closedBlock: S._closedBlock, boss: S._bossDown || undefined, parada } };
   }, { label: 'concluir tudo do bloco' });
 }
 /** v10.5 (pedido do dono): CANCELAR o bloco inteiro. As tarefas abertas viram canceladas e o bloco fecha SEM XP (b.canceled).

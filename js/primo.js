@@ -7,7 +7,7 @@ import { S } from './store.js';
 import * as R from './rules.js';
 import * as A from './actions.js';
 import { esc, today, fmtDM, lightNow } from './util.js';
-import { openModal, closeModal, toast, segBar } from './ui.js';
+import { openModal, closeModal, toast, segBar, statusChips } from './ui.js';
 import { sfx } from './audio.js';
 import { confetti } from './fx.js';
 import { drawPortrait, drawMascot, PW, PH } from './pdraw.js';
@@ -114,6 +114,12 @@ export function paintSpeech() {
     // v11.3: redesenho (abrir/fechar bloco, trocar de aba) não faz ele falar de novo a mesma frase
     if (!src.typed && falou.get(src.text) > Date.now() - 10 * 60000) src.typed = true;
     if (!src.typed) { src.typed = true; falou.set(src.text, Date.now()); talkUntil = Date.now() + src.text.length * 26; say(el, src.text); } else if (!el.classList.contains('typing')) el.textContent = src.text;
+    // v13.2 (pedido do dono: "a fala embaixo do PRIMO é temporária, some depois de um tempo"): o balão do painel some sozinho
+    if (kind === 'ambient') {
+      const left = (falou.get(src.text) || Date.now()) + src.text.length * 26 + 12000 - Date.now();
+      el.classList.toggle('quiet', left <= 0); clearTimeout(el._q);
+      if (left > 0) el._q = setTimeout(() => el.classList.add('quiet'), left);
+    }
   }
 }
 
@@ -199,7 +205,6 @@ export function primoAfterRender() {
 }
 
 // ───────────────────────── o cartão e a central do PRIMO ─────────────────────────
-const hearts = () => { const b = bond(); return `<span class="hearts" title="Amizade: ${b.pts} (afague, converse, cumpra pedidos)">${'♥'.repeat(b.hearts)}${'♡'.repeat(5 - b.hearts)}</span>`; };
 function askHtml() {
   const a = PS.askInfo();
   return `<div class="pask ${a.done ? 'done' : a.ok ? 'ok' : ''}"><div class="pask-t">🎯 PEDIDO DO DIA</div><div>${esc(a.text)}</div>
@@ -239,22 +244,6 @@ function sapoLine() {
   const td = today(), s = R.openTasks(S).filter((t) => t.prio && t.st !== 'wait' && t.color !== 'black').sort((a, b) => (a.due || '9').localeCompare(b.due || '9'))[0];
   if (!s) return `<div class="psapo vazio" data-act="sapo-escolher" title="Marque uma tarefa como 🐸 SAPO (a que importa)">🐸 Sem SAPO hoje. Qual é a que importa? <u>marcar</u></div>`;
   return `<div class="psapo" data-act="edit-task" data-id="${s.id}" title="Seu SAPO: engole primeiro, o resto desce fácil">🐸 <b>SAPO:</b> ${esc(String(s.text).replace(/\s*\(\d+\s*XP\)/i, '').replace(/^\s*(↳|>)\s*/, '').slice(0, 60))}${s.due && s.due < td ? ' <small>atrasado</small>' : ''}<button type="button" class="sapo-go" data-act="comecar5" data-id="${s.id}" title="Só começar: 5 minutos">▶ 5 MIN</button></div>`;
-}
-/** v10.18 FREIO DEPOIS DO PICO: ontem rendeu muito acima do seu normal → hoje o teto do dia é menor e o PRIMO avisa */
-function freioLine() {
-  const f = R.freio(S); if (!f) return '';
-  return `<div class="ptip freio" data-phase="vale" title="Depois de um dia muito acima do normal costuma vir um tombo. Um dia mais leve hoje segura o ritmo (REGRAS → ⚙ A ENGRENAGEM → FREIO DEPOIS DO PICO)."><b>🛑 FREIO</b> Ontem foi pico: ${f.ontem} feitas (seu normal é ${f.media}). Hoje o teto é ${f.teto}, vai com calma.<small>descansar hoje é o que deixa amanhã render</small></div>`;
-}
-function primoTip() {
-  return freioLine() + primoTip0();
-}
-function primoTip0() {
-  if (!R.neuroOn(S, 'clock')) return sapoLine();
-  const c = R.bodyClock(S);
-  const h = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}` : `${m} min`);
-  const meta = [c.key === 'sono' ? `acordar ${c.wake}` : `dormir ${c.bed} (faltam ${h(c.toBed)})`, c.meal ? `comer ${c.meal.at}${c.meal.in ? ` (em ${h(c.meal.in)})` : ' (agora)'}` : '', ['despertar', 'foco', 'vale'].includes(c.key) ? `café até ${c.coffeeUntil}` : '', ['vale', 'pico2'].includes(c.key) ? `treino até ${c.trainUntil}` : ''].filter(Boolean).join(' · ');
-  const curto = c.tip.split(/(?<=[.!?])\s/)[0];
-  return sapoLine() + `<div class="ptip" data-phase="${c.key}" title="Relógio do corpo (REGRAS → 🧠): ${esc(c.tip)}"><b>${c.icon} ${esc(c.name)}</b> ${esc(curto)}<small>${esc(meta)}</small></div>`;
 }
 export function primoMood() {
   const g = R.dailyGoal(S), st = R.dayStatus(S, today());
@@ -351,20 +340,37 @@ function body(big, compact = false) {
 export function primoHead() {
   const c = R.companion(S), pet = PS.petState(), mk = primoMood(), m = MOODS[mk], st = primoState();
   const status = st.act !== 'idle' ? `${esc(c.name)} está ${esc(st.label)}` : moodLine(mk, m, c.name);
-  // v13.1 (pedido do dono: "o cartão do PRIMO na direita só tem os status; funde com o do porco lá em cima, tudo uma coisa só"):
-  // um cartão só: o SAPO e a dica do relógio, o PRIMO com a BRASINHA e a fala, e embaixo status, BRASINHA, lobo e o pedido do dia
-  return `<div class="pcard side-head pfull" data-mood="${mk}">${primoTip()}<div class="phead">${heroStage(c, pet, mk)}
+  // v13.2 (pedido do dono: "esses textos saem da tela, tá poluindo"): a dica do relógio do corpo e o FREIO viram botõezinhos (🧠 / 🛑) que o PRIMO fala
+  // quando você toca; a fala dele some sozinha depois de um tempo; o nome e os corações saíram; a BRASINHA e o GUARANÁ têm o cartão deles;
+  // os status do dia (que moravam na JORNADA) ficam aqui, perto dele.
+  const chips = statusChips(R.dayStatus(S, today()), R.alerts(S, today()));
+  return `<div class="pcard side-head pfull" data-mood="${mk}">${sapoLine()}<div class="phead">${heroStage(c, pet, mk)}
       <div class="speech" id="comp-speech" data-pspeech="ambient" data-act="comp-poke" title="toque pra ouvir outra"></div>
-      <div class="meta pstat">${status}${st.left ? ` · <span data-countdown="${Date.now() + st.left}">${mmss(st.left)}</span>` : ''}<span class="pname">${hearts()}<button class="icon-btn" data-act="comp-rename" title="Nome do ${esc(c.name)}" aria-label="Renomear">✎</button></span></div></div>
-    <div class="pfoot">${statusIcons()}<div class="pfoot-l">${brasLine(pet)}${loboLine()}</div>${askHtml()}</div></div>`;
+      <div class="meta pstat">${status}${st.left ? ` · <span data-countdown="${Date.now() + st.left}">${mmss(st.left)}</span>` : ''}</div></div>
+    <div class="pdicas">${dicaBtns()}</div>${chips ? `<div class="pchips">${chips}</div>` : ''}${askHtml()}</div>
+    <div class="pcard pduo">${brasLine(pet)}${loboLine()}</div>`;
+}
+/** 🧠 a dica do relógio do corpo (neurociência) e 🛑 o FREIO: um toque e o PRIMO fala */
+function dicaBtns() {
+  const out = [];
+  if (R.neuroOn(S, 'clock')) { const c = R.bodyClock(S); out.push(`<button type="button" class="pdica" data-act="primo-dica" data-k="clock" title="${esc(c.name)}: toque pra dica do relógio do corpo">🧠 <small>${esc(c.icon)} ${esc(c.name)}</small></button>`); }
+  const f = R.freio(S); if (f) out.push(`<button type="button" class="pdica freio" data-act="primo-dica" data-k="freio" title="FREIO: ontem foi pico">🛑 <small>FREIO</small></button>`);
+  return out.join('');
+}
+function dicaTexto(k) {
+  if (k === 'freio') { const f = R.freio(S); return f ? `Ontem foi pico: ${f.ontem} feitas (seu normal é ${f.media}). Hoje o teto é ${f.teto}, vai com calma.` : ''; }
+  const c = R.bodyClock(S);
+  const h = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}` : `${m} min`);
+  const meta = [c.key === 'sono' ? `acordar ${c.wake}` : `dormir ${c.bed} (faltam ${h(c.toBed)})`, c.meal ? `comer ${c.meal.at}${c.meal.in ? ` (em ${h(c.meal.in)})` : ' (agora)'}` : ''].filter(Boolean).join(' · ');
+  return `${c.icon} ${c.name}: ${c.tip}${meta ? ` (${meta})` : ''}`;
 }
 export function primoCard() {
   const c = R.companion(S);
-  return `<div class="card comp-card"><header><h2>${esc(c.name)}</h2><span class="row" style="gap:6px;flex-wrap:nowrap">${hearts()}<button class="icon-btn" data-act="comp-rename" title="Nome" aria-label="Renomear">✎</button></span></header>${body(false, true)}</div>`; // v8.5: a imagem e a fala moram no primoHead void n; // v6.3: o PRIMO voltou pro cantinho dele (pedido do dono)
+  return `<div class="card comp-card"><header><h2>${esc(c.name)}</h2></header>${body(false, true)}</div>`; // v8.5: a imagem e a fala moram no primoHead void n; // v6.3: o PRIMO voltou pro cantinho dele (pedido do dono)
 }
 export function openPrimoHub() {
   const c = R.companion(S), b = bond(), pet = PS.petState();
-  const m = openModal(`<h2>🔥 ${esc(c.name)} <small class="meta">· ${esc(b.name)} ${hearts()}</small></h2>${body(true)}
+  const m = openModal(`<h2>🔥 ${esc(c.name)} <small class="meta">· ${esc(b.name)}</small></h2>${body(true)}
     <div class="meta" style="margin-top:8px">BRASINHA: <b>${esc(pet.name)}</b>${pet.max ? ' · FÊNIX!' : ` · 🔥 ${Math.max(0, pet.calor + pet.hoje)}/${pet.need} de calor pra crescer`} · ${bankSize()} frases e ${saberCount()} curiosidades verificadas</div>
     <div class="actions"><button class="btn pri" data-close>FECHAR</button></div>`, { wide: true });
   mountPortraits(m);
@@ -391,6 +397,7 @@ function openDiary() {
 export function extendPrimo(ACTIONS, FORMS) {
   FORMS['comp-rename'] = (f) => { A.renameCompanion(f.n.value); closeModal(); };
   Object.assign(ACTIONS, {
+    'primo-dica': (d) => { const t = dicaTexto(d.k); if (t) primoSay(t); },
     'comp-poke': () => { if (R.neuroOn(S, 'ciencia') && Math.random() < 0.3) import('./ciencia.js').then((m) => import('./vila.js').then((v) => v.bark('primo', 2, m.lembrete(), true))); else primoReact('carinho'); }, // v10.2: às vezes, tocar no PRIMO = ele relembra uma da CIÊNCIA
     'comp-rename': () => openModal(`<form data-form="comp-rename"><h2>nome do companheiro</h2><input class="inp" name="n" value="${esc(R.companion(S).name)}" maxlength="12" autofocus aria-label="Nome"><div class="actions"><button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">SALVAR</button></div></form>`),
     'claude-ok': (d) => { const r = A.claudeApprove(d.id); if (r?.error) toast(esc(r.error), 'bad'); else sfx('upgrade'); closeModal(); setTimeout(openClaude, 60); },

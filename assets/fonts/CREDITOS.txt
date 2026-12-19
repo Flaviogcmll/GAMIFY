@@ -1,5 +1,5 @@
-Pixelify Sans
-Copyright 2021 The Pixelify Sans Project Authors (https://github.com/eifetx/Pixelify-Sans)
+Jersey 10
+Copyright 2023 The Soft Type Project Authors (https://github.com/scfried/soft-type-jersey)
 Licença: SIL Open Font License 1.1 (texto completo em OFL.txt, nesta pasta).
-Arquivos: pixelify-sans-latin.woff2 e pixelify-sans-latin-ext.woff2 (subconjuntos latino e latino estendido, sem modificação, do Google Fonts).
-Uso no GAMIFY: títulos e números (v11).
+Arquivos: jersey10-latin.woff2 e jersey10-latin-ext.woff2 (subconjuntos latino e latino estendido, sem modificação, do Google Fonts).
+Uso no GAMIFY: títulos (v13.2, no lugar da Pixelify Sans).

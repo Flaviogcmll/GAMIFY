@@ -24,6 +24,12 @@ const TABS = [['loja', '🎪 COMPRAR'], ['mochila', '🛍 SACOLA'], ['contas', '
 const CONTAS = [['ouro', '$ CARTEIRA'], ['forjados', '⚒ FORJADOS'], ['hist', '🧾 NOTA FISCAL']];
 const norm = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
 // busca da FEIRA: filtra os produtos na tela, sem redesenhar (abre as barracas que têm o que você procura)
+// v13.2 (pedido do dono): a busca mora no banner, perto da EVE LÃ. Tocar nela em SACOLA/CONTAS volta pro COMPRAR.
+document.addEventListener('focusin', (e) => {
+  if (!e.target.matches?.('[data-feira-q]') || document.querySelector('#main .shop .item')) return;
+  document.querySelector('#main [data-act="ltab"][data-tab="loja"]')?.click();
+  setTimeout(() => document.querySelector('#main [data-feira-q]')?.focus(), 60);
+});
 document.addEventListener('input', (e) => {
   const inp = e.target.closest?.('[data-feira-q]'); if (!inp) return;
   const q = norm(inp.value.trim()), root = document.getElementById('main'); if (!root) return;
@@ -148,7 +154,7 @@ export function feiraMoedas() {
   let vira = '';
   if (R.neuroOn(S, 'zera')) { const td = today(), seg = addDays(weekStart(td), 7), dias = diffDays(td, seg); vira = ` · o saldo vira ${dias <= 1 ? 'amanhã' : `em ${dias} dias`} (${Math.round(R.POUPA * 100)}% fica na poupança${tot.balance > 0 ? `: ${fmtN(Math.max(0, Math.round(tot.balance * R.POUPA)))}` : ''})`; }
   const nivTip = `Nível ${tot.level} · ${tot.title}: ${fmtN(tot.into)}/${fmtN(tot.need)} XP pro próximo${ch.n ? ` · CAP. ${ch.n} ${ch.title || ''}` : ''}`;
-  return `<div class="fh-moedas"><span class="fh-m lv" title="${esc(nivTip)}"><small>NÍVEL</small><b class="num">${tot.level}</b><i>${esc(tot.title)}</i></span><span class="fh-m xp" title="XP pra gastar na FEIRA${esc(vira)}"><small>XP</small><b class="num">${fmtN(tot.balance)}</b></span><span class="fh-m fe" title="FERRO: a moeda do FERREIRO"><small>FERRO</small><b class="num">${fmtN(tot.gold)}</b></span><span class="fh-m tk" title="tickets 🎟 (as recompensas grandes)"><small>🎟 TICKETS</small><b class="num">${tot.tickets}</b></span></div>`;
+  return `<div class="fh-moedas"><span class="fh-m lv" title="${esc(nivTip)}"><small>NÍVEL</small><b class="num">${tot.level}</b><i>${esc(tot.title)}</i></span><span class="fh-m xp" title="XP pra gastar na FEIRA${esc(vira)}"><small>XP</small><b class="num">${fmtN(tot.balance)}</b></span><span class="fh-m fe" title="FERRO: a moeda do FERREIRO"><small>FERRO</small><b class="num">${fmtN(tot.gold)}</b></span><span class="fh-m tk" title="tickets 🎟 (as recompensas grandes)"><small>🎟 TICKETS</small><b class="num">${tot.tickets}</b></span></div><div class="feira-q fq-ban"><input class="inp" type="search" data-feira-q placeholder="🔍 procurar na feira (ex.: banho, jogo, pc)" aria-label="Procurar na feira" autocomplete="off"></div>`;
 }
 export function viewShop(ui) {
   const tot = R.totals(S), shop = R.shopState(S), sub = CONTAS.some(([k]) => k === ui.ltab) ? ui.ltab : ui.ltab === 'contas' ? 'ouro' : '';
@@ -159,7 +165,7 @@ export function viewShop(ui) {
   const vitrine = (key, title, sub, body) => { const ck = 'c:shop:' + key, shut = isCollapsed(ck); return `<section class="vitrine ${shut ? 'shut' : ''}" data-v="${key}"><header class="vit-h" data-act="collapse" data-k="${ck}" title="Toque pra recolher ou abrir" style="--img:url('${new URL(`assets/topo/${key === 'tav' ? 'shop' : 'ferreiro'}-${dn}.webp`, document.baseURI).href}')"><div><h2><span class="chev">${shut ? '▸' : '▾'}</span> ${title}</h2><p>${sub}</p></div><span class="vit-fx ${shop.mult > 1 ? 'caro' : ''}" title="Preço de hoje: índice x${shop.econ.toFixed(2).replace('.', ',')} (sua média de 14 dias)${shop.status.list.filter((x) => x.shop).map((x) => ' · ' + x.name).join('')}">${fx}</span></header><div class="vit-b">${body}</div></section>`; }; /* v12.1: o corpo sempre vem (a busca acha dentro do recolhido); o CSS esconde */ // v10.5: o PREÇO DE HOJE mora discreto no banner
   const contas = () => `<div class="pills feira-contas">${CONTAS.map(([k, n]) => `<button class="pill ${k === sub ? 'on' : ''}" data-act="ltab" data-tab="${k}"><span>${n}</span></button>`).join('')}</div>` + (sub === 'forjados' ? forjados() : sub === 'hist' ? hist() : ouro());
   const body = tab === 'mochila' ? mochila() : tab === 'contas' ? contas()
-    : `<div class="feira-q"><input class="inp" type="search" data-feira-q placeholder="🔍 procurar na feira (ex.: banho, jogo, pc)" aria-label="Procurar na feira" autocomplete="off"></div><div class="empty feira-nada" hidden>nada com esse nome.</div>` + vitrine('tav', '🧪 ALQUIMISTA', 'Os prazeres do dia a dia. Compre ANTES de aproveitar: vai pra SACOLA.', taverna(tot, shop))
+    : `<div class="empty feira-nada" hidden>nada com esse nome.</div>` + vitrine('tav', '🧪 ALQUIMISTA', 'Os prazeres do dia a dia. Compre ANTES de aproveitar: vai pra SACOLA.', taverna(tot, shop))
       + vitrine('fer', '⚒ FERREIRO', 'Conquistas da vida real: XP + gold. Cada nível destrava itens novos. Uma BARRACA por categoria.', barracas(tot, shop, ui));
   return `${shop.locked ? `<div class="banner bad">🔒 Loja trancada: ${shop.overdue} tarefas atrasadas. Resolva ou remarque TODAS e ela abre. <a href="#agenda">ver prazos →</a></div>` : ''}
     ${tiles(TABS.map(([k, n]) => ({ label: '', value: n + (k === 'mochila' && R.bag(S).length ? ` · ${R.bag(S).length}` : ''), cls: 'gold', act: 'ltab', data: { tab: k }, on: tab === k, tone: k === 'loja' ? 'premio' : 'neutro' }))).replace('stats tiles', 'stats tiles feira-tiles')}

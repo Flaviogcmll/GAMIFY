@@ -323,6 +323,7 @@ export function syncLists() {
   let changed = false;
   const byId = new Map(S.quests.tasks.map((t) => [t.id, t])), blk = new Map(S.quests.blocks.map((b) => [b.id, b]));
   if (rehomeBlocks()) changed = true; // v10.7: nenhum bloco fica numa janela apagada
+  if (colsFix()) changed = true; // v13.2: todo bloco guarda a coluna (a ordem não muda sozinha)
   // v12: tarefa de primeiro nível que mora na janela RITUAIS é 🔁 (COBRADO, a cada 7 dias, até você mudar)
   for (const t of S.quests.tasks) if (!t.cycle && !t.parent && R.isOpen(t) && blk.get(t.block)?.win === R.RIT_WIN) { t.cycle = true; t.cobra = true; t.volta ||= { every: 7 }; if (!t.due && !t.plano) { t.due = td; t.dueSet = td; } changed = true; }
   // v12.4 (pedido do dono): RITUAL = 🔁 que mora na janela RITUAIS (cobrado); em qualquer outro lugar é VAI E VOLTA (sem cobrança)
@@ -390,6 +391,22 @@ export function blockTo(b, dest) {
 }
 /** v10.7: pra onde vão os blocos que ficaram sem janela visível (a 1ª janela que sobrou) */
 export const fallbackDest = (skip) => { const g = R.liveGroups(S).find((x) => x !== skip); if (g) return 'g:' + g; const w = R.windows(S).find((x) => 'w:' + x.id !== skip); return w ? 'w:' + w.id : null; };
+/** v13.2 ORDEM QUE NÃO MUDA (pedido do dono): todo bloco aberto e toda caderneta guardam a coluna (col). Sem ela, a coluna saía da
+ *  posição na lista, e qualquer bloco que fechava, explodia ou sumia pelo filtro 👁/📌/🌱 fazia os de baixo pularem de coluna.
+ *  Quem não tem ganha a coluna em que já aparecia (posição na ordem % 2): nada muda de lugar na 1ª vez e daí em diante fica. */
+export function colsFix() {
+  const cads = S.quests.cadernetas || [], cadIds = new Set(cads.map((c) => c.id)), by = new Map();
+  const put = (k, x) => { if (!by.has(k)) by.set(k, []); by.get(k).push(x); };
+  for (const b of S.quests.blocks) if (b.st !== 'done' && !b.exploded && !(b.cad && cadIds.has(b.cad))) put(b.group === 'bs' ? 'bs' : b.win ? 'w:' + b.win : b.group, b);
+  for (const c of cads) put(c.win || '', c);
+  let ch = false;
+  for (const l of by.values()) {
+    const base = Math.min(0, ...l.filter((x) => !x.name).map((x) => x.ord ?? 0));
+    const cl = l.filter((x) => x.name), nc = cl.length; /* caderneta sem ordem fica em cima, na ordem em que foi criada (igual à tela) */
+    l.map((x) => [x, x.ord ?? (x.name ? base - (nc - cl.indexOf(x)) : 0)]).sort((a, z) => a[1] - z[1]).forEach(([x], i) => { if (!Number.isInteger(x.col) || x.col < 0) { x.col = i % 2; ch = true; } });
+  }
+  return ch;
+}
 /** v10.7: bloco de uma janela de fábrica apagada (criado por um caminho antigo) muda pra uma janela visível */
 export function rehomeBlocks() {
   const hid = S.core.hiddenGroups || [];

@@ -4,16 +4,19 @@ import { S } from './store.js';
 import * as R from './rules.js';
 import { esc, today, addDays } from './util.js';
 import { segBar } from './ui.js';
+import { vportInl } from './vport.js'; // v13.2: o BOSS DA SEMANA é o cartão de verdade do boss
 
 /** v10.14 BOSS DA SEMANA (pedido do dono: "igual às missões da semana, marco só UM"): no lugar do BOSS DO CAPÍTULO
- *  v13.1 (pedido do dono: "missões e boss da semana ocupam menos espaço, mais minimalista"): uma linha com a vida embaixo */
+ *  v13.1 (pedido do dono: "missões e boss da semana ocupam menos espaço, mais minimalista"): uma linha com a vida embaixo
+ *  v13.2 (pedido do dono: "o boss da semana podia ser uma viewport do boss"): embaixo da linha, o cartão de verdade do bloco (marcar, escrever, abrir) */
 function wbCard(wb, sunday) {
   const b = wb.b, nm = sunday ? 'próxima semana' : 'semana';
   const tip = `Boss da ${nm}: as tarefas dele valem x${String(R.WBOSS_MULT).replace('.', ',')} · fechar o bloco até domingo = +${R.WBOSS_XP} XP e +1 🎟`;
   return `<div class="wb-mini ${wb.won ? 'won' : ''}" data-nocol title="${tip}"><span class="wb-ic" aria-hidden="true">👹</span>
     ${b ? `<button type="button" class="wb-name" data-act="jump-block" data-id="${b.id}" data-full="${esc(R.blockName(b))}">${wb.won ? '🏆 ' : ''}${esc(R.blockName(b))}</button><small class="num">${wb.done}/${wb.items}</small>` : `<span class="meta wb-name">boss da ${nm}: escolha um bloco</span>`}
     <button class="btn sm ghost" data-act="wboss-pick">${b ? 'TROCAR' : 'ESCOLHER'}</button>
-    ${b ? `<span class="wb-hp">${segBar(wb.won ? 0 : 1 - wb.pct, 'hp')}</span>` : ''}</div>`;
+    ${b ? `<span class="wb-hp">${segBar(wb.won ? 0 : 1 - wb.pct, 'hp')}</span>` : ''}
+    ${b && !wb.won ? vportInl(b.id, '', '👹 O BOSS, DE VERDADE', 'wb-vp') : ''}</div>`;
 }
 /** v13.1 (pedido do dono): as MISSÕES DA SEMANA viram 3 POST-ITS quadradinhos (☐ conclui, tocar no texto abre a tarefa) */
 const PN_COR = ['var(--t-mel-3)', 'color-mix(in srgb, var(--t-rosa) 45%, var(--t-papel-2))', 'color-mix(in srgb, var(--t-musgo-2) 40%, var(--t-papel-2))']; // papel de post-it, tirado da paleta das artes
