@@ -659,6 +659,8 @@ export function extendPlanos(ACTIONS, FORMS) {
     'dia-blk-add': (d) => { const b = S.quests.blocks.find((x) => x.id === d.id); if (!b) return; const ds = [...new Set([...(b.dias || []), d.d])].sort(); A.updateBlock(d.id, { dias: ds }); closeModal(); sfx('drop'); toast(`◆ ${esc(R.blockName(b).slice(0, 40))} no dia ${fmtDM(d.d)}. Arraste pra uma hora, se quiser.`); window.__render?.(); },
     'dia-blk-del': (d) => { const b = S.quests.blocks.find((x) => x.id === d.id); if (!b) return; const ds = (b.dias || []).filter((x) => x !== d.d); A.updateBlock(d.id, { dias: ds.length ? ds : undefined, ...(ds.length ? {} : { at: undefined }) }); sfx('tab'); window.__render?.(); },
     'dia-zone': (d) => { if (picked) dropZone(picked, d.z); else toast('Arraste uma tarefa até aqui (no celular: toque na tarefa e depois aqui).'); },
+    'wb-tog': () => { ls.set('gamify-ui:wb-open', ls.get('gamify-ui:wb-open') === '1' ? '0' : '1'); sfx('tab'); window.__render?.(); }, /* v13.3 recolher o BOSS DA SEMANA */
+    'mp-tog': () => { ls.set('gamify-ui:mp-shut', ls.get('gamify-ui:mp-shut') === '1' ? '0' : '1'); sfx('tab'); window.__render?.(); }, /* v13.3 recolher as MISSÕES DA SEMANA */
     'hab-ontem': () => { habOntem = !habOntem; window.__render?.(); },
     'hab-set': (d) => { A.setHabit(d.d || today(), d.h, d.v); sfx(d.v === 'x' ? 'habit' : 'tab'); const m = document.querySelector('.modal .hab-list'); if (m) { m.outerHTML = habList(); window.__deaccent?.(document.querySelector('.modal')); } else window.__render?.(); },
     horda: () => openHorda(),
