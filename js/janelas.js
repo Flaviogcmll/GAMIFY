@@ -9,13 +9,12 @@ import { S } from './store.js';
 import * as A from './actions.js';
 import * as R from './rules.js';
 import { esc, today, addDays, weekday, fmtDM, fmtN, DOW, diffDays } from './util.js';
-import { gcalLink } from './gagenda.js';
 import { openModal, closeModal, toast, segBar, passosEd } from './ui.js';
 import { px } from './icons.js';
 import { confetti } from './fx.js';
 import { sfx } from './audio.js';
 import { imgSection, fillImgs } from './imgs.js';
-import { vportMount } from './vport.js'; // v13.1: o bloco da tarefa em cima da janela
+import { vportMount, vportInl, vportInlFoco } from './vport.js'; // v13.1: o bloco da tarefa em cima da janela
 
 // ───────────────────────── JANELAS ─────────────────────────
 const MARK_RE = { star: /⭐\s*/g, home: /🛡\s*/g, money: /\s*💰/g, xp: /\s*\(\d+\s*XP\)/gi };
@@ -105,7 +104,7 @@ export function editTask(id) {
     <div class="mhead"><span class="mtype">${p.mini ? '⚔ mini-boss' : p.step ? '↳ passo' : 'tarefa'}</span><span class="mwhere">${esc(where)}</span>
       <span class="chip xp" title="${now.parts.length ? esc(now.parts.join(' · ')) : 'XP desta tarefa'}">${t.st === 'done' ? `+${t.xp}` : now.xp} XP</span></div>
     <textarea class="inp mtitle" id="t-text" name="text" rows="2" aria-label="Texto" autofocus>${esc(t.text.replace(MARK_RE.star, '').replace(MARK_RE.home, '').replace(MARK_RE.xp, '').replace(/💰/g, '$').replace(/^(⚔|↳|>)\s*/, '').trim())}</textarea>${(t.pragaLog || []).length ? `<p class="meta" title="Motivos que você escreveu ao remarcar um TREM TRAPAIADO">🐛 ${t.pragaLog.map((x) => `${esc(x.d.slice(8))}/${esc(x.d.slice(5, 7))}: ${esc(x.why)}`).join(' · ')}</p>` : ''}
-    ${(() => { const b = [R.isOpen(t) && `<button type="button" class="btn sm pri" data-act="comecar5" data-id="${id}" title="Só começar: 5 minutos e pronto. Aguentou = vitória pequena (+${R.COMECO_XP} XP). Continuar é escolha.">▶ COMEÇAR 5 MIN</button>`, R.isOpen(t) && `<button type="button" class="btn sm" data-act="foco-open" data-id="${id}" title="Esconde o resto do app: só esta tarefa, os passos e o cronômetro">🔥 MODO FOCO</button>`, t.block && !p.step && `<button type="button" class="btn sm" data-act="add-step" data-id="${id}">+ ↳ PASSO</button>`, t.parent && `<button type="button" class="btn sm" data-act="unnest" data-id="${id}" title="Deixa de ser passo e vira uma tarefa normal do bloco (os passos dela vão junto)">↰ VIRAR TAREFA</button>`, moverBtns(t), R.isOpen(t) && t.due && `<a class="btn sm" href="${esc(gcalLink(t, String(t.text || "").replace(/\s*\(\d+\s*XP\)/i, "").replace(/^\s*(↳|>|⚔)\s*/, "").trim()))}" target="_blank" rel="noopener" title="Abre o Google Agenda com esta tarefa já preenchida (data${t.at || t.box?.at ? ' e hora' : ''}): é só salvar lá">📆 GOOGLE</a>`].filter(Boolean); return b.length ? `<div class="macts">${b.join('')}</div>` : ''; })()}
+    ${(() => { const b = [R.isOpen(t) && `<button type="button" class="btn sm pri" data-act="comecar5" data-id="${id}" title="Só começar: 5 minutos e pronto. Aguentou = vitória pequena (+${R.COMECO_XP} XP). Continuar é escolha.">▶ COMEÇAR 5 MIN</button>`, R.isOpen(t) && `<button type="button" class="btn sm" data-act="foco-open" data-id="${id}" title="Esconde o resto do app: só esta tarefa, os passos e o cronômetro">🔥 MODO FOCO</button>`, t.block && !p.step && `<button type="button" class="btn sm" data-act="add-step" data-id="${id}">+ ↳ PASSO</button>`, t.parent && `<button type="button" class="btn sm" data-act="unnest" data-id="${id}" title="Deixa de ser passo e vira uma tarefa normal do bloco (os passos dela vão junto)">↰ VIRAR TAREFA</button>`, moverBtns(t)].filter(Boolean); return b.length ? `<div class="macts">${b.join('')}</div>` : ''; })()}
     <div class="ficha">
     ${R.isOpen(t) ? natuField(t, 't') : ''}
     <label class="lbl" for="t-due">📅 Prazo</label><div class="row qd-row">${quickDue(td)}<input class="inp" type="date" id="t-due" name="due" value="${t.due || ''}" style="width:auto">
@@ -173,8 +172,15 @@ export function editBlock(id) {
   fillImgs(); // v10.14 (pedido do dono): imagens também nos blocos
   vportMount(document.querySelector('.overlay .modal form[data-form="block"]')?.closest('.modal'), id, '', '◆ O BLOCO, DE VERDADE'); // v13.2: aberto de fora (AGENDA, busca…), mostra o cartão dele em cima
 }
+/** v13.4 (pedido do dono: "o PRAZOS mostra PREFEITURA mas não de quem; mostra de onde vem"): JANELA › 📒 CADERNETA › ◆ BLOCO › mãe */
+export function caminho(t) {
+  const b = t?.block && R.findBlock(S, t.block); if (!b) return '';
+  const w = b.group === 'bs' ? 'BOSSES' : R.winOf(S, b)?.name || R.GROUPS[b.group]?.short || '', c = b.cad && (S.quests.cadernetas || []).find((x) => x.id === b.cad);
+  const m = t.parent && S.quests.tasks.find((x) => x.id === t.parent), limpa = (x) => String(x || '').replace(/^\s*(↳|>)\s*/, '').replace(/\s*\(\d+\s*XP\)/i, '');
+  return [w, c && '📒 ' + c.name, (b.group === 'bs' ? '👹 ' : '◆ ') + R.blockName(b), m && limpa(m.text)].filter(Boolean).join(' › ');
+}
 export function distribute() {
-  let scope = 'dated';
+  let scope = 'dated', ver = '';
   const SC = [['dated', 'SÓ AS QUE JÁ TINHAM PRAZO'], ['new', 'SÓ DAR DATA ÀS SEM PRAZO DOS BLOCOS'], ['all', 'TODAS']];
   const draw = () => {
     const plan = R.distributePlan(S, { scope });
@@ -186,9 +192,12 @@ export function distribute() {
       <p class="meta" style="margin:0">${scope === 'dated' ? 'Remarca só as tarefas que JÁ TINHAM prazo e atrasaram. Quem não tinha data continua sem.' : scope === 'new' ? 'Dá data só à próxima ação de cada bloco que está sem prazo. Não mexe nas atrasadas nem na lista SEM PRAZO.' : 'Remarca as atrasadas e também dá data à próxima ação de cada bloco. A lista SEM PRAZO não é mexida.'}</p>
       <p class="meta" style="margin:6px 0 0">${paceTxt ? `Seu ritmo (tarefas concluídas por dia, últimas 8 semanas): ${paceTxt}. Cada dia recebe até 80% do seu ritmo (a folga cobre imprevisto), no máximo ${max}. ` : `Ainda há pouco histórico: uso o máximo de ${max} por dia útil. `}Ordem: ! prioridade, ⭐, depois a mais atrasada primeiro. Feriado não entra.</p>
       <p><b>${plan.length - moved}</b> ganham data nova · <b>${moved}</b> remarcadas${cost ? ` · <b class="${cost > R.totals(S).balance ? 'bad' : 'acc'}">custo ${cost} XP</b> <span class="meta">(saldo ${fmtN(R.totals(S).balance)})</span>` : ''}</p>
-      <div class="list" style="max-height:42vh;overflow:auto">${plan.map((p) => `<div class="li"><div class="lt">${esc(p.text)}<small>${esc(p.why)}</small></div><span class="chip ${p.from ? 'today' : 'soon'}">${p.from ? fmtDM(p.from) + ' → ' : ''}${DOW[weekday(p.to)]} ${fmtDM(p.to)}</span></div>`).join('') || '<div class="empty">nada pra distribuir aqui. 👏</div>'}</div>
+      <div class="list" style="max-height:42vh;overflow:auto">${plan.map((p) => { const t = S.quests.tasks.find((x) => x.id === p.id), cm = caminho(t);
+        return `<div class="li dist-i ${t?.block ? 'tem-vp' : ''}" ${t?.block ? `data-dist-ver="${p.id}" role="button" tabindex="0" title="Ver o bloco dela"` : ''}><div class="lt">${esc(String(p.text).replace(/\s*\(\d+\s*XP\)/i, ''))}<small class="dist-de">${cm ? '📍 ' + esc(cm) : ''}</small><small>${esc(p.why)}${t?.block ? ` · <b class="ed-ver-l">${ver === p.id ? '▾ fechar' : '▸ ver o bloco'}</b>` : ''}</small></div><span class="chip ${p.from ? 'today' : 'soon'}">${p.from ? fmtDM(p.from) + ' → ' : ''}${DOW[weekday(p.to)]} ${fmtDM(p.to)}</span></div>${ver === p.id && t?.block ? vportInl(t.block, t.id, '◆ DE ONDE ELA VEM', 'dist-vp') : ''}`; }).join('') || '<div class="empty">nada pra distribuir aqui. 👏</div>'}</div>
       <div class="actions"><button class="btn" data-close>CANCELAR</button>${plan.length ? `<button class="btn pri" id="dist-apply" ${cost > R.totals(S).balance ? 'disabled' : ''}>APLICAR ${plan.length}${cost ? ` · −${cost} XP` : ''}</button>` : ''}</div>`;
     m.querySelectorAll('[data-scope]').forEach((b) => { b.onclick = () => { scope = b.dataset.scope; draw(); }; });
+    m.querySelectorAll('[data-dist-ver]').forEach((b) => { b.onclick = (e) => { if (e.target.closest('.vport')) return; ver = ver === b.dataset.distVer ? '' : b.dataset.distVer; sfx('tab'); const sc = m.querySelector('.list')?.scrollTop || 0; draw(); const l = m.querySelector('.list'); if (l) l.scrollTop = sc; }; });
+    vportInlFoco(m);
     const ap = m.querySelector('#dist-apply');
     if (ap) ap.onclick = () => { const r = A.applyPlan(plan); if (r?.error) { toast(esc(r.error), 'bad'); return; } closeModal(); toast(`📅 ${plan.length} prazo(s) aplicados. <button class="btn sm" data-act="undo-plan">↺ DESFAZER</button>`, 'good'); };
     window.__deaccent?.(m);

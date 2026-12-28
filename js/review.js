@@ -107,6 +107,8 @@ const VIEW = {
         <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><label class="meta">de <input type="date" class="inp" id="rv-trip-de" value="${addDays(st.prev, 1)}" min="${addDays(today(), -30)}" max="${today()}" style="width:auto"></label>
         <label class="meta">até <input type="date" class="inp" id="rv-trip-ate" value="${addDays(today(), -1) < addDays(st.prev, 1) ? today() : addDays(today(), -1)}" min="${addDays(today(), -30)}" max="${today()}" style="width:auto"></label></div>
         <p class="meta" style="margin:6px 0 0">Esses dias não contam. Ainda fora? "até" = hoje.</p>
+        <p class="lbl" style="margin:10px 0 4px">🧳 Tarefas da chegada (pra hoje):</p>
+        <div class="rv-chegada">${A.CHEGADA.map((x, i) => `<label class="chk"><input type="checkbox" name="rv-cheg" value="${esc(x)}" ${i < 3 ? 'checked' : ''}> ${esc(x)}</label>`).join('')}<input class="inp" id="rv-cheg-extra" placeholder="+ outra (opcional)" maxlength="120"></div>
         <div class="row" style="gap:6px;margin-top:8px"><button class="btn sm" data-rv="trip-no">VOLTAR</button><button class="btn sm pri" data-rv="trip-ok">✈ CONFIRMAR</button></div></div>` : ''}
       <div class="list" ${st.tripForm ? 'hidden' : ''}>
         <button class="li rv-opt" data-rv="trip"><span class="lt">✈ FOI VIAGEM OU VISITA<small>Você escolhe os dias no calendário: eles ficam congelados (sem multa) e os prazos que venceram andam pra frente sem custo.</small></span></button>
@@ -164,11 +166,11 @@ function draw() {
   if (!m || !st) return;
   const key = st.steps[st.i], v = VIEW[key](), n = st.steps.length, fim = v.last || st.i >= n - 1; // v10: no último passo o botão confirma e fecha
   m.innerHTML = `<div class="brief review">${fig('primo', 1, 'pav', 'PRIMO')}
-    <div class="px meta" style="font-size:7px;text-align:center">${st.only ? 'DA CAIXINHA 📬' : st.gap >= GAP_DAYS ? 'BOAS-VINDAS' : 'BOM DIA'} · PASSO ${st.i + 1} DE ${n}</div>
+    <div class="px meta" style="font-size:7px;text-align:center">${st.only ? 'DA BOLSA 🎒' : st.gap >= GAP_DAYS ? 'BOAS-VINDAS' : 'BOM DIA'} · PASSO ${st.i + 1} DE ${n}</div>
     <h2>${esc(v.title)}</h2><div class="speech" id="rv-say"></div>${v.body}
     <div class="actions"><div class="left"><button class="btn sm ghost" data-rv="skip">PULAR TUDO</button></div>
       ${st.i > 0 ? '<button class="btn" data-rv="prev">◄</button>' : ''}${v.next === false ? '' : `<button class="btn pri" data-rv="${fim ? 'end' : 'next'}" autofocus>${v.last ? 'BORA ▶' : fim ? 'PRONTO ✓' : 'PRÓXIMO ►'}</button>`}</div>
-    <label class="meta" style="display:block;text-align:center;margin-top:8px"><input type="checkbox" data-rv-off ${ls.get('gamify-ui:brief-off') === '1' ? 'checked' : ''}> não abrir sozinho (fica na caixinha 📬)</label></div>`;
+    <label class="meta" style="display:block;text-align:center;margin-top:8px"><input type="checkbox" data-rv-off ${ls.get('gamify-ui:brief-off') === '1' ? 'checked' : ''}> não abrir sozinho (fica na 🎒 BOLSA)</label></div>`;
   mountPortraits(m);
   if (st.said !== key + v.line) { st.said = key + v.line; setTimeout(() => { const el = m.querySelector('#rv-say'); if (el) say(el, v.line, { voice: false }); }, 150); } else m.querySelector('#rv-say').textContent = v.line;
   window.__deaccent?.(m);
@@ -211,7 +213,8 @@ function mountReview() {
       if (!de || !ate || ate < de) { toast('O "até" precisa ser depois do "de".', 'bad'); return; }
       st.tripForm = false;
       if (ate >= today()) { closeModal(); A.startTrip(de, null); toast('✈ Modo viagem ligado desde ' + fmtDM(de) + '. Quando voltar, toque em ✈ VOLTEI no PRIMO.', 'good'); return; }
-      A.pastTrip(de, ate); sfx('level');
+      const cheg = [...m.querySelectorAll('[name=rv-cheg]:checked')].map((x) => x.value), ex = m.querySelector('#rv-cheg-extra')?.value.trim(); if (ex) cheg.push(ex);
+      A.pastTrip(de, ate, cheg); sfx('level');
       if (st.i < st.steps.length - 1) st.i += 1; else { closeModal(); return; }
     }
     else if (k === 'dist') { closeModal(); document.querySelector('[data-act="distribute"]')?.click(); return; }

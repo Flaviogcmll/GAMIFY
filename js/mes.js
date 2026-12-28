@@ -7,7 +7,7 @@
 import { S } from './store.js';
 import * as R from './rules.js';
 import * as A from './actions.js';
-import { esc, today, addDays, fmtDM, weekday, calStart, diffDays, lightNow } from './util.js';
+import { esc, today, addDays, fmtDM, weekday, calStart, diffDays, lightNow, holidayName, holidays } from './util.js';
 import { toast, openModal, closeModal } from './ui.js';
 import { sfx } from './audio.js';
 import { vitrine, quem, anfDoDia } from './elenco.js';
@@ -63,8 +63,8 @@ export function mesCard(ui, shut, picked) {
   const MAX = 6; // v10.18 (pedido do dono: "o mês tá muito comprimido"): dias maiores, cabem mais
   const cells = days.map((d) => {
     const its = (byDay[d] || []).sort((a, b) => (a[0] === 'b' ? 0 : 1) - (b[0] === 'b' ? 0 : 1)), out = d.slice(0, 7) !== m, more = its.length - MAX;
-    return `<div class="cal-d ${out ? 'out' : ''} ${d === td ? 'hoje' : ''} ${d < td ? 'past' : ''}" data-cal-drop="dia" data-d="${d}">
-      <button type="button" class="cal-dn" data-act="cal-open" data-v="0" data-d="${d}" title="Abrir o dia ${fmtDM(d)}">${+d.slice(8)}</button>
+    return `<div class="cal-d ${out ? 'out' : ''} ${d === td ? 'hoje' : ''} ${d < td ? 'past' : ''} ${holidayName(d) ? 'feriado' : ''}" data-cal-drop="dia" data-d="${d}">
+      <button type="button" class="cal-dn" data-act="cal-open" data-v="0" data-d="${d}" title="Abrir o dia ${fmtDM(d)}${holidayName(d) ? ' · 🎉 ' + esc(holidayName(d)) : ''}">${+d.slice(8)}</button>${holidayName(d) ? `<small class="fer" data-full="${esc(holidayName(d))}">🎉 ${esc(holidayName(d))}</small>` : ''}
       ${its.slice(0, MAX).map(([k, x]) => pill(x, k, d, picked, true)).join('')}${more > 0 ? `<button type="button" class="cal-more" data-act="cal-open" data-v="0" data-d="${d}" title="Ver o dia inteiro">+${more}</button>` : ''}</div>`;
   }).join('');
   const planos = [...blocks.filter((b) => b.plano && b.mes === m).map((b) => ['b', b]), ...tasks.filter((t) => isPl(t) && R.planoMes(S, t) === m && t.plano).map((t) => ['t', t])];
@@ -90,6 +90,7 @@ export function anoCard(ui, shut, picked) {
     const carga = bl.filter((b) => !b.plano).length + tc.length, dots = Math.min(5, Math.ceil(carga / 4));
     return `<section class="ano-m ${m === cur ? 'now' : ''} ${m < cur ? 'past' : ''}" data-cal-drop="mes" data-m="${m}">
       <header><button type="button" class="ano-h" data-act="cal-open" data-v="mes" data-d="${m}-01" title="Abrir ${esc(R.mesNome(m, true))}">${R.MESES[+m.slice(5) - 1]}</button><span class="ano-carga" title="${carga} compromisso(s) com prazo neste mês">${'●'.repeat(dots)}${'○'.repeat(5 - dots)}</span></header>
+      ${(() => { const f = Object.entries(holidays(+m.slice(0, 4))).filter(([d]) => d.slice(0, 7) === m).sort(); return f.length ? `<div class="ano-fer">${f.map(([d, n]) => `<small class="fer" data-full="${esc(n)}">🎉 ${+d.slice(8)} ${esc(n)}</small>`).join('')}</div>` : ''; })()}
       <div class="ano-l">${bl.map((b) => pill(b, 'b', m, picked)).join('')}${pt.map((t) => pill(t, 't', m, picked)).join('')}
         ${tc.length ? `<button type="button" class="cal-more" data-act="cal-open" data-v="mes" data-d="${m}-01" title="${esc(tc.slice(0, 8).map((t) => clean(t.text)).join(' · '))}">+ ${tc.length} tarefa${tc.length > 1 ? 's' : ''} com prazo</button>` : ''}
         ${!bl.length && !pt.length && !tc.length ? '<small class="meta">livre</small>' : ''}</div></section>`;

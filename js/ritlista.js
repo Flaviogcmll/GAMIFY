@@ -7,6 +7,10 @@ import { esc, fmtDM, today, weekday, diffDays } from './util.js';
 import { voltaCurta } from './ui.js';
 import { moscasHtml } from './moscas.js';
 import { isCollapsed } from './recolher.js';
+import * as A from './actions.js';
+import { setDue } from './remarcar.js';
+import { openModal, closeModal, toast } from './ui.js';
+import { addDays } from './util.js';
 
 const DOW = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
 const clean = (s) => String(s || '').replace(/^(↳|>)\s*/, '').replace(/\s*\(\s*\d+\s*XP\s*\)/i, '').trim();
@@ -29,6 +33,14 @@ function quando(d, td) {
   if (n === 1) return { txt: 'AMANHÃ', cls: 'week' };
   return { txt: `${DOW[weekday(d)]} ${fmtDM(d)}`, cls: n <= 7 ? 'week' : 'soon' };
 }
+/** v13.4 (pedidos do dono): +1 · +3 · +7 do lado da data (remarcar rápido), ↻ ZERAR (pula a vez sem concluir),
+ *  ⇄ trocar entre RITUAIS e VAI E VOLTA, e o ✓ de concluir também na direita */
+function acoes(k, x, feito, vv, nome) {
+  const b = (act, txt, tip, n = '', cls = '') => `<button type="button" class="btn sm rl-b ${cls}" data-act="${act}" data-id="${x.id}" data-k="${k}"${n ? ` data-n="${n}"` : ''} title="${esc(tip)}">${txt}</button>`;
+  const mais = feito ? '' : [1, 3, 7].map((n) => b('rl-mais', '+' + n, `Remarcar pra daqui a ${n} dia${n > 1 ? 's' : ''}${vv ? ' (de graça)' : ' (conta como adiar: junta mosca)'}`, n)).join('');
+  const ok = k === 't' ? `<button type="button" class="btn sm rl-b ${feito ? 'ghost' : 'good'}" data-act="toggle" data-id="${x.id}" title="${feito ? 'Desfazer a vez de hoje' : 'Fiz ' + esc(nome)}">${feito ? '↺' : '✓'}</button>` : '';
+  return `<span class="rl-acts">${mais}${b('rl-zerar', '↻', 'ZERAR: pula esta vez. O prazo vai pro próximo como se tivesse feito hoje, sem XP e sem mosca')}${b('rl-troca', '⇄', vv ? 'Virar RITUAL (vai pra janela RITUAIS e passa a ter dia certo)' : 'Virar VAI E VOLTA (sai da janela RITUAIS pra um bloco seu, sem cobrança)')}${ok}</span>`;
+}
 function linha({ k, x, due, b }, td) {
   const vv = !x.cobra, sent = x.st === 'sent';
   const feito = (k === 't' && R.feitoHoje(x, td)) || sent, q = quando(due, td), nome = k === 't' ? clean(x.text) : R.blockName(x);
@@ -39,7 +51,8 @@ function linha({ k, x, due, b }, td) {
     : `<button class="check bj" data-act="edit-block" data-id="${x.id}" aria-label="Abrir o bloco ${esc(nome)}" title="Bloco 🔁: abra pra fazer as tarefas">◆</button>`;
   return `<li class="rl-i ${feito ? 'feito' : ''}" data-color="${k === 't' ? R.colorOfTask(S, x) || '' : x.color || ''}">${check}
     <div class="rl-t" data-act="${k === 't' ? 'edit-task' : 'edit-block'}" data-id="${x.id}" title="Abrir"><b data-full="${esc(nome)}">${esc(nome)}</b><small>${vv ? '↩' : '🔁'} ${esc(voltaCurta(x.volta) || (vv ? 'volta quando você disser' : 'semanal'))} · ${de}</small></div>
-    ${ms.n ? moscasHtml(ms.n, ms.title) : ''}<span class="chip rl-q ${feito ? 'soon' : q.cls}" title="Próximo dia">${sent ? (x.backAt ? `✓ volta ${fmtDM(x.backAt)}` : '✓ fora') : feito ? `✓ volta ${fmtDM(due)}` : vv ? (due ? (due < td ? 'era pra ' + fmtDM(due) : 'pra: ' + q.txt) : 'sem dia') : 'próximo: ' + q.txt}</span></li>`;
+    ${ms.n ? moscasHtml(ms.n, ms.title) : ''}<span class="chip rl-q ${feito ? 'soon' : q.cls}" title="Próximo dia">${sent ? (x.backAt ? `✓ volta ${fmtDM(x.backAt)}` : '✓ fora') : feito ? `✓ volta ${fmtDM(due)}` : vv ? (due ? (due < td ? 'era pra ' + fmtDM(due) : 'pra: ' + q.txt) : 'sem dia') : 'próximo: ' + q.txt}</span>
+    ${acoes(k, x, feito || sent, vv, nome)}</li>`;
 }
 function parte(kind, max, mais, td) {
   const l = ritItens(kind), show = max ? l.slice(0, max) : l;
@@ -54,4 +67,42 @@ export function ritLista({ max = 0, mais = '', add = '' } = {}) {
   const tit = (k, sh, ico, nome, n, sub) => `<h3 class="rl-h ${k === 'vv' ? 'vv' : ''}" data-act="collapse" data-k="rl:${k}" title="${sh ? 'Abrir' : 'Recolher'}"><span class="chev">${sh ? '▸' : '▾'}</span> ${ico} ${nome} <small class="num">${n}</small> <small class="meta">${sub}</small></h3>`;
   return `${tit('rit', shR, '🔁', 'RITUAIS', nR, 'têm dia certo · atrasar chama a Praga')}${shR ? '' : add + (rit || '<div class="empty">Nenhum ritual ainda. Escreva "+ novo ritual" aqui.</div>')}
     ${nV ? tit('vv', shV, '↩', 'VAI E VOLTA', nV, 'tarefas dos blocos · fez, sai e volta sozinha · sem cobrança') + vv : ''}`;
+}
+
+/** v13.4 ⇄ RITUAL ↔ VAI E VOLTA: mudar de lugar já muda o jeito (o syncLists acerta o x.cobra pela janela) */
+function trocaModal(k, id) {
+  const x = k === 'b' ? R.findBlock(S, id) : S.quests.tasks.find((t) => t.id === id); if (!x) return;
+  const rit = R.RIT_WIN, viraRit = !x.cobra, nome = k === 'b' ? R.blockName(x) : clean(x.text);
+  if (k === 'b') {
+    const wins = R.assuntos(S).slice(1).filter(([w]) => (w === 'w:' + rit) === viraRit);
+    if (viraRit) { A.moveBlocks([id], 'w:' + rit); toast(`🔁 ${esc(nome)} virou RITUAL.`); return window.__render?.(); }
+    openModal(`<h2>⇄ Virar VAI E VOLTA</h2><p class="muted">"<b>${esc(nome)}</b>" sai da janela RITUAIS. Pra qual janela?</p><form class="rl-troca-f"><select class="inp" name="dest">${wins.map(([w, n]) => `<option value="${esc(w)}">${esc(n)}</option>`).join('')}</select><div class="actions"><button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">MUDAR</button></div></form>`);
+    document.querySelector('.rl-troca-f')?.addEventListener('submit', (e) => { e.preventDefault(); const v = e.target.dest.value; closeModal(); A.moveBlocks([id], v); toast(`↩ ${esc(nome)} virou VAI E VOLTA.`); window.__render?.(); });
+    return;
+  }
+  const blocos = S.quests.blocks.filter((b) => b.st !== 'done' && !b.exploded && b.group !== 'bs' && (b.win === rit) === viraRit);
+  const opts = viraRit ? `<option value="new:w:${rit}">📥 AVULSAS (RITUAIS)</option>` : '';
+  const grp = {}; for (const b of blocos) (grp[R.winOf(S, b)?.name || R.GROUPS[b.group]?.short || ''] ||= []).push(b);
+  openModal(`<h2>⇄ ${viraRit ? 'Virar RITUAL' : 'Virar VAI E VOLTA'}</h2><p class="muted">"<b>${esc(nome)}</b>" ${viraRit ? 'vai pra janela RITUAIS: passa a ter dia certo e atrasar chama a Praga.' : 'sai da janela RITUAIS: fez, sai e volta sozinha, sem cobrança.'} Em qual bloco ela mora?</p>
+    <form class="rl-troca-f"><select class="inp" name="dest">${opts}${Object.entries(grp).map(([g, l]) => `<optgroup label="${esc(g)}">${l.map((b) => `<option value="${b.id}">${esc(R.blockName(b))}</option>`).join('')}</optgroup>`).join('')}</select>
+    <div class="actions"><button type="button" class="btn" data-close>CANCELAR</button><button class="btn pri">MUDAR</button></div></form>`);
+  document.querySelector('.rl-troca-f')?.addEventListener('submit', (e) => {
+    e.preventDefault(); const v = e.target.dest.value; closeModal();
+    const bid = v.startsWith('new:') ? A.avulsasBlock(v.slice(4)) : v; if (!bid) return;
+    A.moveToBlock(id, bid); toast(viraRit ? `🔁 ${esc(nome)} virou RITUAL.` : `↩ ${esc(nome)} virou VAI E VOLTA.`); window.__render?.();
+  });
+}
+export function extendRitLista(ACTIONS) {
+  Object.assign(ACTIONS, {
+    'rl-mais': async (d) => {
+      const n = +d.n || 1, td = today();
+      if (d.k === 'b') { const b = R.findBlock(S, d.id); if (!b) return; const day = addDays(b.due && b.due > td ? b.due : td, n); A.updateBlock(d.id, { due: day }); toast(`◆ → ${fmtDM(day)}.`); return window.__render?.(); }
+      const t = S.quests.tasks.find((x) => x.id === d.id); if (!t) return;
+      const day = addDays(t.due && t.due > td ? t.due : td, n);
+      if (await setDue(d.id, day, { quick: true })) toast(`🔁 → ${fmtDM(day)}.`);
+      window.__render?.();
+    },
+    'rl-zerar': (d) => { A.ritZerar(d.id, d.k === 'b'); window.__render?.(); },
+    'rl-troca': (d) => trocaModal(d.k, d.id),
+  });
 }

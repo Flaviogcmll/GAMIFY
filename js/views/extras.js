@@ -19,7 +19,6 @@ import { backupPanel } from '../backup.js';
 import { artWanted } from '../pnew.js';
 
 import { driveCard } from '../drive.js';
-import { gcalCard } from '../gagenda.js';
 
 import { segBar } from '../ui.js';
 import { px } from '../icons.js';
@@ -158,7 +157,7 @@ export function viewRegras() {
         <p class="meta" style="margin:10px 0 0">Dados: ${backendKind() === 'db' ? '☁ banco do claude.ai (sincroniza celular e PC; precisa de internet)' : '💻 só neste navegador'} · desde ${fmtDMY(S.core.startDate)} · ${fmtN(tot.earned)} XP · quests ${kb(S.quests)} KB${status.error ? ` · <span class="bad">${esc(status.error)}</span>` : ''}</p></div>
       ${shopEditor()}`)}
     ${capitulo('cofre', '💾 O COFRE', 'Backup, Google Drive e o tamanho dos seus dados.', 'arquivo', ['cajulina', 4, 'CAJULINA guarda tudo no CARTÓRIO'], `      ${metaCard()}
-      ${driveCard()}${gcalCard()}`)}
+      ${driveCard()}`)}
     ${capitulo('historia', '🌅 SUA HISTÓRIA', 'O capítulo que você está vivendo: missão, porquê e até quando.', 'domingo', ['primo', 3, 'PRIMO na estrada'], `      <div class="card c12" data-gk="historia"><header><h2>📖 Sua história · o capítulo que você está vivendo</h2><button class="btn sm pri" data-act="new-chapter" title="Fecha este capítulo (vira uma carta guardada) e começa outro">🌅 NOVO CAPÍTULO</button></header>
         <form data-form="chapter" autocomplete="off">
           <div class="row"><div style="width:90px"><label class="lbl" for="ch-n">Nº</label><input class="inp" id="ch-n" name="n" type="number" min="1" value="${esc(ch.n)}"></div>
@@ -203,7 +202,7 @@ function neuroCard() {
       ${ck('mig', '📓 Migração do mês', `Nos primeiros dias do mês, o PRIMO passa pelas tarefas sem prazo ou antigas, uma por vez: ✓ ainda vale (ganha data) ou ✕ cancela. "Se não vale reescrever, não vale fazer." <a href="#" data-act="migrate">migrar agora (${R.migrationCandidates(S).length})</a>`)}
       ${ck('why', '💡 Por que esse boss importa', `Dois campos no boss: "por que importa?" e "o que acontece se eu não fizer?". Boss ${R.BOSS_IDLE_DAYS} dias parado → o PRIMO lembra (no máximo 1 vez por semana).`)}
       ${ck('box', '⏰ Time box', `Tarefa remarcada ${R.RESCHED_LOCK} vezes trava: pra empurrar de novo, marque horário e duração. Ou cancele.`)}
-      ${ck('cheio', '🌿 Teto do dia', 'Passou do teto (AJUSTES → teto do dia), a caixinha 📬 e o MEU DIA mostram ALIVIAR: a ROSEMIA ajuda a escolher o que vai pra amanhã, sem custo e sem mosca. E 1 vez por semana o 🌬 DIA DE RESPIRO leva tudo que não é 🐸/⭐ pra amanhã.')}
+      ${ck('cheio', '🌿 Teto do dia', 'Passou do teto (AJUSTES → teto do dia), a 🎒 BOLSA e o MEU DIA mostram ALIVIAR: a ROSEMIA ajuda a escolher o que vai pra amanhã, sem custo e sem mosca. E 1 vez por semana o 🌬 DIA DE RESPIRO leva tudo que não é 🐸/⭐ pra amanhã.')}
       ${ck('praga', '🐺 Os TREM e o LOBO', `Cada tarefa é um TREM: TREM FEI (prazo correndo, 1 mosca; em dia não tem mosca) › TREM CUSTOSO (vencendo, 2 moscas). Os dias de cada nível você ajusta logo abaixo. Estourou o prazo, vira TREM TRAPAIADO até ${R.moscaCfg(S).podre} dia(s) de atraso (3 moscas; no 2º dia vira o FOCO AGORA e o PRIMO fica paranoico; no 3º, faixa nas abas e janela a cada 7 min) → LAMBEHOMI depois disso (a tarefa apodreceu, auréola de moscas: tela vermelha, loja trancada, a BRASINHA perde 1 fase). O lobo é um só: GUARANÁ calmo → emburrado (tem TREM TRAPAIADO) → LAMBEHOMI (uma apodreceu). Ele volta a ser GUARANÁ com o ANTÍDOTO (resolva TODAS as atrasadas: a CAJULINA e a EVE LÃ acham a receita e a BRASINHA fica) ou na 🌕 PRAGA (${R.noiteN(S)} ou mais no LAMBEHOMI ao mesmo tempo: ele rouba a BRASINHA, a chama dela o cura, ela vira OVO e a MEGG DE FÁTIMA choca de novo). Depois de curado, 1 dia de trégua. Sem perder XP: castigos não somam. BANHO DE SAL GROSSO = resolver, remarcar (custa o de sempre) ou cancelar; limpar não dá XP. Feriado, DESCANSO e VIAGEM não contam.`)}
       <label class="meta" style="grid-column:1 / -1">🌕 PRAGA com <input class="inp" type="number" min="1" max="10" data-change="neuro" data-k="noiteN" value="${R.noiteN(S)}" style="width:64px;display:inline-block"> tarefa(s) no LAMBEHOMI ao mesmo tempo (padrão ${R.NOITE_N}; menos = mais difícil)</label>
       ${((m) => `<div class="meta mosca-cfg" style="grid-column:1 / -1"><b>🪰 Moscas no card</b> (onde tem mosca, tem coisa podre):

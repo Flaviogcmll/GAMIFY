@@ -58,7 +58,6 @@ function sortBlocks(list, mode, td = today()) {
  *  v7.0: o bloco guarda a coluna (b.col, 0 a 2) quando você arrasta ele pra outra; sem isso, fica na coluna i % 3 (como antes) */
 // v9.2 (resposta do dono, 11): 3 colunas sempre; os blocos ficaram maiores na VERTICAL (linhas mais altas e letra um pouco maior, no CSS)
 /** v13.2 (pedido do dono): os blocos que nasceram de um 💥 EXPLODIR ganham número (1, 2, 3…), na ordem em que estavam */
-const seqHtml = (b) => (b.seq ? `<span class="bseq num" title="${b.seq}º pedaço do bloco que explodiu">${b.seq}</span>` : '');
 const NCOL = () => 2; // v10 (pedido do dono): 2 colunas, 3 ficava apertado pra ler
 const colOf = (b, i, n = NCOL(), solto) => (!solto && Number.isInteger(b?.col) && b.col >= 0 ? b.col % n : i % n);
 /** v10.22 (pedido do dono): o post-it se arrasta pela FITA ADESIVA de cima (no lugar do ⠿).
@@ -143,11 +142,11 @@ function blockCard(b, ui, opts = {}) {
   const rev = R.reviewed(b), shut = !opts.open && isCollapsed('b:' + b.id);
   const stIcon = b.st === 'wait' || boss?.st === 'wait' ? `<span class="chip wait" title="aguardando: ${esc(R.waitingOn(S, b).label)}">⏳ ${esc((b.who || (b.dep ? '🔗' : 'aguardando')).slice(0, 14))}</span>` : '';
   const head = boss
-    ? `<h3>👹 ${seqHtml(b)}${mkPre(b)}${esc(boss.text.replace(/:\s*[\d.]+\s*XP.*$/i, ''))}${mkPost(b)}</h3>
+    ? `<h3>👹 ${mkPre(b)}${esc(boss.text.replace(/:\s*[\d.]+\s*XP.*$/i, ''))}${mkPost(b)}</h3>
         <div class="bm">${stIcon}<span class="acc">${fmtN(boss.xp)} XP + 1🎟</span>${hp && hp.total ? `<span>HP ${fmtN(hp.left)}/${fmtN(hp.total)}</span>` : '<span>quebre em subtarefas ↓</span>'}<span>${b.due ? '◆ ' + fmtDM(b.due) : dues[0] ? 'próx. ' + fmtDM(dues[0]) : 'sem prazo'}</span>${bdone ? `<span class="good">RESOLVIDO ${fmtDM(boss.doneAt)}</span>` : paused ? `<span class="info">⏸ volta ${fmtDM(boss.pause)}</span>` : idle >= R.BOSS_IDLE_DAYS && R.neuroOn(S, 'why') ? `<span class="warn">💤 ${idle} dias parado</span>` : ''}${payChip(b)}</div>
         ${!bdone && boss.why && R.neuroOn(S, 'why') ? `<p class="bwhy">💡 ${esc(boss.why)}</p>` : ''}
         ${hp && hp.total && !bdone ? segBar(hp.pct, 'hp') : ''}`
-    : `<h3${b.pronto ? ` title="🏁 PRONTO QUANDO: ${esc(b.pronto)}"` : ''}>${seqHtml(b)}${mkPre(b)}${esc(R.blockName(b))}${mkPost(b)}</h3>
+    : `<h3${b.pronto ? ` title="🏁 PRONTO QUANDO: ${esc(b.pronto)}"` : ''}>${mkPre(b)}${esc(R.blockName(b))}${mkPost(b)}</h3>
         <div class="bm">${b.color === 'black' && b.st !== 'done' ? moscaMortaHtml('Mosca morta: este bloco está PARADO (o PRIMO lembra dele a cada 7 dias)') : ''}${stIcon}<span>${done.length}/${counted.length}</span>${b.st === 'done' ? `<span class="good">FECHADO ${fmtDM(b.doneAt)} · +${b.xp}</span>` : `${b.plano ? ((f) => `<span class="plano-chip" data-broto="${f.k}" title="${f.icon} PLANO (${f.name}: ${f.dica}). Meta futura, sem cobrança (o mês aparece no ANO da AGENDA)">${f.icon} ${esc(R.mesNome(b.mes) || 'ALGUM DIA')}</span>`)(R.planoFase(S, b)) : ''}<span>${b.due ? '◆ ' + fmtDM(b.due) : dues[0] ? 'próx. ' + fmtDM(dues[0]) : b.plano ? '' : 'sem prazo'}</span><span class="acc">${fmtN(xpLeft)} XP</span>${payChip(b)}${b.premio ? `<span class="chip premio" title="🎁 Recompensa ao fechar o bloco todo: ${esc(b.premio)}" data-full="🎁 ${esc(b.premio)}">🎁</span>` : ''}`}</div>
         ${segBar(counted.length ? done.length / counted.length : 0, 'good sm')}`;
   // v10.7 (pedido do dono: "como no post-it, digitar no bloco FECHADO"): o bloco recolhido ganha a linha de escrever embaixo da barra
@@ -310,10 +309,16 @@ function prazoLista(key, g, ui) {
   const ts = S.quests.tasks.filter((t) => R.isOpen(t) && mine(t) && natuOk(t) && (ui.showStalled || t.color !== 'black'));
   const kOf = (t) => (t.st === 'wait' || R.waiting(S, t) ? 'wait' : R.isPlano(S, t) ? 'plano' : !t.due ? 'sem' : t.due < td ? 'late' : t.due === td ? 'hoje' : t.due === addDays(td, 1) ? 'amanha' : t.due <= in7 ? 'sem7' : 'depois');
   const by = {}; for (const t of ts) (by[kOf(t)] ||= []).push(t);
+  // v13.4 (pedido do dono: "a LISTA mostra só as tarefas, quero ver os blocos também"): cada bloco da janela entra no grupo do prazo DELE, em cima das tarefas
+  const bKey = (b) => (b.group === 'bs' ? 'boss' : b.win ? 'w:' + b.win : b.group);
+  const bks = S.quests.blocks.filter((b) => b.st !== 'done' && !b.exploded && !b.canceled && bKey(b) === key && natuOk(b) && (ui.showStalled || b.color !== 'black'));
+  const byB = {}; for (const b of bks) (byB[b.st === 'wait' ? 'wait' : kOf({ ...b, block: null, parent: null })] ||= []).push(b);
+  const blkRow = (b) => { const ab = S.quests.tasks.filter((t) => t.block === b.id && !t.parent && R.isOpen(t)).length, c = b.cad && cads.find((x) => x.id === b.cad);
+    return `<li class="pl-blk" data-color="${esc(b.st === 'wait' ? 'purple' : b.color || 'none')}"><button type="button" class="pl-blk-b" data-act="edit-block" data-id="${b.id}" title="Abrir o bloco"><b data-full="${esc(R.blockName(b))}">${b.group === 'bs' ? '👹' : '◆'} ${esc(R.blockName(b))}</b><small>${ab} aberta${ab === 1 ? '' : 's'}${c ? ' · 📒 ' + esc(c.name) : ''}</small></button>${b.due ? `<span class="chip num">${fmtDM(b.due)}</span>` : ''}<button type="button" class="btn sm ghost" data-act="jump-block" data-id="${b.id}" title="Ver no quadro (▦ BLOCOS)">📍</button></li>`; };
   const onde = (t) => { const b = R.findBlock(S, t.block), c = b?.cad && cads.find((x) => x.id === b.cad), m = t.parent && S.quests.tasks.find((x) => x.id === t.parent); return `${c ? '📒 ' + c.name + ' › ' : ''}◆ ${b ? R.blockName(b) : ''}${m ? ' › ' + limpa(m.text) : ''}`; };
   const G = [['late', '🔴 ATRASADAS'], ['hoje', '📌 HOJE'], ['amanha', '☀ AMANHÃ'], ['sem7', '📆 ESSA SEMANA'], ['depois', '🗓 MAIS PRA FRENTE'], ['sem', '◌ SEM DATA'], ['wait', '⏳ AGUARDANDO'], ['plano', '🌱 PLANOS']];
-  const secs = G.filter(([k]) => by[k]).map(([k, n]) => { const l = by[k].sort((a, z) => (a.due || '9').localeCompare(z.due || '9') || (a.at || '99').localeCompare(z.at || '99')), ck = 'pl:' + k, shut = isCollapsed(ck);
-    return `<section class="pl-g ${shut ? 'collapsed' : ''}" data-k="${k}"><h3 data-act="collapse" data-k="${ck}"><span class="chev">${shut ? '▸' : '▾'}</span> ${n} <small class="num">${l.length}</small></h3>${shut ? '' : `<ul class="tasks">${l.map((t) => taskRow(t, { flat: true, sub: onde(t) })).join('')}</ul>`}</section>`; });
+  const secs = G.filter(([k]) => by[k] || byB[k]).map(([k, n]) => { const lb = byB[k] || [], l = (by[k] || []).sort((a, z) => (a.due || '9').localeCompare(z.due || '9') || (a.at || '99').localeCompare(z.at || '99')), ck = 'pl:' + k, shut = isCollapsed(ck);
+    return `<section class="pl-g ${shut ? 'collapsed' : ''}" data-k="${k}"><h3 data-act="collapse" data-k="${ck}"><span class="chev">${shut ? '▸' : '▾'}</span> ${n} <small class="num">${l.length}${lb.length ? ' · ◆' + lb.length : ''}</small></h3>${shut ? '' : `${lb.length ? `<ul class="pl-blks">${lb.map(blkRow).join('')}</ul>` : ''}${l.length ? `<ul class="tasks">${l.map((t) => taskRow(t, { flat: true, sub: onde(t) })).join('')}</ul>` : ''}`}</section>`; });
   return `<div class="plista-g" data-group="${key === 'boss' ? 'bs' : g}" data-win="${key === 'boss' ? 'boss' : key}"><div class="todas-top"><form class="addline todas-add" data-form="win-add" data-win="${key === 'boss' ? 'bs' : key}" autocomplete="off"><input class="inp" name="text" placeholder="+ escrever" aria-label="Nova tarefa ou bloco nesta janela"></form><!--qtools--></div>
     ${secs.length ? `<div class="plista">${secs.join('')}</div>` : '<div class="empty">nenhuma tarefa aberta nesta janela.</div>'}</div>`;
 }

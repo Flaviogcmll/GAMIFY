@@ -11,7 +11,7 @@ import { sfx } from './audio.js';
 import { primoReact } from './primo.js';
 
 /** tarefas sugeridas na volta (dá pra desmarcar ou escrever outra na hora) */
-const BACK_TASKS = ['DESFAZER E GUARDAR AS MALAS', 'LAVAR A ROUPA DA VIAGEM', 'REVISAR AGENDA E PRAZOS DA SEMANA', 'RESPONDER MENSAGENS E PENDÊNCIAS QUE FICARAM', 'ESCOLHER AS 3 MISSÕES DA SEMANA'];
+const BACK_TASKS = A.CHEGADA; // v13.4: a mesma lista do VIAJEI (acoes/viagem.js)
 
 /** faixa no topo enquanto a viagem está ligada */
 export function tripBanner() {

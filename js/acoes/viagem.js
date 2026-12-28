@@ -4,6 +4,12 @@ import * as R from '../rules.js';
 import { uid, today, addDays, diffDays } from '../util.js';
 import { touch, commit } from './nucleo.js';
 import { maxOrd, normalizeText } from './tarefas.js';
+import { avulsasBlock } from './blocos.js';
+
+/** v13.4: as tarefas sugeridas na CHEGADA (VOLTEI e VIAJEI de/até). Dá pra desmarcar ou escrever outra na hora. */
+export const CHEGADA = ['DESFAZER E GUARDAR AS MALAS', 'LAVAR A ROUPA DA VIAGEM', 'ORGANIZAR O APP (PÔR EM DIA)', 'RESPONDER MENSAGENS E PENDÊNCIAS QUE FICARAM', 'REVISAR AGENDA E PRAZOS DA SEMANA'];
+/** cria as tarefas de chegada pra hoje, no 📥 AVULSAS da GERAL (toda tarefa mora num bloco). Chame DENTRO do commit, com o bloco já criado. */
+function chegada(texts, bid, td) { let ord = maxOrd() + 1, made = 0; for (const raw of texts || []) { const text = normalizeText(raw); if (text) { S.quests.tasks.push({ id: uid('t'), area: 'imed', text: '✈ ' + text.replace(/^✈\s*/, ''), st: '', due: td, dueSet: td, created: td, ord: ord++, ...(bid ? { block: bid } : {}) }); made++; } } return made; }
 
 // ───────────────────────── v2: SURVIVAL / ROTINA ─────────────────────────
 /** 🏕 dia de descanso (viagem, doença): todos os hábitos viram folga, sem punição */
@@ -46,6 +52,7 @@ export function tripPreview() {
 export function endTrip(texts = []) {
   const tr = R.tripNow(S), td = today();
   if (!tr) return null;
+  const bid = texts.length ? avulsasBlock('bd') : null;
   const days = Math.max(0, diffDays(tr.from, td));
   return commit(['core', 'marks', 'quests'], () => {
     fillTrip(addDays(td, -1));
@@ -56,17 +63,16 @@ export function endTrip(texts = []) {
       S.core.trips = [...(S.core.trips || []), { from: tr.from, to: addDays(td, -1) }].slice(-20);
     }
     delete S.core.trip;
-    let ord = maxOrd() + 1, made = 0;
-    for (const raw of texts) { const text = normalizeText(raw); if (text) { S.quests.tasks.push({ id: uid('t'), area: 'imed', text, st: '', due: td, created: td, ord: ord++ }); made++; } }
+    const made = chegada(texts, bid, td);
     return { trip: { days, moved, made }, msg: `🏠 De volta! ${days} dia(s) fora${moved ? ` · ${moved} prazo(s) empurrado(s) ${days} dia(s), sem custo` : ''}${made ? ` · ${made} tarefa(s) de volta criada(s)` : ''}.` };
   }, { label: 'volta da viagem' });
 }
 /** v10.24 (pedido do dono): VIAGEM QUE JÁ PASSOU, escolhida na BOAS-VINDAS (de/até). Faz tudo da volta de uma vez:
  *  os dias de/até viram folga nos hábitos, os prazos que venceram neles andam (até − de + 1) dias, sem custo, e fica no histórico core.trips */
-export function pastTrip(from, to) {
+export function pastTrip(from, to, texts = []) {
   const td = today();
   if (!from || !to || to < from || to >= td || from < addDays(td, -30) || R.tripNow(S)) return null;
-  const days = diffDays(from, to) + 1;
+  const days = diffDays(from, to) + 1, bid = texts.length ? avulsasBlock('bd') : null; // v13.4 (pedido do dono): VIAJEI também cria as tarefas de chegada
   return commit(['core', 'marks', 'quests'], () => {
     S.core.trip = { from, until: to };
     fillTrip(to);
@@ -76,7 +82,8 @@ export function pastTrip(from, to) {
     for (const t of S.quests.tasks) if (R.isOpen(t) && t.due && t.due >= from && t.due <= to) { t.due = nd(t.due); moved++; }
     for (const b of S.quests.blocks) if (b.st !== 'done' && b.due && b.due >= from && b.due <= to) b.due = nd(b.due);
     S.core.trips = [...(S.core.trips || []), { from, to }].slice(-20);
-    return { trip: { days, moved, made: 0 }, msg: `✈ Viagem de ${days} dia(s) anotada${moved ? ` · ${moved} prazo(s) andaram pra frente, sem custo` : ''}.` };
+    const made = chegada(texts, bid, td);
+    return { trip: { days, moved, made }, msg: `✈ Viagem de ${days} dia(s) anotada${moved ? ` · ${moved} prazo(s) andaram pra frente, sem custo` : ''}${made ? ` · ${made} tarefa(s) de chegada pra hoje` : ''}.` };
   }, { label: 'viagem que passou' });
 }
 export function restDay(d) {

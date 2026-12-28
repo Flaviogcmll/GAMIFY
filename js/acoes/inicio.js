@@ -422,6 +422,7 @@ const APP_FEITOS = [
   'tmxroid25lz0l',
   // v13.0: rolagem sem trancos (os 2 pedidos de rolagem)
   'tmxoqs2p4wwu1', 'tmxoqs4i8f06i',
+  /* v13.4 (bloco GAMIFY de 28/12) */ 'tmxurk5crtwhk', 'tmxurl2oyye66', 'tmxurlx56ulhf', 'tmxurugmucdj5', 'tmy6byn32kaq0', 'tmy6c0ts00ncp', 'tmy6c3akep3b4', 'tmy6c7y109ica', 'tmy6cbewq8dmc', 'tmy6cc7xly6ft', 'tmy6cckipd7af', 'tmy6ce288ud0t', 'tmy6cj4qfrfxv', 'tmy6cmbxwftlz', 'tmy6cmvngogba', 'tmy6cu9k8bpq2', 'tmy6cubp3s92t', 'tmy6cyubo61hg', 'tmy6d0jwsxcsr', 'tmy6dqkwucbpm', 'tmy6ds9npf39z', 'tmy6cqptf5uo7',
 ];
 // ───────────────────────── v4.3: a VILA saiu (o XP e o gold das obras voltam pro saldo) ─────────────────────────
 function dropVillage() {

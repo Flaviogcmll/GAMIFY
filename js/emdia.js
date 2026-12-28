@@ -11,6 +11,7 @@ import { openModal, closeModal, modalOpen, toast, markBtns } from './ui.js';
 import { sfx } from './audio.js';
 import { quem, sorte } from './elenco.js';
 import { setDue } from './remarcar.js';
+import { fixar, soltar } from './fixo.js'; // v13.4: largou no meio = aviso preso até terminar
 import { vportInl, vportInlFoco } from './vport.js'; // v13.2: tocar na tarefa mostra o bloco dela
 
 const VISTO = 'gamify-ui:visto', FORA_MS = 10 * 3600e3, DIAS_MAX = 3;
@@ -67,9 +68,23 @@ export function maybeEmdia() {
 }
 export function openEmdia() {
   pendente = false;
-  E = monta();
+  // v13.4 (pedido do dono: "continuar de onde parei"): se tem um PÔR EM DIA de hoje pela metade, continua dele
+  if (!E) { try { const g = JSON.parse(ls.get(ESTADO) || 'null'); if (g && g.d === today() && g.steps?.[g.k] !== 'fim') E = g; } catch { /* */ } }
+  if (!E || E.steps[E.k] === 'fim') E = monta();
   draw(true);
 }
+const ESTADO = 'gamify-ui:emdia-st';
+const guarda = () => { if (E) ls.set(ESTADO, JSON.stringify({ ...E, d: today(), ver: '' })); else ls.set(ESTADO, ''); };
+/** o texto do aviso preso: null = não sobrou nada (o aviso some) */
+function fixoLabel() {
+  if (!S.core) return undefined;
+  if (!E || E.steps[E.k] === 'fim' || !temCoisa()) { E = null; guarda(); return null; }
+  const k = E.steps[E.k], n = k === 'atras' ? atrasadas().length : k === 'hoje' ? deHoje().length : k === 'hab' ? diasHab().length : ideias().length;
+  return `⚡ PÔR EM DIA · ${E.k + 1} de ${E.steps.length} · ${PASSOS[k][1]}${n ? ' (' + n + ')' : ''}`;
+}
+const fechou = () => { guarda(); if (E && E.steps[E.k] !== 'fim') fixar('emdia', { label: fixoLabel, go: openEmdia }); else { E = null; guarda(); soltar('emdia'); } };
+// abriu o app com um PÔR EM DIA de hoje pela metade (fechou o app no meio): o aviso já aparece
+try { const g = JSON.parse(ls.get(ESTADO) || 'null'); if (g && g.d === today() && g.steps?.[g.k] !== 'fim') { E = g; fixar('emdia', { label: fixoLabel, go: openEmdia }); } } catch { /* */ }
 
 const onde = (t) => { const b = R.findBlock(S, t.block); if (!b) return ''; const w = R.winOf(S, b); return `◆ ${R.blockName ? R.blockName(b) : b.title}${w ? ' · ' + w.name : ''}`; };
 const nome = (t) => String(t.text || '').replace(/^\s*(↳|>)+\s*/, '').replace(/\s*\(\d+\s*XP\)/i, '');
@@ -128,10 +143,11 @@ function draw(first = false) {
   while (html === null) { E.k++; html = corpo(); } // passo que acabou: vai pro próximo
   const k = E.steps[E.k], ult = k === 'fim';
   const m = `<div class="emdia">${barra()}<h2>⚡ pôr em dia</h2>${html}
-    <div class="actions">${ult ? `${document.querySelector('#inbox:not([hidden])') ? '<button class="btn" data-act="ed-inbox">📬 CAIXINHA</button>' : ''}<button class="btn pri" data-close>PRONTO ▸</button>` : `<button class="btn ghost" data-close>SAIR</button>${k === 'atras' ? '' : '<button class="btn pri" data-act="ed-prox">PRÓXIMO ▸</button>'}${k === 'atras' ? '<button class="btn pri" data-act="ed-passo">PULAR TODAS ▸</button>' : ''}`}</div></div>`;
+    <div class="actions">${ult ? `${document.querySelector('#inbox:not([hidden])') ? '<button class="btn" data-act="ed-inbox">🎒 BOLSA</button>' : ''}<button class="btn pri" data-close>PRONTO ▸</button>` : `<button class="btn ghost" data-close>SAIR</button>${k === 'atras' ? '' : '<button class="btn pri" data-act="ed-prox">PRÓXIMO ▸</button>'}${k === 'atras' ? '<button class="btn pri" data-act="ed-passo">PULAR TODAS ▸</button>' : ''}`}</div></div>`;
   const cur = document.querySelector('.modal .emdia');
   if (cur && !first) { cur.outerHTML = m; window.__deaccent?.(document.querySelector('.modal')); }
-  else openModal(m, { wide: true });
+  else openModal(m, { wide: true, onClose: fechou });
+  soltar('emdia'); guarda();
   vportInlFoco(document.querySelector('.modal .emdia') || document);
 }
 /** depois de uma ação que pode ter aberto outra janela (o adiar pergunta às vezes), volta pro passo a passo */
