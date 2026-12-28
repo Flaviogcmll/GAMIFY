@@ -77,7 +77,7 @@ export function openRelatorio() {
     <div class="rel-tiles"><div><small>feitas</small><b class="num">${r.a.feitas}</b>${seta(r.a.feitas, r.b.feitas)}</div><div><small>XP</small><b class="num">${r.a.xp}</b>${seta(r.a.xp, r.b.xp)}</div><div><small>no prazo</small><b class="num">${r.a.ok + r.a.late ? Math.round((r.a.ok / (r.a.ok + r.a.late)) * 100) + '%' : '–'}</b></div><div><small>nota</small><b class="num">${r.nota.nota == null ? '–' : String(r.nota.nota).replace('.', ',')}</b></div></div>
     <p class="meta" style="text-align:center">semana de ${fmtDM(addDays(r.ws, -7))} a ${fmtDM(addDays(r.ws, -1))} · comparada com a anterior</p>
     ${sec('⏰', 'suas melhores horas', hrs)}${sec('🎯', 'pra entrar no flow', flow)}${sec('🗓', 'dias da semana', dias)}${sec('🌿', 'tamanho do dia', teto)}${sec('🐌', 'onde você adia', adia)}${sec('🔁', 'rituais com datas melhores', rits)}
-    <p class="meta">Toda semana sai um novo na 📬, sempre com as últimas 4 semanas: ele acompanha a sua fase. Nada muda sem você tocar.</p>
+    <p class="meta">Toda semana sai um novo na 🎒 BOLSA do PRIMO, sempre com as últimas 4 semanas: ele acompanha a sua fase. Nada muda sem você tocar.</p>
     <div class="actions"><button class="btn pri" data-close>FECHAR</button></div></div>`, { wide: true });
 }
 

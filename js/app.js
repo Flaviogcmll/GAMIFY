@@ -46,7 +46,6 @@ import { extendEditores } from './editores.js';
 import { extendPrimo, openPrimoHub, primoFeedback, primoReact, primoAfterRender, cmdMenu } from './primo.js';
 import { extendEmdia } from './emdia.js';
 import { extendDrive, driveSoon, drivePill, driveWelcome } from './drive.js';
-import { extendGcal } from './gagenda.js';
 import { extendImgs } from './imgs.js';
 import { autoSnapshot, backupBanner, extendBackup, markBackup, restoreDocs } from './backup.js';
 import { tripBanner, tripCheck, extendTrip } from './trip.js';
@@ -57,7 +56,8 @@ import { extendEspera } from './espera.js';
 import { viewAgora } from './views/agora.js';
 import { extendBujo, afterRenderBujo } from './bujo.js';
 import { extendSelecao, selPaint, selRange, selToggle } from './selecao.js';
-import { extendMover } from './mover.js'; // v13.2 Alt + setas
+import { extendMover } from './mover.js';
+import { extendRitLista } from './ritlista.js'; // v13.4 +1 +3 +7 · ↻ ZERAR · ⇄ // v13.2 Alt + setas
 import { perksGo, applyCursor, CURSOR_KEY } from './telas.js';
 import { extendMapa } from './mapa.js';
 import { ROT, rotParts } from './views/rotina.js';
@@ -904,7 +904,7 @@ extendArrastar(() => render());
 extendExtras(ACTIONS, FORMS);
 applyTheme();
 extendPrimo(ACTIONS, FORMS);
-extendDrive(ACTIONS, () => render()); extendGcal(ACTIONS, () => render());
+extendDrive(ACTIONS, () => render()); extendRitLista(ACTIONS); try { ['gamify-ui:gcal', 'gamify-ui:gcal-on', 'gamify-ui:gcal-off'].forEach((k) => localStorage.removeItem(k)); } catch { /* */ } /* v13.4: o Google Agenda saiu (os eventos guardados no aparelho também) */
 extendImgs();
 wirePassos(); // v10.14: o editor de passos igual em toda janela
 extendBackup(ACTIONS, () => render());

@@ -348,7 +348,7 @@ export function primoHead() {
       <div class="speech" id="comp-speech" data-pspeech="ambient" data-act="comp-poke" title="toque pra ouvir outra"></div>
       <div class="meta pstat">${status}${st.left ? ` · <span data-countdown="${Date.now() + st.left}">${mmss(st.left)}</span>` : ''}</div></div>
     <div class="pdicas">${dicaBtns()}</div>${chips ? `<div class="pchips">${chips}</div>` : ''}${askHtml()}</div>
-    <div class="pcard pduo">${brasLine(pet)}${loboLine()}</div>`;
+    <div class="pcard pduo pbras-c">${brasLine(pet)}</div><div class="pcard pduo plobo-c">${loboLine()}</div>${window.__bolsaHtml?.() || ''}`; // v13.4 (pedido do dono): BRASINHA e GUARANÁ cada um no seu cartão, e a BOLSA embaixo
 }
 /** 🧠 a dica do relógio do corpo (neurociência) e 🛑 o FREIO: um toque e o PRIMO fala */
 function dicaBtns() {

@@ -53,12 +53,21 @@ export function inboxItems() {
 
 /** o botão do topo (header() de app.js desenha; paintInbox atualiza depois de cada render) */
 let memo = { at: 0, ep: 0, n: 0 }; // v13.1 (velocidade): o topo e o fim do redesenho pediam a mesma conta duas vezes seguidas
+/** v13.4 (pedido do dono: "a 📬 vira a BOLSA de couro do PRIMO"): a bolsinha desenhada em código (couro, aba, fivela) */
+export const BOLSA_SVG = `<svg class="bolsa-ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7 7.5 C7 3.5 17 3.5 17 7.5" fill="none" stroke="#5a3523" stroke-width="2.2" stroke-linecap="round"/><rect x="3" y="7" width="18" height="13.5" rx="3" fill="#a0643c" stroke="#4a2a1c" stroke-width="1.6"/><path d="M3.8 9.5 Q12 14.5 20.2 9.5 L20.2 8.6 Q20.2 7.8 19 7.8 L5 7.8 Q3.8 7.8 3.8 8.6 Z" fill="#7a4a2c" stroke="#4a2a1c" stroke-width="1.2"/><rect x="10.3" y="11" width="3.4" height="3.2" rx=".7" fill="#e3b450" stroke="#4a2a1c" stroke-width="1"/><path d="M5 17.5 H19" stroke="#c9875a" stroke-width="1" stroke-dasharray="1.4 1.2"/></svg>`;
 export function inboxBtn() {
   let n = 0;
   if (memo.ep === S._epoch && Date.now() - memo.at < 400) n = memo.n;
   else { try { n = S.core ? inboxItems().length : 0; } catch (err) { console.error(err); } memo = { at: Date.now(), ep: S._epoch, n }; }
-  return `<button type="button" id="inbox" class="coin inbox" data-act="inbox" ${n ? '' : 'hidden'} title="${n ? `${n} coisa${n > 1 ? 's' : ''} esperando você (nada abre sozinho: toque quando quiser)` : ''}"><small>📬</small><b>${n}</b></button>`;
+  return `<button type="button" id="inbox" class="coin inbox bolsa ${n ? 'tem' : 'vazia'}" data-act="inbox" title="${n ? `🎒 BOLSA DO PRIMO: ${n} aviso${n > 1 ? 's' : ''} esperando você (nada abre sozinho: toque quando quiser)` : '🎒 BOLSA DO PRIMO: vazia'}" aria-label="Bolsa do PRIMO">${BOLSA_SVG}${n ? `<b class="num">${n}</b>` : ''}</button>`;
 }
+/** o painel de avisos da BOLSA (no cartão do PRIMO, embaixo da BRASINHA e do GUARANÁ) */
+export function bolsaHtml() {
+  let it = []; try { it = S.core ? inboxItems() : []; } catch (err) { console.error(err); }
+  return `<div class="pcard pbolsa"><header>${BOLSA_SVG}<b>BOLSA DO PRIMO</b><small class="num">${it.length}</small></header>
+    ${it.length ? `<div class="pbolsa-l">${it.map(([k, ic, t, d]) => `<button type="button" class="pbolsa-i" data-inbox="${k}" title="${esc(d)}"><span>${ic}</span><b data-full="${esc(t)}">${esc(t)}</b><small>${esc(d)}</small></button>`).join('')}</div>` : '<p class="meta pbolsa-v">vazia: nenhum aviso. Trem bão!</p>'}</div>`;
+}
+window.__bolsaHtml = bolsaHtml; // primo.js desenha (sem import circular)
 export function paintInbox() {
   const el = document.getElementById('inbox');
   if (el) el.outerHTML = inboxBtn();
@@ -66,8 +75,8 @@ export function paintInbox() {
 
 export function openInbox() {
   const it = inboxItems();
-  openModal(`<div class="inbox-w">${quem('primo', 1, it.length ? sorte(['Guardei aqui pra não te encher de janela, sô. Abre o que quiser, na hora que quiser.', 'Uma coisa de cada vez. O resto espera quietinho na caixinha.']) : 'Caixinha vazia. Trem bão!')}
-    <h2>📬 caixinha</h2>
+  openModal(`<div class="inbox-w">${quem('primo', 1, it.length ? sorte(['Guardei na bolsa pra não te encher de janela, sô. Abre o que quiser, na hora que quiser.', 'Uma coisa de cada vez. O resto espera quietinho na bolsa.']) : 'Bolsa vazia. Trem bão!')}
+    <h2 class="bolsa-h">${BOLSA_SVG} bolsa do PRIMO</h2>
     <div class="list">${it.map(([k, ic, t, d]) => `<button class="li inbox-i" data-inbox="${k}"><span class="ib-ic">${ic}</span><span class="lt">${esc(t)}<small>${esc(d)}</small></span><span class="ib-go">abrir ▸</span></button>`).join('') || '<div class="empty">nada esperando. 👏</div>'}</div>
     <div class="actions"><button class="btn" data-close>FECHAR</button></div></div>`);
   sfx('tab');

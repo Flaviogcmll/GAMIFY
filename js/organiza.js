@@ -13,15 +13,17 @@ import { quem, sorte, fig } from './elenco.js';
 import { confetti } from './fx.js';
 import { setDue } from './remarcar.js';
 import { markBtns } from './ui.js';
+import { fixar, soltar } from './fixo.js'; // v13.4: largou a revisão no meio = aviso preso
 
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } } };
 const clean = (t) => String(t?.text || '').replace(/\s*\(\d+\s*XP\)/i, '').replace(/^\s*(↳|>)\s*/, '');
 // v12.9 (pedido do dono): ORGANIZAR e 🔥 dentro de uma janela das MISSÕES mostram só o que mora NELA
 const naJan = (win) => (t) => { if (!win) return true; const b = t.block && R.findBlock(S, t.block); if (!b) return false; return win === 'boss' || win === 'bs' ? b.group === 'bs' : b.group !== 'bs' && R.catOf(S, t) === win; };
 const janNome = (win) => (win === 'boss' || win === 'bs' ? 'BOSSES' : win?.startsWith('w:') ? R.windows(S).find((w) => 'w:' + w.id === win)?.name : R.GROUPS[win]?.short) || '';
-const loose = () => S.quests.tasks.filter((t) => R.isOpen(t) && t.st !== 'wait' && t.color !== 'black' && !R.isPlano(S, t)); // v10.16: 🌱 PLANO não é cobrado por estar sem prazo // v9.5: tarefas de verdade (em qualquer janela)
+const loose = () => S.quests.tasks.filter((t) => R.isOpen(t) && t.st !== 'wait' && t.color !== 'black' && !R.isPlano(S, t) && !(t.semOk && !t.due && t.semOk > addDays(today(), -SEMOK_DIAS))); // v13.4: ✓ SEM DATA (revisada, sem data de propósito) some por 30 dias // v10.16: 🌱 PLANO não é cobrado por estar sem prazo // v9.5: tarefas de verdade (em qualquer janela)
+const SEMOK_DIAS = 30;
 // v9.5: a cor vem do prazo; organizar = dar um PRAZO (HOJE, AMANHÃ, +7 ou uma data)
-const orgRow = (t) => { const td = today(), b = t.block && R.findBlock(S, t.block); return `<div class="li org-row"><div class="lt">${esc(clean(t))}<small>${b ? esc(R.blockName(b)) + ' · ' : ''}${t.due ? fmtDM(t.due) : 'sem prazo'}</small></div><span class="row org-acts">${[['HOJE', td], ['AMANHÃ', addDays(td, 1)], ['+7', addDays(td, 7)]].map(([n, d]) => `<button class="btn sm ghost" data-act="org-due" data-id="${t.id}" data-d="${d}">${n}</button>`).join('')}<input class="inp pc-date" type="date" data-org-due="${t.id}" min="${td}" aria-label="Outro dia">${t.due ? '' : `<button class="btn sm ghost" data-act="org-plano" data-id="${t.id}" title="Não é cobrança, é meta futura: vira 🌱 PLANO (sem dia, sem cobrança)">🌱 É PLANO</button>`}${markBtns(t)}</span></div>`; };
+const orgRow = (t) => { const td = today(), b = t.block && R.findBlock(S, t.block); return `<div class="li org-row"><div class="lt">${esc(clean(t))}<small>${b ? esc(R.blockName(b)) + ' · ' : ''}${t.due ? fmtDM(t.due) : 'sem prazo'}</small></div><span class="row org-acts">${[['HOJE', td], ['AMANHÃ', addDays(td, 1)], ['+7', addDays(td, 7)]].map(([n, d]) => `<button class="btn sm ghost" data-act="org-due" data-id="${t.id}" data-d="${d}">${n}</button>`).join('')}<input class="inp pc-date" type="date" data-org-due="${t.id}" min="${td}" aria-label="Outro dia">${t.due ? '' : `<button class="btn sm ghost" data-act="org-plano" data-id="${t.id}" title="Não é cobrança, é meta futura: vira 🌱 PLANO (sem dia, sem cobrança)">🌱 É PLANO</button>`}${t.due ? '' : `<button class="btn sm ghost" data-act="org-semok" data-id="${t.id}" title="Revisada: fica SEM DATA de propósito (some da revisão por ${SEMOK_DIAS} dias)">✓ SEM DATA</button>`}${markBtns(t)}</span></div>`; };
 
 // ───── 4) LIMITE DE URGENTE ─────
 /** v9.5: pra onde uma tarefa vai (toda tarefa mora numa janela, dentro de um bloco). Opções: os blocos de cada janela + "📥 AVULSAS" da janela */
@@ -171,7 +173,12 @@ function revHtml() {
     <h2>🧭 Revisão da semana <small class="meta">passo ${rv + 1} de ${RV_STEPS.length}</small></h2>${body}
     <div class="actions">${rv ? '<button class="btn" data-act="rev-nav" data-d="-1">◄ VOLTAR</button>' : ''}${rv < RV_STEPS.length - 1 ? '<button class="btn pri" data-act="rev-nav" data-d="1">PRÓXIMO ►</button>' : '<button class="btn pri" data-act="rev-fim">PRONTO ✓</button>'}</div></div>`;
 }
-export function openRevisao(step = 0) { rv = step; orgList = loose().filter((t) => !t.due).map((t) => t.id); openModal(revHtml(), { wide: true }); }
+let rvFim = false;
+export function openRevisao(step = 0) {
+  rv = step; rvFim = false; orgList = loose().filter((t) => !t.due).map((t) => t.id);
+  openModal(revHtml(), { wide: true, onClose: () => { if (!rvFim) fixar('revisao', { label: () => (rvFim ? null : `🧭 REVISÃO DA SEMANA · passo ${rv + 1} de ${RV_STEPS.length}`), go: () => openRevisao(rv) }); } });
+  soltar('revisao');
+}
 const redrawRev = () => { const m = document.querySelector('.modal .revisao'); if (m) { m.outerHTML = revHtml(); window.__deaccent?.(document.querySelector('.modal')); } };
 
 
@@ -194,6 +201,7 @@ export function extendOrganiza(ACTIONS, FORMS) {
     'dc-wait': (d) => { closeModal(); A.setStatus(d.id, 'wait'); sfx('tab'); },
     'dc-drop': (d) => { closeModal(); A.setStatus(d.id, 'cancel'); sfx('tab'); toast('✕ Largou. Às vezes não fazer também é decidir. (↩ desfaz)'); },
     organizar: (d) => openOrganizar(loose().filter((t) => !t.due).filter(naJan(d.win)), `🗂 Dar prazo pro que está sem${d.win ? ' · ' + janNome(d.win) : ''}`),
+    'org-semok': (d) => { A.semDataOk(d.id); sfx('tab'); orgList = orgList.filter((x) => x !== d.id); redrawOrg(); },
     'org-plano': (d) => { A.setPlano('t', d.id, true); sfx('tab'); orgList = orgList.filter((x) => x !== d.id); redrawOrg(); },
     'org-due': async (d) => { await setDue(d.id, d.d, { reopen: () => openOrganizar(orgList.map((id) => S.quests.tasks.find((t) => t.id === id)).filter((t) => t && R.isOpen(t)), '🗂 Dar prazo pro que está sem') }); redrawOrg(); },
     'foco-open': (d) => { closeModal(); setTimeout(() => openFoco(d.id), 50); },
@@ -210,7 +218,7 @@ export function extendOrganiza(ACTIONS, FORMS) {
     'rv-comp': (d) => { A.planoToDia('t', d.id, today()); sfx('tab'); redrawRev(); },
     'rev-nav': (d) => { rv = Math.max(0, Math.min(RV_STEPS.length - 1, rv + +d.d)); sfx('tab'); redrawRev(); },
     'rev-arq': () => { A.archiveNow(); sfx('stamp'); redrawRev(); },
-    'rev-fim': () => { A.stat('revisao'); closeModal(); sfx('ready'); toast('🧭 Semana revisada. A MEGG aprovou.', 'good'); },
+    'rev-fim': () => { rvFim = true; soltar('revisao'); A.stat('revisao'); closeModal(); sfx('ready'); toast('🧭 Semana revisada. A MEGG aprovou.', 'good'); },
     mudanca: () => openMudanca(),
     'urg-open': (d) => openModal(urgHtml(d.win), { wide: true }),
   });

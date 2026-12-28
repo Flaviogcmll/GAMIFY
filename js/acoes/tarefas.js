@@ -352,12 +352,17 @@ export function toggleDone(id, at) {
     return { feedback: { closedBlock: b, autoDone: auto, task: t, loot, parada, sent: t.st === 'sent', boss: S._bossDown || undefined, combo, sticker } };
   }, { at });
 }
-/** v10.7 ⚔ HORDA VENCIDA (MEU DIA): limpou os 5+ TREM do dia = bônus pequeno, 1 vez por dia */
-export function hordaVencida(n) {
-  if (n < 5 || (S.core.bonus || []).some((b) => b.kind === 'horda' && b.date === today())) return null;
-  const xp = Math.min(50, n * 5);
-  commit(['core'], () => { (S.core.bonus ||= []).push({ id: uid('hd'), date: today(), kind: 'horda', xp, label: `⚔ horda de ${n} TREM vencida` }); });
-  return { xp };
+/** v13.4 (pedido do dono: "um botão pra resetar o prazo dos rituais e vai e volta sem marcar concluído"): ↻ ZERAR = o prazo vai pro próximo
+ *  como se tivesse feito hoje, SEM XP, sem mosca, sem custo (pular a vez). Tarefa ou bloco (isB). */
+export function ritZerar(id, isB = false) {
+  const x = isB ? B(id) : T(id);
+  if (!x || !x.cycle) return;
+  const td = today(), d = R.nextVolta(x.volta, td) || addDays(td, 7), nome = String(isB ? R.blockName(x) : x.text).replace(/\s*\(\d+\s*XP\)/i, '').slice(0, 50);
+  return commit(['quests'], () => {
+    if (x.st === 'sent') { x.st = 'open'; delete x.sentAt; delete x.backAt; }
+    x.due = d; x.dueSet = td; delete x.autoUrg;
+    return { msg: `↻ ${nome}: pulou esta vez · próximo ${fmtDM(d)}` };
+  });
 }
 /** 🔁 VAI E VOLTA: voltou com correções (nova rodada) ou foi aprovado (encerra) */
 /** v10.7 (pedido do dono): VOLTOU = nova rodada com prazo NOVO GRÁTIS (não conta como adiamento: sem mosca, sem custo; mudar no mesmo dia também é grátis) */
@@ -379,6 +384,7 @@ export function cycleApprove(id) {
 export function setStatus(id, st) {
   const t = T(id);
   if (!t || t.st === st) return;
+  if (st === 'done' && R.feitoHoje(t)) return; // v13.4 (bug do dono: "concluir na SEMANA não some, dá pra farmar XP infinito"): 🔁 só conclui UMA vez por dia
   return commit(['quests'], () => {
     if (t.st === 'done' || t.st === 'sent') uncompleteTask(t);
     if (st === 'done') { completeTask(t, today()); addLoot(t, today()); return; }
@@ -666,6 +672,20 @@ export function seteMove(d, ids) {
     return { feedback: { msg: `📅 ${list.length} coisa(s) foram pro próximo dia com vaga, sem custo.` } };
   }, { label: 'escolher as 7' });
 }
+/** v13.4 (pedido do dono: "refaz a janela do máximo 7 pra funcionar direito"): tira UMA tarefa do dia cheio `d` pra `day`, sem custo e
+ *  sem mosca (como o seteMove). Se ela só estava no dia por 📅 APARECE NO MEU DIA EM, troca o dia de trabalho (o prazo fica).
+ *  Atrasada NÃO passa por aqui (a tela usa o adiar normal, setDue). */
+export function seteMoveTo(d, id, day) {
+  const t = T(id), td = today();
+  if (!t || !R.isOpen(t) || !day || day < td || (t.due && t.due < td)) return;
+  return commit(['quests'], () => {
+    const soDias = (t.dias || []).includes(d) && t.due !== d;
+    if (soDias) { t.dias = [...new Set([...t.dias.filter((y) => y !== d), day])].sort(); return { msg: `📅 Trabalhar nela ${fmtDM(day)} (o prazo continua).` }; }
+    const old = t.due; t.due = day; t.dueSet = td; followDue(t, old);
+    if ((t.dias || []).includes(d)) { t.dias = t.dias.filter((y) => y !== d); if (!t.dias.length) delete t.dias; }
+    return { msg: `📅 → ${fmtDM(day)}, sem custo.` };
+  }, { label: 'tirar do dia cheio' });
+}
 /** G) pato de borracha: o que eu tentei, o que funcionou, o que não funcionou (fica na tarefa) */
 export function saveDuck(taskId, note) {
   const t = taskId && T(taskId), n = { date: today(), tried: String(note.tried || '').slice(0, 400), ok: String(note.ok || '').slice(0, 400), nok: String(note.nok || '').slice(0, 400) };
@@ -736,6 +756,8 @@ export function setPlano(kind, id, on, mes = '') {
   });
 }
 /** plano vai pra outro mês (de graça: é só planejamento) */
+/** v13.4 (pedido do dono: "na revisão da semana, uma opção SEM DATA que marca como revisada e deixa sem data de propósito") */
+export function semDataOk(id) { const t = T(id); if (!t) return; return commit(['quests'], () => { t.semOk = today(); return { msg: '✓ Revisada: fica sem data de propósito.' }; }); }
 export function setPlanoMes(kind, id, mes) { const x = kind === 'b' ? B(id) : T(id); if (!x) return; return commit(['quests'], () => { x.plano = true; if (mes) x.mes = mes; else delete x.mes; }); }
 /** plano ganhou um DIA = vira compromisso (de graça: ainda não tinha prazo pra adiar) */
 export function planoToDia(kind, id, due) {

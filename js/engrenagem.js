@@ -10,15 +10,15 @@ import { quem } from './elenco.js';
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } } };
 /** [chave, ícone, nome, quando roda, de onde vem o liga/desliga] · neuro = settings.neuro (vai junto no backup) · ls = só neste aparelho (true = desligado) */
 export const PECAS = [
-  ['entrevista', '☀', 'ENTREVISTA DO DIA', 'perguntas do dia, na caixinha 📬', 'ls:gamify-ui:brief-off'],
-  ['diaShare', '📸', 'MEU DIA NO WHATSAPP', 'de manhã, na 📬: mandar o MEU DIA', 'neuro'],
+  ['entrevista', '☀', 'ENTREVISTA DO DIA', 'perguntas do dia, na 🎒 BOLSA', 'ls:gamify-ui:brief-off'],
+  ['diaShare', '📸', 'MEU DIA NO WHATSAPP', 'de manhã, na 🎒 BOLSA: mandar o MEU DIA', 'neuro'],
   ['avisos', '⏰', 'AVISO 10 MIN ANTES', 'um plim 10 min antes do que tem hora', 'neuro'],
-  ['planAsk', '🌙', 'PLANEJAR AMANHÃ', 'à noite, na 📬: planejar amanhã', 'ls:gamify-ui:plan-ask-off'],
-  ['organiza', '🗂', 'ORGANIZAÇÃO AUTOMÁTICA', 'na 📬: revisão da semana e o que está sem dia', 'neuro'],
+  ['planAsk', '🌙', 'PLANEJAR AMANHÃ', 'à noite, na 🎒 BOLSA: planejar amanhã', 'ls:gamify-ui:plan-ask-off'],
+  ['organiza', '🗂', 'ORGANIZAÇÃO AUTOMÁTICA', 'na 🎒 BOLSA: revisão da semana e o que está sem dia', 'neuro'],
   ['passo', '🪜', 'ADIAR PEDE O 1º PASSO', 'adiar pede o menor passo', 'neuro'],
   ['folga', '📅', 'PRAZO COM FOLGA', 'ao dar prazo: mostra o 1º dia com folga', 'neuro'],
   ['emdia', '⚡', 'PÔR EM DIA', 'voltou depois de 10 h: atrasadas, hoje, hábitos e ideias, um toque cada', 'neuro'],
-  ['relat', '📊', 'RELATÓRIO DA SEMANA', 'toda semana, na 📬: suas horas, dias e o que ajustar', 'neuro'],
+  ['relat', '📊', 'RELATÓRIO DA SEMANA', 'toda semana, na 🎒 BOLSA: suas horas, dias e o que ajustar', 'neuro'],
   ['espera', '⏳', 'AGUARDANDO HÁ 1 MÊS', 'pergunta se continua aguardando ou ganha prazo', 'neuro'],
   ['freio', '🛑', 'FREIO DEPOIS DO PICO', 'depois de um dia puxado, o teto desce', 'neuro'],
   ['decidir', '🔓', 'DECIDIR AO LIBERAR', 'liberou? já pede um dia', 'neuro'],
